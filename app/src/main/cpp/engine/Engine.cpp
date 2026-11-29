@@ -872,6 +872,7 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
         definition.legacyKind = modEntity.runtimeKind;
         definition.modelPath = modEntity.modelPath;
         definition.texturePath = modEntity.texturePath;
+        definition.textureAtlasTile = modEntity.textureTile;
         definition.animationPath = modEntity.animationPath;
         definition.controllerPath = modEntity.controllerPath;
         definition.width = modEntity.width;
