@@ -799,12 +799,12 @@ bool ModContentRegistry::LoadPackage(const std::filesystem::path& packageRoot,
             entity.spawnCount = spawnCount;
             entity.modelPath = GetString(value, "model");
             entity.texturePath = GetString(value, "texture");
-            if (entity.texturePath.empty() ||
+            // Older v3 packages may omit a custom entity texture and rely on
+            // baked face colours. Register a texture only when the pack declares one.
+            if (!entity.texturePath.empty() &&
                 !RegisterTexture(packageRoot, entity.texturePath, atlas, atlasWidth,
-                                 atlasHeight, nextTile, entity.textureTile, error)) {
-                if (error.empty()) error = "textura de entidad ausente";
+                                 atlasHeight, nextTile, entity.textureTile, error))
                 return false;
-            }
             entity.animationPath = GetString(value, "animations");
             entity.controllerPath = GetString(value, "controller");
             double width = 0.8, height = 1.0, eye = 0.7, health = 10.0, damage = 1.0;
