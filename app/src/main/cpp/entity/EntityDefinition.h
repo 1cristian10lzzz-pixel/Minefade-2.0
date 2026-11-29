@@ -12,6 +12,7 @@ struct EntityDefinition {
     std::int32_t legacyKind{-1};
     std::string modelPath;
     std::string texturePath;
+    std::uint16_t textureAtlasTile{0u};
     std::string animationPath;
     std::string controllerPath;
     float width{0.0f};
