@@ -8,6 +8,16 @@
 
 # Registro de cambios — Minefade 2.0
 
+## Minefade 2.4.3 — Interfaces, mapa y sistema de mods
+- Se sustituyen paneles de juego oscuros por superficies cálidas de piedra y pergamino, con contraste ámbar.
+- Se añade un mapa ampliado que reutiliza los datos vivos del minimapa y puede abrirse/cerrarse desde el HUD.
+- Se separa el render de entidades de mods en un pase atlas propio y se registran sus texturas RGBA en el atlas de GPU.
+- Los modelos MFModel conservan sus clips, pistas, huesos y estados de animación embebidos y se renderizan con el controlador articulado.
+- Se añade resolución de dependencias y versiones antes del registro nativo de paquetes MFMod v3.
+- Se incorpora diagnóstico de dependencias, editor seguro de parámetros, bloqueo de eliminaciones dependientes y registro de incidencias.
+- Los sonidos personalizados se recargan al iniciar cada mundo para reflejar los mods activados/desactivados.
+
+
 ## Minefade 2.4.2 — HUD ámbar y rediseño de interfaz
 - Se cambia la paleta azul saturada por tonos pizarra cálidos, carbón y ámbar en menús y HUD.
 - Vida, hambre, armadura y experiencia se agrupan en una columna compacta a la izquierda de la barra rápida.
