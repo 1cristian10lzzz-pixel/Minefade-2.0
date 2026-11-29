@@ -75,7 +75,7 @@ void AppendTriangle(std::vector<WorldVertex>& output,
                     const std::array<ModelVec3,4>& world,
                     const std::array<std::array<float,2>,4>& uv,
                     const std::array<float,3>& colour,
-                    std::size_t a,std::size_t b,std::size_t c) {
+                    std::size_t a,std::size_t b,std::size_t c,float atlasTile) {
     const ModelVec3 edgeA=Subtract(world[b],world[a]);
     const ModelVec3 edgeB=Subtract(world[c],world[a]);
     const ModelVec3 normal=Normalize(Cross(edgeA,edgeB));
@@ -93,7 +93,7 @@ void AppendTriangle(std::vector<WorldVertex>& output,
         vertex.b=colour[2];
         vertex.u=uv[index][0];
         vertex.v=uv[index][1];
-        vertex.atlasTile=0.0f;
+        vertex.atlasTile=atlasTile;
         output.push_back(vertex);
     }
 }
@@ -153,6 +153,7 @@ bool EntityVisualSystem::LoadModEntityModel(int kind, const EntityDefinition& de
     registered.legacyKind = kind;
     if (!registry_.Register(std::move(registered), error)) return false;
     modModels_.emplace(kind, std::move(candidate));
+    modTextureTiles_[kind] = registered.textureAtlasTile;
     error.clear();
     return true;
 }
@@ -165,6 +166,7 @@ void EntityVisualSystem::SetAnimationOptions(std::uint8_t quality, bool enabled)
 void EntityVisualSystem::Clear() {
     sheepModel_={};
     modModels_.clear();
+    modTextureTiles_.clear();
     registry_.Clear();
     sheepValidated_=false;
     sheepDiagnostic_.clear();
@@ -172,10 +174,12 @@ void EntityVisualSystem::Clear() {
 
 void EntityVisualSystem::AppendMesh(const std::vector<Entity>& entities,
                                     std::vector<WorldVertex>& output,
+                                    std::vector<WorldVertex>& modOutput,
                                     const CameraFrustum* frustum,
                                     bool textureAvailable) const {
-    const auto appendModel = [&](const ModelData& model, const Entity& entity,
-                                 bool modelTextureAvailable) {
+    const auto appendModel = [&](std::vector<WorldVertex>& target, const ModelData& model,
+                                 const Entity& entity, bool modelTextureAvailable,
+                                 std::uint16_t atlasTile) {
         if (!IsVisible(entity, model, frustum)) return;
         EntityAnimationState animation;
         animation.time=entity.animationClock;
@@ -236,20 +240,24 @@ void EntityVisualSystem::AppendMesh(const std::vector<Entity>& entities,
                         (static_cast<float>(cube.faceColors[offset+1u])/255.0f)*material.baseColor[1],
                         (static_cast<float>(cube.faceColors[offset+2u])/255.0f)*material.baseColor[2]
                     }};
-                AppendTriangle(output,worldCorners,uv,color,0,1,2);
-                AppendTriangle(output,worldCorners,uv,color,0,2,3);
+                AppendTriangle(target,worldCorners,uv,color,0,1,2,static_cast<float>(atlasTile));
+                AppendTriangle(target,worldCorners,uv,color,0,2,3,static_cast<float>(atlasTile));
             }
         }
     };
 
     if (sheepValidated_ && legacyAdapter_.UseMaes(sheepValidated_)) {
         for (const Entity& entity : entities) {
-            if (entity.kind == 0) appendModel(sheepModel_, entity, textureAvailable);
+            if (entity.kind == 0) appendModel(output, sheepModel_, entity, textureAvailable, 0u);
         }
     }
     for (const Entity& entity : entities) {
         const auto found = modModels_.find(entity.kind);
-        if (found != modModels_.end()) appendModel(found->second, entity, false);
+        if (found != modModels_.end()) {
+            const auto tile = modTextureTiles_.find(entity.kind);
+            if (tile != modTextureTiles_.end())
+                appendModel(modOutput, found->second, entity, false, tile->second);
+        }
     }
 }
 
