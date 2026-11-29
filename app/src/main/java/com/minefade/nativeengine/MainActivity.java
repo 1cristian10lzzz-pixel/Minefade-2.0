@@ -265,6 +265,7 @@ public final class MainActivity extends Activity {
     }
 
     private void startGame(boolean multiplayer, int playerSlot, WorldManager.WorldInfo world) {
+        if (soundEffects != null) soundEffects.reloadModSoundOverrides();
         mainHandler.removeCallbacks(progressionRefresh);
         mainHandler.removeCallbacks(engineTimeout);
         mainHandler.removeCallbacks(exitPoll);
