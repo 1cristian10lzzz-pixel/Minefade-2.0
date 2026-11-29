@@ -61,6 +61,7 @@ struct ModEntityDefinition {
     std::string name;
     std::string modelPath;
     std::string texturePath;
+    std::uint16_t textureTile{0u};
     std::string animationPath;
     std::string controllerPath;
     int runtimeKind{-1};
