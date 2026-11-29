@@ -533,8 +533,8 @@ public final class MainActivity extends Activity {
         overlay.addView(quickbar, quickbarParams);
         final float density = getResources().getDisplayMetrics().density;
         final int screenWidthDp = Math.max(240, Math.round(getResources().getDisplayMetrics().widthPixels / density));
-        final int slotWidthDp = Math.max(18, Math.min(36,
-                (screenWidthDp - 100 - 20 - 8 * 3 - 8) / 9));
+        final int slotWidthDp = Math.max(12, Math.min(36,
+                (screenWidthDp - 96 - 8 * 3 - 8) / 9));
         for (int i = 0; i < 9; ++i) {
             TextView item = statusButton(Integer.toString(i + 1), false);
             item.setTextSize(7);
@@ -845,7 +845,7 @@ public final class MainActivity extends Activity {
                     ? surfaceView.createBlockIcon(tile) : null;
             if (bitmap != null) {
                 BitmapDrawable drawable = new BitmapDrawable(getResources(), bitmap);
-                drawable.setBounds(0, 0, dp(24), dp(24));
+                drawable.setBounds(0, 0, dp(Math.max(10, Math.min(24, slotWidthDp - 4))), dp(Math.max(10, Math.min(24, slotWidthDp - 4))));
                 slot.setCompoundDrawables(null, drawable, null, null);
                 slot.setCompoundDrawablePadding(0);
                 slot.setText((i + 1) + "\n" + (("0".equals(amount) || "1".equals(amount)) ? "" : amount));
