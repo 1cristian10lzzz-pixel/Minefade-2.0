@@ -162,6 +162,18 @@ public final class ModManager {
 
     public synchronized boolean setEnabled(ModInfo info, boolean enabled) {
         if (info == null || info.file == null || !info.file.isFile()) return false;
+        if (enabled) {
+            String dependencyError = dependencyError(info);
+            if (!dependencyError.isEmpty()) { recordDiagnostic(dependencyError); return false; }
+        } else {
+            for (ModInfo candidate : listMods()) {
+                if (!candidate.enabled || candidate.id.equals(info.id)) continue;
+                if (dependsOn(candidate, info.id)) {
+                    recordDiagnostic("No se puede desactivar " + info.name + ": " + candidate.name + " depende de él.");
+                    return false;
+                }
+            }
+        }
         byte[] previousGameplay;
         try (InputStream input = new FileInputStream(info.file);
              ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
@@ -1223,6 +1235,180 @@ public final class ModManager {
             default:
                 return false;
         }
+    }
+
+
+    /** Returns a stable human-readable dependency error; v3 values are minimum versions. */
+    private String dependencyError(ModInfo info) {
+        File manifestFile = packageManifestFor(info.file);
+        if (manifestFile == null || !manifestFile.isFile()) return "";
+        try {
+            JSONObject manifest = new JSONObject(new String(readBoundedFile(manifestFile, 65536), StandardCharsets.UTF_8));
+            JSONObject dependencies = manifest.optJSONObject("dependencies");
+            if (dependencies == null) return "El manifiesto de " + info.name + " no contiene dependencias válidas.";
+            Iterator<String> keys = dependencies.keys();
+            while (keys.hasNext()) {
+                String id = keys.next();
+                String minimum = dependencies.optString(id, "");
+                ModInfo installed = null;
+                for (ModInfo candidate : listMods()) if (candidate.id.equals(id)) { installed = candidate; break; }
+                if (installed == null || !installed.enabled)
+                    return info.name + " necesita el mod " + id + " activo.";
+                if (isSemanticVersion(minimum) && isSemanticVersion(installed.version)
+                        && compareVersions(installed.version, minimum) < 0)
+                    return info.name + " necesita " + id + " versión " + minimum + " o superior.";
+            }
+        } catch (Exception error) {
+            return "No se pudieron leer las dependencias de " + info.name + ".";
+        }
+        return "";
+    }
+
+    private boolean dependsOn(ModInfo candidate, String dependencyId) {
+        File manifestFile = packageManifestFor(candidate.file);
+        if (manifestFile == null || !manifestFile.isFile()) return false;
+        try {
+            JSONObject manifest = new JSONObject(new String(readBoundedFile(manifestFile, 65536), StandardCharsets.UTF_8));
+            JSONObject dependencies = manifest.optJSONObject("dependencies");
+            return dependencies != null && dependencies.has(dependencyId);
+        } catch (Exception ignored) { return false; }
+    }
+
+    public synchronized String dependencyReport() {
+        StringBuilder report = new StringBuilder();
+        List<ModInfo> installed = listMods();
+        report.append("ADMINISTRADOR DE MODS · ").append(installed.size()).append(" instalados\n\n");
+        for (ModInfo mod : installed) {
+            report.append(mod.name).append(" · v").append(mod.version)
+                    .append(mod.enabled ? " · ACTIVO" : " · INACTIVO").append("\n");
+            String issue = dependencyError(mod);
+            if (!issue.isEmpty()) report.append("  ⚠ ").append(issue).append("\n");
+            File manifestFile = packageManifestFor(mod.file);
+            if (manifestFile != null && manifestFile.isFile()) {
+                try {
+                    JSONObject manifest = new JSONObject(new String(readBoundedFile(manifestFile, 65536), StandardCharsets.UTF_8));
+                    JSONArray capabilities = manifest.optJSONArray("capabilities");
+                    report.append("  Recursos: ");
+                    if (capabilities == null || capabilities.length() == 0) report.append("sin declarar");
+                    else for (int i = 0; i < capabilities.length(); i++) {
+                        if (i > 0) report.append(", ");
+                        report.append(capabilities.optString(i));
+                    }
+                    report.append("\n");
+                } catch (Exception error) {
+                    report.append("  ⚠ Manifiesto ilegible\n");
+                }
+            }
+        }
+        if (installed.isEmpty()) report.append("No hay paquetes instalados.");
+        String result = report.toString();
+        recordDiagnostic(result);
+        return result;
+    }
+
+    private void recordDiagnostic(String message) {
+        try {
+            File log = new File(modsDirectory, "mod-diagnostics.log");
+            String line = java.text.DateFormat.getDateTimeInstance().format(new java.util.Date())
+                    + " · " + message.replace('\n', ' ') + "\n";
+            try (FileOutputStream output = new FileOutputStream(log, true)) {
+                output.write(line.getBytes(StandardCharsets.UTF_8));
+                output.flush();
+            }
+            if (log.length() > 256L * 1024L) {
+                byte[] tail = readBoundedFile(log, 512 * 1024);
+                int start = Math.max(0, tail.length - 128 * 1024);
+                try (FileOutputStream output = new FileOutputStream(log, false)) {
+                    output.write(tail, start, tail.length - start);
+                }
+            }
+        } catch (Exception ignored) { }
+    }
+
+    public synchronized boolean updateSetting(ModInfo info, String key, String value) {
+        if (info == null || !isSupportedKey(key) || "id".equals(key) || "version".equals(key)
+                || "enabled".equals(key) || "name".equals(key)) return false;
+        Map<String,String> values = new LinkedHashMap<>(info.settings);
+        values.put(key, value == null ? "" : value.trim());
+        if (!isValidPack(values)) return false;
+        StringBuilder data = new StringBuilder("# Minefade data mod v1\n");
+        for (Map.Entry<String,String> entry : values.entrySet())
+            data.append(entry.getKey()).append('=').append(entry.getValue()).append('\n');
+        byte[] bytes = data.toString().getBytes(StandardCharsets.UTF_8);
+        File temporary = new File(info.file.getParentFile(), info.file.getName() + ".editor.tmp");
+        try (FileOutputStream output = new FileOutputStream(temporary, false)) {
+            output.write(bytes); output.flush(); output.getFD().sync();
+        } catch (Exception error) { temporary.delete(); recordDiagnostic("No se pudo guardar la edición de " + info.name); return false; }
+        File manifestFile = packageManifestFor(info.file);
+        byte[] oldManifest = null;
+        if (manifestFile != null && manifestFile.isFile()) {
+            try {
+                oldManifest = readBoundedFile(manifestFile, 65536);
+                JSONObject manifest = new JSONObject(new String(oldManifest, StandardCharsets.UTF_8));
+                JSONObject files = manifest.getJSONObject("files");
+                String relative = "data/gameplay.mfmod";
+                if (files.has(relative)) {
+                    JSONObject record = files.getJSONObject(relative);
+                    record.put("size", bytes.length);
+                    record.put("sha256", sha256(bytes));
+                    files.put(relative, record);
+                }
+                byte[] updatedManifest = manifest.toString().getBytes(StandardCharsets.UTF_8);
+                File manifestTemp = new File(manifestFile.getParentFile(), "manifest.editor.tmp");
+                try (FileOutputStream output = new FileOutputStream(manifestTemp, false)) {
+                    output.write(updatedManifest); output.flush(); output.getFD().sync();
+                }
+                if (!manifestTemp.renameTo(manifestFile)) { manifestTemp.delete(); temporary.delete(); return false; }
+            } catch (Exception error) {
+                temporary.delete(); recordDiagnostic("No se pudo actualizar la integridad del manifiesto de " + info.name); return false;
+            }
+        }
+        if (!temporary.renameTo(info.file)) {
+            temporary.delete();
+            if (oldManifest != null) try (FileOutputStream output = new FileOutputStream(manifestFile, false)) {
+                output.write(oldManifest);
+            } catch (Exception ignored) { }
+            return false;
+        }
+        recordDiagnostic("Configuración editada: " + info.id + " · " + key);
+        return true;
+    }
+
+    public synchronized boolean removeMod(ModInfo info) {
+        if (info == null || info.file == null) return false;
+        for (ModInfo candidate : listMods()) {
+            if (candidate.enabled && !candidate.id.equals(info.id) && dependsOn(candidate, info.id)) {
+                recordDiagnostic("Eliminación bloqueada: " + candidate.id + " depende de " + info.id);
+                return false;
+            }
+        }
+        File target = info.file;
+        boolean removed;
+        if (target.getParentFile() != null && "data".equals(target.getParentFile().getName())) {
+            File root = target.getParentFile().getParentFile();
+            removed = root != null && root.getParentFile().equals(modsDirectory);
+            if (removed) deleteTree(root);
+        } else {
+            removed = target.getParentFile() != null && target.getParentFile().equals(modsDirectory) && target.delete();
+        }
+        if (removed) recordDiagnostic("Mod eliminado: " + info.id);
+        return removed;
+    }
+
+    public synchronized String editorSummary(ModInfo info) {
+        if (info == null) return "No hay ningún mod seleccionado.";
+        StringBuilder out = new StringBuilder();
+        out.append(info.name).append(" · ").append(info.id).append("\nVersión: ").append(info.version)
+                .append("\n\nAjustes editables:");
+        for (Map.Entry<String,String> entry : info.settings.entrySet()) {
+            if (!"id".equals(entry.getKey()) && !"name".equals(entry.getKey())
+                    && !"version".equals(entry.getKey()) && !"description".equals(entry.getKey())
+                    && !"enabled".equals(entry.getKey()))
+                out.append("\n").append(entry.getKey()).append(" = ").append(entry.getValue());
+        }
+        String dependency = dependencyError(info);
+        if (!dependency.isEmpty()) out.append("\n\nDEPENDENCIAS: ").append(dependency);
+        return out.toString();
     }
 
     private static boolean isValidPack(Map<String,String> values) {
