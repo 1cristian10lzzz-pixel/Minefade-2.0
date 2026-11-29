@@ -188,6 +188,32 @@ std::uint32_t HashText(std::string_view text) {
     }
     return hash;
 }
+bool VersionAtLeast(std::string_view actual, std::string_view minimum) {
+    const auto parse = [](std::string_view value, std::array<unsigned long long, 3>& parts) {
+        parts = {{0u, 0u, 0u}};
+        std::size_t start = 0u;
+        for (std::size_t index = 0u; index < 3u; ++index) {
+            const std::size_t end = value.find('.', start);
+            const std::size_t stop = end == std::string_view::npos ? value.size() : end;
+            if (stop == start) return false;
+            unsigned long long number = 0u;
+            for (std::size_t i = start; i < stop; ++i) {
+                const char c = value[i];
+                if (c < '0' || c > '9') return false;
+                if (number > 1000000u) return false;
+                number = number * 10u + static_cast<unsigned long long>(c - '0');
+            }
+            parts[index] = number;
+            if (index < 2u && end == std::string_view::npos) return false;
+            start = stop + 1u;
+        }
+        return start >= value.size() || value.find('-', start) == std::string_view::npos;
+    };
+    std::array<unsigned long long, 3> a{}, b{};
+    if (!parse(actual, a) || !parse(minimum, b)) return actual == minimum;
+    return a >= b;
+}
+
 
 } // namespace
 
@@ -246,6 +272,28 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
     if (fsError) { error = "no se pudo recorrer la carpeta de mods"; return false; }
     std::sort(packages.begin(), packages.end());
 
+    // Resolve all enabled MFMod v3 packages before registering content. A pack
+    // with a missing or too-old dependency is rejected before it can partially
+    // mutate block/entity registries.
+    std::map<std::string, std::string> enabledPackageVersions;
+    for (const auto& package : packages) {
+        std::vector<std::uint8_t> bytes;
+        JsonValue manifest;
+        std::string parseError;
+        if (!ReadFile(package / "manifest.json", 65536u, bytes) ||
+            !ParseJson(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()),
+                       manifest, parseError)) continue;
+        double format = 0.0;
+        const JsonValue* formatValue = manifest.Find("format");
+        if (formatValue == nullptr || !formatValue->Number(format) || format != 3.0) continue;
+        const std::string id = GetString(manifest, "id");
+        const std::string version = GetString(manifest, "version");
+        if (id.empty() || version.empty() || !enabledPackageVersions.emplace(id, version).second) {
+            error = "hay IDs de mods duplicados o manifiestos sin versión";
+            return false;
+        }
+    }
+
     std::uint16_t nextTile = static_cast<std::uint16_t>(kBlockAtlasTileCount);
     std::set<std::string> packageIds;
     for (const auto& package : packages) {
@@ -266,6 +314,27 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
         if (!NamespacedId(modId + ":root", modId) || !packageIds.insert(modId).second) {
             error = "id de mod repetido o inválido";
             return false;
+        }
+        if (const JsonValue* dependencies = manifest.Find("dependencies")) {
+            const auto* required = dependencies->Members();
+            if (required == nullptr || required->size() > 64u) {
+                error = "tabla de dependencias de mod inválida: " + modId;
+                return false;
+            }
+            for (const auto& dependency : *required) {
+                const std::string* minimum = dependency.second.String();
+                const auto installed = enabledPackageVersions.find(dependency.first);
+                if (installed == enabledPackageVersions.end()) {
+                    error = "el mod " + modId + " necesita " + dependency.first + " activo";
+                    return false;
+                }
+                if (minimum != nullptr && !minimum->empty() &&
+                    !VersionAtLeast(installed->second, *minimum)) {
+                    error = "versión insuficiente de " + dependency.first +
+                            " para el mod " + modId + " (requiere " + *minimum + ")";
+                    return false;
+                }
+            }
         }
         if (!LoadPackage(package, expandedAtlas, baseAtlasWidth,
                          expandedAtlasHeight, nextTile, modId,
