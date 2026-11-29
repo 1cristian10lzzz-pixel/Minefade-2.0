@@ -349,7 +349,7 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
             std::filesystem::weakly_canonical(package, rootError);
         if (!rootError) {
             packageRoots_.push_back(canonicalRoot);
-            const std::filesystem::path uiRoot = canonicalRoot / "ui";
+            const std::filesystem::path uiRoot = canonicalRoot / "assets" / "ui";
             std::error_code uiError;
             if (std::filesystem::is_directory(uiRoot, uiError) && !uiError) {
                 std::size_t packageDocumentCount = 0u;
