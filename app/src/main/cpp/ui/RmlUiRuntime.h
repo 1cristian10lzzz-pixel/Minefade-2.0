@@ -49,6 +49,7 @@ public:
     void SetChatMessage(const std::string& message);
     void SetMinimap(const std::string& gridMarkup, const std::string& coordinates);
     void SetMinimapShape(int shape);
+    void SetMapExpanded(bool expanded);
     void SetChestButtonVisible(bool visible);
     void SetQuickbarSlot(int slot, const std::string& label, bool selected);
     void SetInventoryContents(const std::string& markup);
@@ -110,6 +111,7 @@ private:
     int height_{1};
     float density_{1.0f};
     bool ready_{false};
+    bool mapExpanded_{false};
     bool usingSafeDocument_{false};
     bool rmlInitialised_{false};
     bool mouseCaptured_{false};
