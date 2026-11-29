@@ -2395,6 +2395,10 @@ void Engine::HandleUiAction(const std::string& action) {
         paused_ = pauseVisible_ || inventoryVisible_ || craftingVisible_;
         ui_.SetChatMessage("Has reaparecido. Conservas tu inventario.");
         SaveWorld();
+    } else if (action == "map-toggle") {
+        ui_.ToggleMap();
+    } else if (action == "map-close") {
+        ui_.SetMapExpanded(false);
     } else if (action == "chat") {
         chatRequested_.store(true, std::memory_order_release);
     } else if (action == "perspective") {
