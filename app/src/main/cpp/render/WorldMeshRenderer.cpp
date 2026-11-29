@@ -298,7 +298,12 @@ void WorldMeshRenderer::DrawTransparent(
     // Bound the transient sort list on mobile. Extremely dense distant water
     // falls back to stable far-to-near chunk sorting instead of allocating
     // unbounded temporary memory or stalling the frame.
-    constexpr std::size_t kMaxSortedTriangles = 75000u;
+    // 24k triangles cap transient CPU/GPU sorting buffers to roughly 2.6 MiB
+    // of WorldVertex payload, before vector overhead. If the visible scene is
+    // denser, draw the complete per-chunk transparent meshes through the
+    // bounded far-to-near fallback instead of truncating visible geometry.
+    constexpr std::size_t kMaxSortedTriangles = 24000u;
+    bool exceededSortBudget = false;
 
     for (const ChunkMeshView& view : chunkViews) {
         if (view.transparent == nullptr || view.transparent->size() < 3u) continue;
@@ -320,13 +325,16 @@ void WorldMeshRenderer::DrawTransparent(
             const float dx = cx - cameraPosition.x;
             const float dy = cy - cameraPosition.y;
             const float dz = cz - cameraPosition.z;
+            if (triangles.size() >= kMaxSortedTriangles) {
+                exceededSortBudget = true;
+                break;
+            }
             triangles.push_back({dx * dx + dy * dy + dz * dz, triangle});
-            if (triangles.size() > kMaxSortedTriangles) break;
         }
-        if (triangles.size() > kMaxSortedTriangles) break;
+        if (exceededSortBudget) break;
     }
 
-    if (!triangles.empty() && triangles.size() <= kMaxSortedTriangles &&
+    if (!exceededSortBudget && !triangles.empty() && triangles.size() <= kMaxSortedTriangles &&
         triangles.size() <= static_cast<std::size_t>(std::numeric_limits<GLsizei>::max()) / 3u) {
         std::sort(triangles.begin(), triangles.end(),
             [](const TriangleRef& a, const TriangleRef& b) {
