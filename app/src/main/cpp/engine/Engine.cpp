@@ -1170,6 +1170,7 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     // Keep the generated atlas available to RmlUi so quickbar/inventory icons
     // are cropped from the exact same block textures used by the 3D renderer.
     ui_.SetBlockAtlas(atlasPixels,atlasBytes,atlasWidth,atlasHeight);
+    ui_.SetModResourceRoots(ModContentRegistry::Instance().PackageRoots());
     ui_.SetStatusVisible(showHudStats_);
     ui_.SetLeftHanded(leftHandedControls_);
     ui_.SetControlMode(controlMode_);
@@ -1182,6 +1183,10 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
         // The world renderer and simulation are independent from RmlUi. A HUD
         // parser/driver error must not discard a valid world or make it unplayable.
     }
+    std::vector<std::string> modUiLabels;
+    for (const ModUiDocument& entry : ModContentRegistry::Instance().UiDocuments())
+        modUiLabels.push_back(entry.modId + " · " + entry.relativePath);
+    ui_.SetModUiDocuments(modUiLabels);
     lastFrame_ = std::chrono::steady_clock::now();
     lastStats_ = lastFrame_;
     ready_ = true;
@@ -1298,6 +1303,7 @@ bool Engine::RestoreGlContext(float displayDensity, const std::uint8_t* atlasPix
     UploadWorldMesh();
 
     ui_.SetBlockAtlas(atlasPixels, atlasBytes, atlasWidth, atlasHeight);
+    ui_.SetModResourceRoots(ModContentRegistry::Instance().PackageRoots());
     ui_.SetStatusVisible(showHudStats_);
     ui_.SetLeftHanded(leftHandedControls_);
     ui_.SetControlMode(controlMode_);
@@ -1306,6 +1312,10 @@ bool Engine::RestoreGlContext(float displayDensity, const std::uint8_t* atlasPix
         ENGINE_LOGE("RmlUi restore failed; Android fallback controls remain available: %s",
                     ui_.LastError().c_str());
     }
+    std::vector<std::string> restoredModUiLabels;
+    for (const ModUiDocument& entry : ModContentRegistry::Instance().UiDocuments())
+        restoredModUiLabels.push_back(entry.modId + " · " + entry.relativePath);
+    ui_.SetModUiDocuments(restoredModUiLabels);
     ui_.Resize(width_, height_);
     ui_.SetPerspectiveEnabled(thirdPerson_);
     ui_.SetMinimapShape(minimapShape_);
@@ -2419,7 +2429,25 @@ bool Engine::TryEatSelectedFood() {
 
 void Engine::HandleUiAction(const std::string& action) {
     soundEvents_.fetch_or(4u, std::memory_order_release);
-    if (action == "eat-hold-start") {
+    if (action == "mod-ui-open") {
+        ui_.SetPanelVisible("pause-panel", false);
+        ui_.SetPanelVisible("mod-ui-panel", true);
+    } else if (action == "mod-ui-back") {
+        ui_.SetPanelVisible("mod-ui-panel", false);
+        ui_.SetPanelVisible("pause-panel", pauseVisible_);
+    } else if (action == "mod-ui-close") {
+        ui_.CloseModDocument();
+    } else if (action.rfind("mod-ui-open:", 0u) == 0u) {
+        try {
+            const std::size_t index = static_cast<std::size_t>(std::stoul(action.substr(12u)));
+            const auto& documents = ModContentRegistry::Instance().UiDocuments();
+            if (index >= documents.size() || !ui_.OpenModDocument(documents[index].absolutePath))
+                ui_.SetChatMessage(ui_.LastError().empty()
+                    ? "No se pudo abrir la interfaz del mod." : ui_.LastError());
+        } catch (...) {
+            ui_.SetChatMessage("La selección de interfaz del mod no es válida.");
+        }
+    } else if (action == "eat-hold-start") {
         eatHeld_ = true; eatHoldConsumed_ = false; eatHoldElapsed_ = 0.0f;
     } else if (action == "eat-hold-end") {
         // Ignore the trailing click only when the hold timer already consumed food.
