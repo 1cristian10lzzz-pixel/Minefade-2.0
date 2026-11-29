@@ -151,9 +151,10 @@ bool EntityVisualSystem::LoadModEntityModel(int kind, const EntityDefinition& de
         !ModelValidator::Validate(candidate, error)) return false;
     EntityDefinition registered = definition;
     registered.legacyKind = kind;
+    const std::uint16_t textureTile = registered.textureAtlasTile;
     if (!registry_.Register(std::move(registered), error)) return false;
     modModels_.emplace(kind, std::move(candidate));
-    modTextureTiles_[kind] = registered.textureAtlasTile;
+    modTextureTiles_[kind] = textureTile;
     error.clear();
     return true;
 }
