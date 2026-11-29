@@ -39,6 +39,7 @@ import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -1207,9 +1208,15 @@ public final class MinefadeHomeScreen extends FrameLayout {
         });
         importButton.setTextSize(8);
         importButton.setPadding(dp(7), 0, dp(7), 0);
-        LinearLayout.LayoutParams importParams = new LinearLayout.LayoutParams(dp(78), dp(32));
-        importParams.leftMargin = dp(6);
+        LinearLayout.LayoutParams importParams = new LinearLayout.LayoutParams(dp(72), dp(32));
+        importParams.leftMargin = dp(5);
         pageHeader.addView(importButton, importParams);
+        TextView diagnosticsButton = actionButton("INFO", this::showModDiagnostics);
+        diagnosticsButton.setTextSize(8);
+        diagnosticsButton.setPadding(dp(7), 0, dp(7), 0);
+        LinearLayout.LayoutParams diagnosticsParams = new LinearLayout.LayoutParams(dp(48), dp(32));
+        diagnosticsParams.leftMargin = dp(5);
+        pageHeader.addView(diagnosticsButton, diagnosticsParams);
 
         ScrollView scroll = new ScrollView(getContext());
         scroll.setFillViewport(false);
@@ -1266,7 +1273,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         LinearLayout card = column();
         card.setPadding(dp(9), dp(8), dp(9), dp(8));
         card.setBackground(shape(new int[]{0xee243e53, 0xee14283a}, 13, 0x665e7e94));
-        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(0, dp(112), 1f);
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(0, dp(142), 1f);
         if (first) cardParams.rightMargin = dp(4); else cardParams.leftMargin = dp(4);
         parentRow.addView(card, cardParams);
         LinearLayout top = row();
@@ -1300,6 +1307,77 @@ public final class MinefadeHomeScreen extends FrameLayout {
             showModsPage();
         });
         bottom.addView(enabled);
+        LinearLayout actions = row();
+        actions.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(-1, dp(24));
+        actionParams.topMargin = dp(3);
+        card.addView(actions, actionParams);
+        TextView edit = text("EDITAR", 7, 0xffffc66e, true);
+        edit.setGravity(Gravity.CENTER);
+        edit.setBackground(shape(new int[]{0xff4a3828, 0xff34281f}, 6, 0x88c49a62));
+        actions.addView(edit, new LinearLayout.LayoutParams(0, -1, 1f));
+        edit.setOnClickListener(v -> { haptic(v); showModEditor(mod); });
+        TextView remove = text("QUITAR", 7, 0xffffc0a0, true);
+        remove.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams removeParams = new LinearLayout.LayoutParams(0, -1, 1f);
+        removeParams.leftMargin = dp(4);
+        actions.addView(remove, removeParams);
+        remove.setOnClickListener(v -> new AlertDialog.Builder(getContext())
+                .setTitle("Eliminar mod")
+                .setMessage("¿Quieres eliminar " + mod.name + "? Los mundos que dependan de este paquete pueden dejar de ser compatibles.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Eliminar", (dialog, which) -> {
+                    if (modManager.removeMod(mod)) showModsPage();
+                    else Toast.makeText(getContext(), "No se puede eliminar: otro mod depende de este paquete o el archivo está ocupado.", Toast.LENGTH_LONG).show();
+                }).show());
+    }
+
+    private void showModDiagnostics() {
+        String report = modManager.dependencyReport();
+        new AlertDialog.Builder(getContext())
+                .setTitle("Diagnóstico del sistema de mods")
+                .setMessage(report)
+                .setPositiveButton("Cerrar", null)
+                .setNeutralButton("Ver carpeta", (dialog, which) ->
+                        Toast.makeText(getContext(), modManager.getDirectory().getAbsolutePath(), Toast.LENGTH_LONG).show())
+                .show();
+    }
+
+    private void showModEditor(ModManager.ModInfo mod) {
+        java.util.ArrayList<String> keys = new java.util.ArrayList<>();
+        java.util.ArrayList<String> values = new java.util.ArrayList<>();
+        for (java.util.Map.Entry<String, String> entry : mod.settings.entrySet()) {
+            String key = entry.getKey();
+            if (key.startsWith("spawn.") || key.startsWith("player.") || key.startsWith("entity.")
+                    || key.startsWith("world.") || key.startsWith("drops.") || key.startsWith("mining."))
+                { keys.add(key); values.add(entry.getValue()); }
+        }
+        if (keys.isEmpty()) {
+            new AlertDialog.Builder(getContext()).setTitle("Editor avanzado · " + mod.name)
+                    .setMessage(modManager.editorSummary(mod) + "\n\nEste paquete no declara parámetros editables.").setPositiveButton("Cerrar", null).show();
+            return;
+        }
+        String[] labels = new String[keys.size()];
+        for (int i = 0; i < keys.size(); i++) labels[i] = keys.get(i) + " = " + values.get(i);
+        new AlertDialog.Builder(getContext()).setTitle("Editor avanzado · " + mod.name)
+                .setItems(labels, (dialog, which) -> {
+                    String key = keys.get(which);
+                    EditText editor = new EditText(getContext());
+                    editor.setSingleLine(true);
+                    editor.setText(values.get(which));
+                    editor.setSelectAllOnFocus(true);
+                    editor.setTextColor(white);
+                    editor.setHintTextColor(muted);
+                    editor.setBackground(shape(new int[]{0xff493a2d, 0xff34291f}, 8, 0xffb99a70));
+                    editor.setPadding(dp(12), dp(8), dp(12), dp(8));
+                    new AlertDialog.Builder(getContext()).setTitle("Editar " + key).setView(editor)
+                            .setNegativeButton("Cancelar", null)
+                            .setPositiveButton("Guardar", (d, w) -> {
+                                boolean saved = modManager.updateSetting(mod, key, editor.getText().toString());
+                                Toast.makeText(getContext(), saved ? "Ajuste guardado. Reinicia el mundo para aplicarlo." : "Valor inválido o no compatible con este mod.", Toast.LENGTH_LONG).show();
+                                if (saved) showModsPage();
+                            }).show();
+                }).setNegativeButton("Cerrar", null).show();
     }
 
     public void refreshMods() { showModsPage(); }
