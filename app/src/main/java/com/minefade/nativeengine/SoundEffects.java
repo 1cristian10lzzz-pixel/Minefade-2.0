@@ -27,6 +27,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class SoundEffects {
     private static final String TAG = "MinefadeAudio";
     private final SoundPool pool;
+    private final Context contextForReload;
     private final SharedPreferences preferences;
     private final Set<Integer> loadedSamples = Collections.synchronizedSet(new HashSet<>());
     private final Map<String, ModSound> modSoundOverrides = new HashMap<>();
@@ -71,6 +72,7 @@ public final class SoundEffects {
     }
 
     public SoundEffects(Context context) {
+        contextForReload = context.getApplicationContext();
         preferences = context.getSharedPreferences("minefade_ui", Context.MODE_PRIVATE);
         masterVolume = clamp(preferences.getFloat("sound_volume", 0.82f));
         AudioAttributes attributes = new AudioAttributes.Builder()
@@ -175,6 +177,17 @@ public final class SoundEffects {
                 Log.w(TAG, "Ignoring invalid mod sound package: " + packageRoot.getName(), error);
             }
         }
+    }
+
+    /** Reload package overrides after the player imports, enables or disables mods. */
+    public synchronized void reloadModSoundOverrides() {
+        if (released) return;
+        for (ModSound sound : modSoundOverrides.values()) {
+            loadedSamples.remove(sound.sampleId);
+            pool.unload(sound.sampleId);
+        }
+        modSoundOverrides.clear();
+        loadModSoundOverrides(contextForReload);
     }
 
     private static boolean isPackageEnabled(File packageRoot) {
