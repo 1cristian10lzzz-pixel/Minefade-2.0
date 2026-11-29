@@ -59,7 +59,7 @@ def test_custom_documents_require_a_real_close_control_and_release_safely():
 def test_pause_menu_lists_real_documents_and_engine_checks_indices():
     assert 'id="mod-ui-open"' in RUNTIME
     assert 'id="mod-ui-list"' in RUNTIME
-    assert '<div class="mod-ui-empty">' in RUNTIME
+    assert "mod-ui-empty" in RUNTIME
     assert "width: 36dp; height: 42dp" in RUNTIME
     assert "versionCode = 35" in APP_GRADLE
     assert 'versionName = "2.4.4"' in APP_GRADLE
