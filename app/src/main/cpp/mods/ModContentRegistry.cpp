@@ -351,7 +351,9 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
             packageRoots_.push_back(canonicalRoot);
             const std::filesystem::path uiRoot = canonicalRoot / "assets" / "ui";
             std::error_code uiError;
-            if (std::filesystem::is_directory(uiRoot, uiError) && !uiError) {
+            const auto uiRootStatus = std::filesystem::symlink_status(uiRoot, uiError);
+            if (!uiError && !std::filesystem::is_symlink(uiRootStatus) &&
+                std::filesystem::is_directory(uiRootStatus)) {
                 std::size_t packageDocumentCount = 0u;
                 std::filesystem::recursive_directory_iterator uiIt(
                     uiRoot, std::filesystem::directory_options::skip_permission_denied, uiError), uiEnd;

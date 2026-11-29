@@ -38,6 +38,23 @@ assets/
 - La primera integración no ejecuta JavaScript, Lua ni scripts del mod. Los iconos propios deben ser archivos RGBA sin comprimir de 16×16 píxeles (1024 bytes), referenciados con `<img src="minefade://mod/assets/ui/icono.rgba">` o una ruta relativa. También se admiten iconos de bloques con `minefade://block/ID`. PNG/WebP todavía no se decodifican dentro de RML.
 - Cada documento está limitado a 512 KiB y solo puede leer recursos RML/RCSS, fuentes y texturas RGBA dentro de la raíz de su propio paquete activo. Las fuentes están limitadas a 8 MiB y cada textura RGBA a 1024 bytes.
 
+Ejemplo mínimo de `assets/ui/menu.rml`:
+
+```xml
+<rml>
+  <head>
+    <link type="text/rcss" href="menu.rcss"/>
+  </head>
+  <body>
+    <div class="menu">
+      <h1>Mi interfaz de mod</h1>
+      <img src="minefade://mod/assets/ui/icono.rgba"/>
+      <button id="minefade-close">Cerrar</button>
+    </div>
+  </body>
+</rml>
+```
+
 Los recursos referenciados deben existir dentro del mismo paquete. El manifiesto registra el tamaño y SHA-256 de cada archivo. La importación limita el número de entradas, el tamaño comprimido/expandido, las rutas y los tipos de recurso; el paquete se instala desactivado.
 
 ## Reglas importantes

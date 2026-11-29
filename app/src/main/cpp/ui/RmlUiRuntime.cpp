@@ -200,6 +200,7 @@ button:active { background: #47789b; }
 #mod-ui-list { display: flex; flex-direction: column; gap: 5dp; max-height: 60%; overflow-y: auto; }
 #mod-ui-list button { width: 100%; min-height: 38dp; text-align: left; }
 #mod-ui-panel .mod-ui-title { color: #f0f6fa; font-size: 14dp; margin-bottom: 8dp; }
+#mod-ui-panel .mod-ui-empty { color: #f0e4d2; font-size: 10dp; padding: 8dp; }
 #pause-panel .actions { justify-content: center; gap: 6dp; flex-wrap: wrap; }
 #pause-settings-panel { z-index: 12; width: 280dp; margin-left: -140dp; }
 #pause-settings-panel .actions { justify-content: center; margin-top: 6dp; }
@@ -264,7 +265,7 @@ button:active { background: #47789b; }
 .equipment-slot { width: 46%; height: 43dp; background: #233c55; border: 1dp #b0c4d7; border-radius: 4dp; font-size: 7dp; color: #ebf7ff; padding: 2dp; }
 .equipment-slot img { width: 28dp; height: 28dp; }
 .inventory-grid { display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 3dp; padding-top: 4dp; overflow-y: auto; }
-.inventory-row { width: 29dp; height: 39dp; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #213a54; border: 1dp #829db6; border-radius: 3dp; font-size: 6dp; padding: 1dp; }
+.inventory-row { width: 36dp; height: 42dp; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #213a54; border: 1dp #829db6; border-radius: 4dp; font-size: 7dp; padding: 2dp; }
 .inventory-row.inventory-cursor { border: 2dp #f1d17c; background: #3b536d; }
 .inventory-icon { width: 23dp; height: 23dp; }
 .inventory-row span { max-width: 100%; font-size: 6dp; color: #eaf1f7; overflow: hidden; }
@@ -377,9 +378,12 @@ button:active { background: #a77b48; }
 .panel h1 { color: #493523; }
 .panel p { color: #6c5843; }
 #inventory-panel, #crafting-panel, #starter-chest-panel,
-#pause-panel, #pause-settings-panel, #death-panel {
+#pause-panel, #pause-settings-panel, #death-panel, #mod-ui-panel {
   background: #e8d8bd; border: 2dp #a9875b; border-radius: 12dp;
 }
+#mod-ui-panel .mod-ui-title { color: #493523; }
+#mod-ui-panel .mod-ui-empty { color: #715b43; }
+#mod-ui-panel button { background: #795a39; border-color: #c9a36f; color: #fff5e4; }
 .inventory-left, .inventory-right {
   background: #d9c5a5; border: 1dp #b49368; border-radius: 8dp;
 }
@@ -1600,7 +1604,7 @@ void RmlUiRuntime::SetModUiDocuments(const std::vector<std::string>& labels) {
     };
     const std::size_t count = std::min<std::size_t>(labels.size(), 128u);
     if (count == 0u) {
-        markup = "<p>No hay interfaces RML instaladas en los mods activos.</p>";
+        markup = "<div class=\"mod-ui-empty\">No hay interfaces RML instaladas en los mods activos.</div>";
     } else {
         for (std::size_t index = 0u; index < count; ++index) {
             markup += "<button id=\"mod-ui-open-" + std::to_string(index) + "\">" +

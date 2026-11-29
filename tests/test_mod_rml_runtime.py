@@ -7,6 +7,7 @@ REGISTRY = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.cpp").read_text(enc
 RUNTIME = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
 RUNTIME_H = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.h").read_text(encoding="utf-8")
 ENGINE = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
+APP_GRADLE = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
 
 
 def test_only_enabled_packages_are_scanned_for_mod_interfaces():
@@ -16,6 +17,8 @@ def test_only_enabled_packages_are_scanned_for_mod_interfaces():
     assert 'canonicalRoot / "assets" / "ui"' in load
     assert 'extension != ".rml"' in load
     assert "entry.symlink_status" in load
+    assert "symlink_status(uiRoot" in load
+    assert "is_symlink(uiRootStatus)" in load
     assert "fileBytes > 512u * 1024u" in load
     assert "packageDocumentCount < 32u" in load
     assert "uiDocuments_.size() < 128u" in load
@@ -56,6 +59,10 @@ def test_custom_documents_require_a_real_close_control_and_release_safely():
 def test_pause_menu_lists_real_documents_and_engine_checks_indices():
     assert 'id="mod-ui-open"' in RUNTIME
     assert 'id="mod-ui-list"' in RUNTIME
+    assert '<div class="mod-ui-empty">' in RUNTIME
+    assert "width: 36dp; height: 42dp" in RUNTIME
+    assert "versionCode = 35" in APP_GRADLE
+    assert 'versionName = "2.4.4"' in APP_GRADLE
     assert '"mod-ui-open:" + std::to_string(index)' in RUNTIME
     assert "ModContentRegistry::Instance().UiDocuments()" in ENGINE
     assert 'action.rfind("mod-ui-open:", 0u)' in ENGINE
