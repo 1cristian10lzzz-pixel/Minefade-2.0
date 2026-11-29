@@ -50,6 +50,7 @@ public:
     void SetMinimap(const std::string& gridMarkup, const std::string& coordinates);
     void SetMinimapShape(int shape);
     void SetMapExpanded(bool expanded);
+    void ToggleMap();
     void SetChestButtonVisible(bool visible);
     void SetQuickbarSlot(int slot, const std::string& label, bool selected);
     void SetInventoryContents(const std::string& markup);
