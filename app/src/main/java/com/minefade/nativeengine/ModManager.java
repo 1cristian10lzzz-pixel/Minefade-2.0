@@ -531,12 +531,14 @@ public final class ModManager {
         String lower = name.toLowerCase(Locale.ROOT);
         return lower.endsWith(".rgba") || lower.endsWith(".png") || lower.endsWith(".webp") ||
                 lower.endsWith(".mfmodel") || lower.endsWith(".json") || lower.endsWith(".wav") ||
-                lower.endsWith(".ogg") || lower.endsWith(".rml") || lower.endsWith(".rcss");
+                lower.endsWith(".ogg") || lower.endsWith(".rml") || lower.endsWith(".rcss") ||
+                lower.endsWith(".ttf") || lower.endsWith(".otf");
     }
 
     private static int maxMod3EntryBytes(String name) {
         String lower = name.toLowerCase(Locale.ROOT);
-        if (lower.endsWith(".mfmodel")) return 8 * 1024 * 1024;
+        if (lower.endsWith(".mfmodel") || lower.endsWith(".ttf") || lower.endsWith(".otf"))
+            return 8 * 1024 * 1024;
         if (lower.endsWith(".wav") || lower.endsWith(".ogg")) return 4 * 1024 * 1024;
         if (lower.endsWith(".rgba") || lower.endsWith(".png") || lower.endsWith(".webp"))
             return 2 * 1024 * 1024;
