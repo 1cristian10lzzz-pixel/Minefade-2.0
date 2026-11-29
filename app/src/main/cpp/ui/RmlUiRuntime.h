@@ -79,6 +79,8 @@ private:
     class MemoryOnlyFileInterface final : public Rml::FileInterface {
     public:
         void SetAllowedRoots(const std::vector<std::filesystem::path>& roots);
+        bool SetActiveRootForPath(const std::filesystem::path& path);
+        void ClearActiveRoot() noexcept { activeRoot_.clear(); }
         bool IsAllowedPath(const std::filesystem::path& path) const;
         Rml::FileHandle Open(const Rml::String& path) override;
         void Close(Rml::FileHandle file) override;
@@ -93,6 +95,7 @@ private:
         bool ResolveAllowedPath(const std::filesystem::path& path,
                                 std::filesystem::path& resolved) const;
         std::vector<std::filesystem::path> allowedRoots_;
+        std::filesystem::path activeRoot_;
     };
 
     class ActionListener final : public Rml::EventListener {
