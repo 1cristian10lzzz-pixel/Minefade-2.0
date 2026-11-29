@@ -9,6 +9,7 @@
 #include <fstream>
 #include <string>
 #include <functional>
+#include <unordered_map>
 #include <cstdint>
 #include <cstddef>
 #include <memory>
@@ -98,6 +99,8 @@ private:
                                 std::filesystem::path& resolved) const;
         std::vector<std::filesystem::path> allowedRoots_;
         std::filesystem::path activeRoot_;
+        std::unordered_map<Rml::FileHandle, std::unique_ptr<FileData>> openFiles_;
+        Rml::FileHandle nextFileHandle_{1u};
     };
 
     class ActionListener final : public Rml::EventListener {
