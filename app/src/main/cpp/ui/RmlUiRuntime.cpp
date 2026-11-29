@@ -579,6 +579,7 @@ bool RmlUiRuntime::AndroidSystemInterface::LogMessage(Rml::Log::Type type, const
 void RmlUiRuntime::MemoryOnlyFileInterface::SetAllowedRoots(
         const std::vector<std::filesystem::path>& roots) {
     allowedRoots_.clear();
+    activeRoot_.clear();
     for (const auto& root : roots) {
         std::error_code error;
         const std::filesystem::path canonical = std::filesystem::weakly_canonical(root, error);
@@ -589,15 +590,32 @@ void RmlUiRuntime::MemoryOnlyFileInterface::SetAllowedRoots(
     allowedRoots_.erase(std::unique(allowedRoots_.begin(), allowedRoots_.end()), allowedRoots_.end());
 }
 
+bool RmlUiRuntime::MemoryOnlyFileInterface::SetActiveRootForPath(
+        const std::filesystem::path& path) {
+    std::error_code error;
+    const std::filesystem::path canonical = std::filesystem::weakly_canonical(path, error);
+    if (error) return false;
+    for (const auto& root : allowedRoots_) {
+        const std::filesystem::path relative = canonical.lexically_relative(root);
+        if (!relative.empty() && !relative.is_absolute() && *relative.begin() != "..") {
+            activeRoot_ = root;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool RmlUiRuntime::MemoryOnlyFileInterface::ResolveAllowedPath(
         const std::filesystem::path& requested,
         std::filesystem::path& resolved) const {
     if (requested.empty() || allowedRoots_.empty()) return false;
+    const std::vector<std::filesystem::path> roots = activeRoot_.empty()
+        ? allowedRoots_ : std::vector<std::filesystem::path>{activeRoot_};
     std::vector<std::filesystem::path> candidates;
     if (requested.is_absolute()) candidates.push_back(requested);
     else {
-        candidates.reserve(allowedRoots_.size() * 2u);
-        for (const auto& root : allowedRoots_) {
+        candidates.reserve(roots.size() * 2u);
+        for (const auto& root : roots) {
             candidates.push_back(root / requested);
             candidates.push_back(root / "assets" / "ui" / requested);
         }
@@ -611,7 +629,7 @@ bool RmlUiRuntime::MemoryOnlyFileInterface::ResolveAllowedPath(
             [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
         if (extension != ".rml" && extension != ".rcss" &&
             extension != ".ttf" && extension != ".otf") continue;
-        for (const auto& root : allowedRoots_) {
+        for (const auto& root : roots) {
             const std::filesystem::path relative = canonical.lexically_relative(root);
             if (relative.empty() || relative.is_absolute() || *relative.begin() == "..") continue;
             const std::uintmax_t maximumBytes =
@@ -994,6 +1012,7 @@ void RmlUiRuntime::Shutdown() {
         activeModDocument_ = nullptr;
     }
     modDocumentClosePending_ = false;
+    fileInterface_.ClearActiveRoot();
     document_ = nullptr;
     if (context_ != nullptr) {
         Rml::RemoveContext("minefade_hud");
@@ -1469,7 +1488,7 @@ bool RmlUiRuntime::OpenModDocument(const std::filesystem::path& path) {
         return false;
     }
     FinalizeModDocumentClose();
-    if (!fileInterface_.IsAllowedPath(path)) {
+    if (!fileInterface_.IsAllowedPath(path) || !fileInterface_.SetActiveRootForPath(path)) {
         lastError_ = "La interfaz del mod no pertenece a un paquete activo o su archivo no es válido.";
         return false;
     }
@@ -1477,6 +1496,7 @@ bool RmlUiRuntime::OpenModDocument(const std::filesystem::path& path) {
     gLastRmlLogMessage.clear();
     activeModDocument_ = context_->LoadDocument(path.string());
     if (activeModDocument_ == nullptr) {
+        fileInterface_.ClearActiveRoot();
         document_->Show();
         lastError_ = "No se pudo cargar la interfaz del mod.";
         if (!gLastRmlLogMessage.empty()) lastError_ += " Detalle: " + gLastRmlLogMessage;
@@ -1487,6 +1507,7 @@ bool RmlUiRuntime::OpenModDocument(const std::filesystem::path& path) {
     if (closeButton == nullptr) {
         activeModDocument_->Close();
         activeModDocument_ = nullptr;
+        fileInterface_.ClearActiveRoot();
         document_->Show();
         lastError_ = "La interfaz del mod debe incluir un botón con id=\"minefade-close\" para poder cerrarse.";
         return false;
@@ -1512,6 +1533,7 @@ void RmlUiRuntime::FinalizeModDocumentClose() {
     activeModDocument_->Close();
     activeModDocument_ = nullptr;
     modDocumentClosePending_ = false;
+    fileInterface_.ClearActiveRoot();
     modDocumentListeners_.clear();
 }
 
