@@ -25,11 +25,16 @@ def test_rml_file_interface_is_confined_to_canonical_package_roots():
     assert "SetAllowedRoots" in RUNTIME_H
     assert "weakly_canonical" in RUNTIME
     assert "lexically_relative" in RUNTIME
+    assert "SetActiveRootForPath" in RUNTIME
+    assert "activeRoot_" in RUNTIME
     assert '*relative.begin() == ".."' in RUNTIME
     for extension in ('".rml"', '".rcss"', '".ttf"', '".otf"'):
         assert extension in RUNTIME
     assert "512u * 1024u" in RUNTIME
     assert "8u * 1024u * 1024u" in RUNTIME
+    assert 'extension == ".rgba" ? 1024u' in RUNTIME
+    assert "ReadRgbaTexture" in RUNTIME
+    assert "minefade://mod/" in RUNTIME
     assert "Blocked RmlUi resource outside enabled mod packages" in RUNTIME
 
 
@@ -40,6 +45,7 @@ def test_custom_documents_require_a_real_close_control_and_release_safely():
     assert "FinalizeModDocumentClose();" in RUNTIME
     assert 'activeModDocument_->Close();' in RUNTIME
     assert "SetModUiDocuments" in RUNTIME
+    assert "SetModTextureLoader" in RUNTIME
 
 
 def test_pause_menu_lists_real_documents_and_engine_checks_indices():
