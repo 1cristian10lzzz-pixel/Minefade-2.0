@@ -137,13 +137,13 @@ public final class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setBackgroundDrawable(new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff0b1726, 0xff10283a, 0xff0b1422}));
-        getWindow().setStatusBarColor(0xff0b1726);
-        getWindow().setNavigationBarColor(0xff0b1118);
+                new int[]{0xff211a16, 0xff33271e, 0xff211a16}));
+        getWindow().setStatusBarColor(0xff211a16);
+        getWindow().setNavigationBarColor(0xff191411);
         applyImmersiveMode();
 
         root = new FrameLayout(this);
-        root.setBackgroundColor(0xff0b1726);
+        root.setBackgroundColor(0xff211a16);
         setContentView(root);
         soundEffects = new SoundEffects(this);
         worldManager = new WorldManager(this);
@@ -410,38 +410,56 @@ public final class MainActivity extends Activity {
         targetParams.topMargin = dp(56);
         overlay.addView(fallbackTargetLabel, targetParams);
 
-        // Health, food, armour and XP are real engine values, not decorative labels.
+        // Compact left rail: live health, hunger and XP, without a backing strip.
         LinearLayout vitals = new LinearLayout(this);
-        vitals.setOrientation(LinearLayout.HORIZONTAL);
+        vitals.setOrientation(LinearLayout.VERTICAL);
         vitals.setGravity(Gravity.CENTER_VERTICAL);
-        vitals.setPadding(dp(7), dp(4), dp(7), dp(4));
-        vitals.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xd91a2b3a, 0xc70d1824}));
+        vitals.setPadding(0, 0, 0, 0);
+        vitals.setBackgroundColor(Color.TRANSPARENT);
         vitals.setClickable(false);
-        TextView heart = statusText("♥", 12, 0xffff7780, true);
-        vitals.addView(heart, new LinearLayout.LayoutParams(dp(15), dp(18)));
-        fallbackHealthBar = fallbackProgressBar(0xffe45d69);
-        LinearLayout.LayoutParams healthParams = new LinearLayout.LayoutParams(dp(52), dp(8));
-        healthParams.rightMargin = dp(7);
-        vitals.addView(fallbackHealthBar, healthParams);
+
+        LinearLayout healthRow = new LinearLayout(this);
+        healthRow.setOrientation(LinearLayout.HORIZONTAL);
+        healthRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView heart = statusText("♥", 12, 0xffffc36b, true);
+        healthRow.addView(heart, new LinearLayout.LayoutParams(dp(14), dp(16)));
+        fallbackHealthBar = fallbackProgressBar(0xffe9a83e);
+        healthRow.addView(fallbackHealthBar, new LinearLayout.LayoutParams(dp(56), dp(8)));
+        vitals.addView(healthRow, new LinearLayout.LayoutParams(dp(72), dp(12)));
+
+        LinearLayout hungerRow = new LinearLayout(this);
+        hungerRow.setOrientation(LinearLayout.HORIZONTAL);
+        hungerRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView food = statusText("◆", 11, 0xffffbd62, true);
-        vitals.addView(food, new LinearLayout.LayoutParams(dp(14), dp(18)));
-        fallbackHungerBar = fallbackProgressBar(0xffe5a34e);
-        LinearLayout.LayoutParams hungerParams = new LinearLayout.LayoutParams(dp(52), dp(8));
-        hungerParams.rightMargin = dp(7);
-        vitals.addView(fallbackHungerBar, hungerParams);
-        fallbackArmorLabel = statusText("⬟0", 8, 0xffd4e4f0, true);
-        vitals.addView(fallbackArmorLabel, new LinearLayout.LayoutParams(-2, dp(18)));
-        fallbackLevelLabel = statusText("NV 1", 8, 0xffd7f49a, true);
-        LinearLayout.LayoutParams levelParams = new LinearLayout.LayoutParams(-2, dp(18));
-        levelParams.leftMargin = dp(6);
-        levelParams.rightMargin = dp(4);
-        vitals.addView(fallbackLevelLabel, levelParams);
-        fallbackXpBar = fallbackProgressBar(0xffa9e65c);
-        vitals.addView(fallbackXpBar, new LinearLayout.LayoutParams(dp(38), dp(5)));
-        FrameLayout.LayoutParams vitalsParams = new FrameLayout.LayoutParams(-2, dp(27),
-                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        vitalsParams.bottomMargin = dp(63);
+        hungerRow.addView(food, new LinearLayout.LayoutParams(dp(14), dp(16)));
+        fallbackHungerBar = fallbackProgressBar(0xffc98536);
+        hungerRow.addView(fallbackHungerBar, new LinearLayout.LayoutParams(dp(56), dp(8)));
+        LinearLayout.LayoutParams hungerRowParams = new LinearLayout.LayoutParams(dp(72), dp(12));
+        hungerRowParams.topMargin = dp(3);
+        vitals.addView(hungerRow, hungerRowParams);
+
+        LinearLayout statsRow = new LinearLayout(this);
+        statsRow.setOrientation(LinearLayout.HORIZONTAL);
+        statsRow.setGravity(Gravity.CENTER);
+        fallbackArmorLabel = statusText("⬟0", 8, 0xffe6d4b8, true);
+        statsRow.addView(fallbackArmorLabel, new LinearLayout.LayoutParams(-2, dp(13)));
+        fallbackLevelLabel = statusText("NV 1", 8, 0xffffd18a, true);
+        LinearLayout.LayoutParams levelParams = new LinearLayout.LayoutParams(-2, dp(13));
+        levelParams.leftMargin = dp(4);
+        statsRow.addView(fallbackLevelLabel, levelParams);
+        LinearLayout.LayoutParams statsParams = new LinearLayout.LayoutParams(dp(72), dp(13));
+        statsParams.topMargin = dp(2);
+        vitals.addView(statsRow, statsParams);
+
+        fallbackXpBar = fallbackProgressBar(0xffffc05c);
+        LinearLayout.LayoutParams xpParams = new LinearLayout.LayoutParams(dp(72), dp(6));
+        xpParams.topMargin = dp(2);
+        vitals.addView(fallbackXpBar, xpParams);
+
+        FrameLayout.LayoutParams vitalsParams = new FrameLayout.LayoutParams(dp(76), -2,
+                Gravity.BOTTOM | Gravity.LEFT);
+        vitalsParams.leftMargin = dp(8);
+        vitalsParams.bottomMargin = dp(8);
         overlay.addView(vitals, vitalsParams);
 
         // Four-way D-pad; all touches are routed by the parent so multiple fingers
@@ -505,20 +523,18 @@ public final class MainActivity extends Activity {
         LinearLayout quickbar = new LinearLayout(this);
         quickbar.setOrientation(LinearLayout.HORIZONTAL);
         quickbar.setGravity(Gravity.CENTER);
-        quickbar.setPadding(dp(4), dp(3), dp(4), dp(3));
-        GradientDrawable quickbarBackground = new GradientDrawable();
-        quickbarBackground.setColor(0x66162b3d);
-        quickbarBackground.setCornerRadius(dp(8));
-        quickbarBackground.setStroke(dp(1), 0x446d8aa0);
-        quickbar.setBackground(quickbarBackground);
+        quickbar.setPadding(0, 0, 0, 0);
+        quickbar.setBackgroundColor(Color.TRANSPARENT);
         quickbar.setClickable(false);
         FrameLayout.LayoutParams quickbarParams = new FrameLayout.LayoutParams(-2, dp(52),
-                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+                Gravity.BOTTOM | Gravity.RIGHT);
+        quickbarParams.rightMargin = dp(8);
         quickbarParams.bottomMargin = dp(7);
         overlay.addView(quickbar, quickbarParams);
         final float density = getResources().getDisplayMetrics().density;
         final int screenWidthDp = Math.max(240, Math.round(getResources().getDisplayMetrics().widthPixels / density));
-        final int slotWidthDp = Math.max(20, Math.min(36, (screenWidthDp - 30) / 9));
+        final int slotWidthDp = Math.max(18, Math.min(36,
+                (screenWidthDp - 100 - 20 - 8 * 3 - 8) / 9));
         for (int i = 0; i < 9; ++i) {
             TextView item = statusButton(Integer.toString(i + 1), false);
             item.setTextSize(7);
@@ -603,7 +619,7 @@ public final class MainActivity extends Activity {
         bar.setMax(100);
         bar.setProgress(100);
         bar.setProgressTintList(ColorStateList.valueOf(tint));
-        bar.setProgressBackgroundTintList(ColorStateList.valueOf(0xff263747));
+        bar.setProgressBackgroundTintList(ColorStateList.valueOf(0xff473629));
         bar.setClickable(false);
         bar.setFocusable(false);
         return bar;
@@ -840,9 +856,9 @@ public final class MainActivity extends Activity {
             }
             slot.setContentDescription("Espacio " + (i + 1) + ": " +
                     ("0".equals(amount) ? "vacío" : label + ", " + amount));
-            int stroke = i == selected ? 0xffa8ed75 : 0x887d9bad;
-            int[] colors = i == selected ? new int[]{0xff3f634a, 0xff1c4339}
-                    : new int[]{0xff294358, 0xff162c40};
+            int stroke = i == selected ? 0xffffc66e : 0x88b69a75;
+            int[] colors = i == selected ? new int[]{0xff654725, 0xff48321d}
+                    : new int[]{0xff49372a, 0xff30251e};
             GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors);
             bg.setCornerRadius(dp(6));
             bg.setStroke(dp(i == selected ? 2 : 1), stroke);
@@ -856,7 +872,7 @@ public final class MainActivity extends Activity {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(10), dp(10), dp(10), dp(8));
         TextView summary = statusText("36 espacios · toca un objeto para equiparlo o moverlo",
-                10, 0xffdce8f0, false);
+                10, 0xfff0dfc5, false);
         panel.addView(summary, new LinearLayout.LayoutParams(-1, dp(34)));
         LinearLayout grid = new LinearLayout(this);
         grid.setOrientation(LinearLayout.VERTICAL);
@@ -947,11 +963,11 @@ public final class MainActivity extends Activity {
                 GradientDrawable background = new GradientDrawable(
                         GradientDrawable.Orientation.TOP_BOTTOM,
                         slotIndex == selected
-                                ? new int[]{0xff42664c, 0xff1e4436}
-                                : new int[]{0xff31485d, 0xff1a2b3b});
+                                ? new int[]{0xff70502b, 0xff49321d}
+                                : new int[]{0xff4a382a, 0xff30251e});
                 background.setCornerRadius(dp(6));
                 background.setStroke(dp(slotIndex == selected ? 2 : 1),
-                        slotIndex == selected ? 0xffa8ed75 : 0x887d9bad);
+                        slotIndex == selected ? 0xffffc66e : 0x88b69a75);
                 cell.setBackground(background);
                 LinearLayout.LayoutParams cellParams =
                         new LinearLayout.LayoutParams(0, -1, 1f);
@@ -1085,17 +1101,17 @@ public final class MainActivity extends Activity {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(12), dp(10), dp(12), dp(8));
         panel.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff142638, 0xff0d1a28}));
+                new int[]{0xff34281f, 0xff241c17}));
         ScrollView historyScroll = new ScrollView(this);
         historyScroll.setFillViewport(false);
         historyScroll.setVerticalScrollBarEnabled(true);
         TextView history = statusText(chatMessages.isEmpty()
                 ? "Chat local y multijugador\nEscribe un mensaje o /ayuda para los comandos."
-                : String.join("\n", chatMessages), 10, 0xffdce8ef, false);
+                : String.join("\n", chatMessages), 10, 0xfff0dfc5, false);
         history.setGravity(Gravity.TOP | Gravity.LEFT);
         history.setPadding(dp(8), dp(8), dp(8), dp(8));
         history.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff0b1724, 0xff13283a}));
+                new int[]{0xff0b1724, 0xff33271e}));
         historyScroll.addView(history, new ScrollView.LayoutParams(-1, -2));
         panel.addView(historyScroll, new LinearLayout.LayoutParams(-1, dp(220)));
         activeChatHistory = history;
@@ -1110,18 +1126,18 @@ public final class MainActivity extends Activity {
         EditText messageInput = new EditText(this);
         messageInput.setSingleLine(true);
         messageInput.setTextColor(Color.WHITE);
-        messageInput.setHintTextColor(0xff9fb4c1);
+        messageInput.setHintTextColor(0xffbfa98f);
         messageInput.setHint("Mensaje o /comando");
         messageInput.setTextSize(12);
         messageInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         messageInput.setPadding(dp(10), 0, dp(10), 0);
         messageInput.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff1b3347, 0xff132638}));
+                new int[]{0xff3d2e23, 0xff33271e}));
         sendRow.addView(messageInput, new LinearLayout.LayoutParams(0, -1, 1f));
         Button send = new Button(this);
         send.setText("ENVIAR");
         send.setTextSize(10);
-        send.setTextColor(0xfff1f7fa);
+        send.setTextColor(0xfff7f1e7);
         send.setAllCaps(false);
         LinearLayout.LayoutParams sendParams = new LinearLayout.LayoutParams(dp(88), dp(42));
         sendParams.leftMargin = dp(7);
@@ -1291,13 +1307,13 @@ public final class MainActivity extends Activity {
     private void showLoading(String title, String detail) {
         FrameLayout overlay = new FrameLayout(this);
         overlay.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xf20b1726, 0xf2122a3b, 0xf20b1726}));
+                new int[]{0xf2211a16, 0xf23a2b20, 0xf2211a16}));
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER);
         card.setPadding(dp(24), dp(22), dp(24), dp(22));
         GradientDrawable cardBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff1c3548, 0xff13283a});
+                new int[]{0xff423126, 0xff33271e});
         cardBg.setCornerRadius(dp(20));
         cardBg.setStroke(dp(1), 0x77658da1);
         card.setBackground(cardBg);
@@ -1312,7 +1328,7 @@ public final class MainActivity extends Activity {
         TextView titleView = statusText(title, 14, 0xffffffff, true);
         titleView.setGravity(Gravity.CENTER);
         card.addView(titleView);
-        TextView detailView = statusText(detail, 10, 0xffb5c8d3, false);
+        TextView detailView = statusText(detail, 10, 0xffd2c0a7, false);
         detailView.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(-1, -2);
         detailParams.topMargin = dp(7);
@@ -1332,14 +1348,14 @@ public final class MainActivity extends Activity {
         if (loadingOverlay == null) showLoading(title, detail);
         loadingOverlay.removeAllViews();
         loadingOverlay.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xf20b1726, 0xf2122a3b, 0xf20b1726}));
+                new int[]{0xf2211a16, 0xf23a2b20, 0xf2211a16}));
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER);
         card.setPadding(dp(22), dp(20), dp(22), dp(18));
         GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff23384a, 0xff15283a});
+                new int[]{0xff463428, 0xff33271e});
         bg.setCornerRadius(dp(19));
         bg.setStroke(dp(1), 0xffa56e65);
         card.setBackground(bg);
@@ -1416,9 +1432,9 @@ public final class MainActivity extends Activity {
         view.setGravity(Gravity.CENTER);
         GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 primary ? new int[]{0xffb8f27b, 0xff81d15b}
-                        : new int[]{0xff314b60, 0xff20384a});
+                        : new int[]{0xff49372a, 0xff403126});
         bg.setCornerRadius(dp(10));
-        bg.setStroke(dp(1), primary ? 0xffd3ffac : 0xff55738a);
+        bg.setStroke(dp(1), primary ? 0xffffdca5 : 0xffb69a75);
         view.setBackground(bg);
         return view;
     }
