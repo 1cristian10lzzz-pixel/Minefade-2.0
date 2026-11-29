@@ -596,8 +596,11 @@ bool RmlUiRuntime::MemoryOnlyFileInterface::ResolveAllowedPath(
     std::vector<std::filesystem::path> candidates;
     if (requested.is_absolute()) candidates.push_back(requested);
     else {
-        candidates.reserve(allowedRoots_.size());
-        for (const auto& root : allowedRoots_) candidates.push_back(root / requested);
+        candidates.reserve(allowedRoots_.size() * 2u);
+        for (const auto& root : allowedRoots_) {
+            candidates.push_back(root / requested);
+            candidates.push_back(root / "assets" / "ui" / requested);
+        }
     }
     for (const auto& candidate : candidates) {
         std::error_code error;
