@@ -843,7 +843,8 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
 
     // Load every registered external model before spawning its entity kind.
     for (const ModEntityDefinition& modEntity : ModContentRegistry::Instance().Entities()) {
-        if (modEntity.runtimeKind < 64 || modEntity.modelPath.empty()) continue;
+        if (modEntity.runtimeKind < 64 || modEntity.modelPath.empty() ||
+            modEntity.texturePath.empty()) continue;
         const std::size_t separator = modEntity.id.find(':');
         if (separator == std::string::npos) continue;
         const std::filesystem::path packageRoot =
