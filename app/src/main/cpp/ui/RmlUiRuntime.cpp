@@ -682,60 +682,67 @@ bool RmlUiRuntime::MemoryOnlyFileInterface::ReadRgbaTexture(
 Rml::FileHandle RmlUiRuntime::MemoryOnlyFileInterface::Open(const Rml::String& path) {
     std::string rawPath = path;
     if (rawPath.rfind("file://", 0u) == 0u) rawPath.erase(0u, 7u);
-    if (rawPath.find("://") != std::string::npos || rawPath.size() > 1024u) return nullptr;
+    if (rawPath.find("://") != std::string::npos || rawPath.size() > 1024u) return 0u;
     std::filesystem::path resolved;
     if (!ResolveAllowedPath(std::filesystem::path(rawPath), resolved)) {
         __android_log_print(ANDROID_LOG_WARN, kTag,
                             "Blocked RmlUi resource outside enabled mod packages: %s",
                             path.c_str());
-        return nullptr;
+        return 0u;
     }
-    auto* data = new (std::nothrow) FileData();
-    if (data == nullptr) return nullptr;
+    auto data = std::make_unique<FileData>();
     data->stream.open(resolved, std::ios::binary);
-    if (!data->stream) { delete data; return nullptr; }
+    if (!data->stream) return 0u;
     data->stream.seekg(0, std::ios::end);
     const std::streamoff length = data->stream.tellg();
-    if (length <= 0) { delete data; return nullptr; }
+    if (length <= 0) return 0u;
     data->size = static_cast<std::size_t>(length);
     data->stream.seekg(0, std::ios::beg);
-    if (!data->stream) { delete data; return nullptr; }
-    return reinterpret_cast<Rml::FileHandle>(data);
+    if (!data->stream) return 0u;
+    for (std::size_t attempt = 0u; attempt < 1024u; ++attempt) {
+        const Rml::FileHandle handle = nextFileHandle_++;
+        if (nextFileHandle_ == 0u) nextFileHandle_ = 1u;
+        if (handle == 0u || openFiles_.find(handle) != openFiles_.end()) continue;
+        openFiles_.emplace(handle, std::move(data));
+        return handle;
+    }
+    return 0u;
 }
 
 void RmlUiRuntime::MemoryOnlyFileInterface::Close(Rml::FileHandle file) {
-    delete reinterpret_cast<FileData*>(file);
+    if (file != 0u) openFiles_.erase(file);
 }
 
 std::size_t RmlUiRuntime::MemoryOnlyFileInterface::Read(
         void* buffer, std::size_t size, Rml::FileHandle file) {
-    auto* data = reinterpret_cast<FileData*>(file);
-    if (data == nullptr || buffer == nullptr || size == 0u) return 0u;
+    const auto found = openFiles_.find(file);
+    if (found == openFiles_.end() || buffer == nullptr || size == 0u) return 0u;
+    FileData& data = *found->second;
     const std::size_t safeSize = std::min(
         size, static_cast<std::size_t>(std::numeric_limits<std::streamsize>::max()));
-    data->stream.read(static_cast<char*>(buffer), static_cast<std::streamsize>(safeSize));
-    const std::streamsize count = data->stream.gcount();
+    data.stream.read(static_cast<char*>(buffer), static_cast<std::streamsize>(safeSize));
+    const std::streamsize count = data.stream.gcount();
     return count > 0 ? static_cast<std::size_t>(count) : 0u;
 }
 
 bool RmlUiRuntime::MemoryOnlyFileInterface::Seek(
         Rml::FileHandle file, long offset, int origin) {
-    auto* data = reinterpret_cast<FileData*>(file);
-    if (data == nullptr) return false;
+    const auto found = openFiles_.find(file);
+    if (found == openFiles_.end()) return false;
     std::ios_base::seekdir direction;
     if (origin == SEEK_SET) direction = std::ios::beg;
     else if (origin == SEEK_CUR) direction = std::ios::cur;
     else if (origin == SEEK_END) direction = std::ios::end;
     else return false;
-    data->stream.clear();
-    data->stream.seekg(static_cast<std::streamoff>(offset), direction);
-    return static_cast<bool>(data->stream);
+    found->second->stream.clear();
+    found->second->stream.seekg(static_cast<std::streamoff>(offset), direction);
+    return static_cast<bool>(found->second->stream);
 }
 
 std::size_t RmlUiRuntime::MemoryOnlyFileInterface::Tell(Rml::FileHandle file) {
-    auto* data = reinterpret_cast<FileData*>(file);
-    if (data == nullptr) return 0u;
-    const std::streampos position = data->stream.tellg();
+    const auto found = openFiles_.find(file);
+    if (found == openFiles_.end()) return 0u;
+    const std::streampos position = found->second->stream.tellg();
     return position < std::streampos(0) ? 0u : static_cast<std::size_t>(position);
 }
 
