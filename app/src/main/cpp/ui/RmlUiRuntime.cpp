@@ -420,26 +420,26 @@ button:active { background: #a77b48; }
 
 /* Expanded map: same live terrain sample as the minimap, with readable tile scale. */
 #world-map-panel {
-  position: absolute; z-index: 30; left: 50%; top: 50%;
-  width: 300dp; height: 350dp; margin-left: -150dp; margin-top: -175dp;
+  position: absolute; z-index: 30; left: 4%; top: 6%;
+  width: 92%; height: 88%; margin-left: 0dp; margin-top: 0dp;
   padding: 12dp; display: none; flex-direction: column; align-items: center;
   background: #e8d8bd; border: 2dp #a9875b; border-radius: 14dp;
 }
 #world-map-title { color: #493523; font-size: 16dp; font-weight: bold; margin-bottom: 8dp; }
 #world-map-grid {
-  width: 264dp; height: 264dp; display: flex; flex-direction: row;
+  width: 180dp; height: 180dp; display: flex; flex-direction: row;
   flex-wrap: wrap; align-content: flex-start; gap: 1dp; overflow: hidden;
   background: #c4b08e; border: 1dp #92744f; border-radius: 7dp;
 }
-#world-map-grid .map-tile { width: 32dp; height: 32dp; }
+#world-map-grid .map-tile { width: 22dp; height: 22dp; }
 #world-map-grid .map-player { border: 2dp #fff4c4; }
 #world-map-coords { color: #4b3827; font-size: 10dp; margin: 8dp 0dp; }
 #world-map-close { min-width: 110dp; }
 
-#world-map-panel { position: absolute; z-index: 30; left: 50%; top: 50%; width: 300dp; height: 350dp; margin-left: -150dp; margin-top: -175dp; padding: 12dp; display: none; flex-direction: column; align-items: center; background: #e8d8bd; border: 2dp #a9875b; border-radius: 14dp; }
+#world-map-panel { position: absolute; z-index: 30; left: 4%; top: 6%; width: 92%; height: 88%; margin-left: 0dp; margin-top: 0dp; padding: 12dp; display: none; flex-direction: column; align-items: center; background: #e8d8bd; border: 2dp #a9875b; border-radius: 14dp; }
 #world-map-title { color: #493523; font-size: 16dp; font-weight: bold; margin-bottom: 8dp; }
-#world-map-grid { width: 264dp; height: 264dp; display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 1dp; overflow: hidden; background: #c4b08e; border: 1dp #92744f; border-radius: 7dp; }
-#world-map-grid .map-tile { width: 32dp; height: 32dp; }
+#world-map-grid { width: 180dp; height: 180dp; display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 1dp; overflow: hidden; background: #c4b08e; border: 1dp #92744f; border-radius: 7dp; }
+#world-map-grid .map-tile { width: 22dp; height: 22dp; }
 #world-map-coords { color: #4b3827; font-size: 10dp; margin: 8dp 0dp; }
 </style>
 </head>
