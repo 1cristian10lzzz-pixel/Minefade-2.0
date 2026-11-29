@@ -288,13 +288,45 @@ void RmlUiOpenGLES::ReleaseGeometry(Rml::CompiledGeometryHandle handle) {
 }
 
 Rml::TextureHandle RmlUiOpenGLES::LoadTexture(Rml::Vector2i& textureDimensions,const Rml::String& source) {
-    // Only registered block IDs are accepted. Item/entity/UI assets get their
-    // own URI namespaces when their dedicated resource loaders are introduced.
     constexpr char prefix[] = "minefade://block/";
     const std::string uri = source;
     if (uri.rfind(prefix, 0) != 0) {
-        UI_LOGE("Unsupported RmlUi texture URI: %s", source.c_str());
-        return 0;
+        if (!modTextureLoader_) {
+            UI_LOGE("Unsupported RmlUi texture URI: %s", source.c_str());
+            return 0;
+        }
+        const std::string cacheKey = "mod|" + uri;
+        const auto cached = textureCache_.find(cacheKey);
+        if (cached != textureCache_.end()) {
+            const auto resource = textures_.find(cached->second);
+            if (resource != textures_.end()) {
+                ++resource->second.references;
+                textureDimensions = {16, 16};
+                return static_cast<Rml::TextureHandle>(cached->second);
+            }
+            textureCache_.erase(cached);
+        }
+        std::vector<std::uint8_t> pixels;
+        int width = 0;
+        int height = 0;
+        if (!modTextureLoader_(uri, pixels, width, height) ||
+            width != 16 || height != 16 || pixels.size() != 1024u) {
+            UI_LOGE("Rejected mod UI texture (expected a sandboxed 16x16 RGBA resource): %s",
+                    source.c_str());
+            return 0;
+        }
+        textureDimensions = {width, height};
+        const Rml::TextureHandle handle = CreateTexture(
+            Rml::Span<const Rml::byte>(
+                reinterpret_cast<const Rml::byte*>(pixels.data()), pixels.size()),
+            textureDimensions, GL_LINEAR);
+        if (handle == 0) return 0;
+        const auto resource = textures_.find(static_cast<std::uintptr_t>(handle));
+        if (resource != textures_.end()) {
+            resource->second.cacheKey = cacheKey;
+            textureCache_[cacheKey] = static_cast<std::uintptr_t>(handle);
+        }
+        return handle;
     }
     if (blockAtlasPixels_.empty() ||
         blockAtlasWidth_ != static_cast<int>(kBlockAtlasWidth) ||
