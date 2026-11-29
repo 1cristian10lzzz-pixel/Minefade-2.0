@@ -67,9 +67,10 @@ public final class MinefadeHomeScreen extends FrameLayout {
     private final Listener listener;
     private final Runnable clickSound;
     private final SharedPreferences preferences;
-    private final int white = Color.rgb(241, 247, 250);
-    private final int muted = Color.rgb(157, 177, 190);
-    private final int panel = Color.rgb(17, 31, 45);
+    private final int white = Color.rgb(247, 241, 231);
+    private final int muted = Color.rgb(190, 174, 151);
+    private final int panel = Color.rgb(35, 29, 25);
+    // Minefade 1.9 warm amber palette
     private final int[] avatarStyles = new int[6];
     private final WorldManager worldManager;
     private final ModManager modManager;
@@ -235,7 +236,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         TextView name = text(title, 12, white, true);
         labels.addView(name);
         if (subtitle != null && !subtitle.trim().isEmpty()) {
-            TextView detail = text(subtitle, 9, 0xffc3d5e2, false);
+            TextView detail = text(subtitle, 9, 0xffdfccb2, false);
             LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(-1, -2);
             detailParams.topMargin = dp(2);
             labels.addView(detail, detailParams);
@@ -264,12 +265,12 @@ public final class MinefadeHomeScreen extends FrameLayout {
         addView(shell, new LayoutParams(-1, -1));
 
         LinearLayout header = row();
-        TextView mark = text("◆", 23, 0xffa9ee70, true);
+        TextView mark = text("◆", 23, 0xffffc66e, true);
         header.addView(mark, new LinearLayout.LayoutParams(dp(28), dp(34)));
         LinearLayout brand = column();
         TextView name = text("MINEFADE", 21, white, true);
         brand.addView(name);
-        TextView slogan = text("EXPLORA  ·  CREA  ·  JUEGA", 8, 0xffb8d6e3, true);
+        TextView slogan = text("EXPLORA  ·  CREA  ·  JUEGA", 8, 0xffddc8a8, true);
         brand.addView(slogan);
         header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1f));
         shell.addView(header, new LinearLayout.LayoutParams(-1, dp(38)));
@@ -287,7 +288,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         // slogan frees space for the actual game navigation on short screens.
         List<View> buttons = new ArrayList<>();
         buttons.add(menuButton("▶", "JUGAR", "",
-                new int[]{0xff275d3b, 0xff183e35}, 0xffa9ee70, 40,
+                new int[]{0xff275d3b, 0xff183e35}, 0xffffc66e, 40,
                 () -> showWorlds(), 0));
         buttons.add(menuButton("◈", "AVATAR", "",
                 new int[]{0xff43345d, 0xff282943}, 0xffc3a4ff, 42,
@@ -325,16 +326,16 @@ public final class MinefadeHomeScreen extends FrameLayout {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(38));
         params.topMargin = dp(7);
         root.addView(tabs, params);
-        TextView worlds = text("▦  MUNDOS", 10, achievementsSelected ? 0xffb8cbd5 : 0xffe8ffd8, true);
+        TextView worlds = text("▦  MUNDOS", 10, achievementsSelected ? 0xffd2c0a7 : 0xffffe4bd, true);
         worlds.setGravity(Gravity.CENTER);
         worlds.setBackground(shape(achievementsSelected
-                ? new int[]{0xff20374a,0xff142638} : new int[]{0xff365b48,0xff1e4039},
+                ? new int[]{0xff403126,0xff302720} : new int[]{0xff365b48,0xff1e4039},
                 10, achievementsSelected ? 0x55496379 : 0xff91d77a));
         tabs.addView(worlds, new LinearLayout.LayoutParams(0,-1,1f));
-        TextView achievements = text("✦  LOGROS", 10, achievementsSelected ? 0xffe8ffd8 : 0xffb8cbd5, true);
+        TextView achievements = text("✦  LOGROS", 10, achievementsSelected ? 0xffffe4bd : 0xffd2c0a7, true);
         achievements.setGravity(Gravity.CENTER);
         achievements.setBackground(shape(achievementsSelected
-                ? new int[]{0xff365b48,0xff1e4039} : new int[]{0xff20374a,0xff142638},
+                ? new int[]{0xff365b48,0xff1e4039} : new int[]{0xff403126,0xff302720},
                 10, achievementsSelected ? 0xff91d77a : 0x55496379));
         LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(0,-1,1f);
         ap.leftMargin = dp(7);
@@ -432,7 +433,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
                 enter.setPadding(dp(8),0,dp(8),0);
                 card.addView(enter,new LinearLayout.LayoutParams(dp(72),dp(34)));
 
-                TextView more = text("⚙",17,0xffc5d9e4,true);
+                TextView more = text("⚙",17,0xffe7d5bd,true);
                 more.setContentDescription("Opciones del mundo");
                 more.setGravity(Gravity.CENTER);
                 card.addView(more,new LinearLayout.LayoutParams(dp(30),dp(42)));
@@ -499,7 +500,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
 
         LinearLayout panelHost = column();
         panelHost.setPadding(dp(12), dp(11), dp(12), dp(12));
-        panelHost.setBackground(shape(new int[]{0xee1b3347, 0xee102235}, 15, 0x665a7a8f));
+        panelHost.setBackground(shape(new int[]{0xee30251d, 0xee211a16}, 15, 0x665a7a8f));
         settingsScroll.addView(panelHost, new ScrollView.LayoutParams(-1, -2));
 
         LinearLayout gamePanel = column();
@@ -511,8 +512,8 @@ public final class MinefadeHomeScreen extends FrameLayout {
         worldPanel.setVisibility(View.GONE);
         cheatsPanel.setVisibility(View.GONE);
 
-        gamePanel.addView(text("AJUSTES GENERALES", 9, 0xffd9eaf0, true));
-        TextView nameLabel = text("NOMBRE DEL MUNDO", 8, 0xffc7d9e2, true);
+        gamePanel.addView(text("AJUSTES GENERALES", 9, 0xfff0dfc5, true));
+        TextView nameLabel = text("NOMBRE DEL MUNDO", 8, 0xffe5d2b8, true);
         LinearLayout.LayoutParams nameLabelParams = new LinearLayout.LayoutParams(-1, -2);
         nameLabelParams.topMargin = dp(12);
         gamePanel.addView(nameLabel, nameLabelParams);
@@ -525,12 +526,12 @@ public final class MinefadeHomeScreen extends FrameLayout {
         name.setTextColor(white);
         name.setHintTextColor(muted);
         name.setPadding(dp(10), 0, dp(10), 0);
-        name.setBackground(shape(new int[]{0xff20394c, 0xff162b3d}, 10, 0x665c7a8c));
+        name.setBackground(shape(new int[]{0xff49372a, 0xff2d241e}, 10, 0x665c7a8c));
         LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(-1, dp(36));
         nameParams.topMargin = dp(4);
         gamePanel.addView(name, nameParams);
 
-        TextView modeLabel = text("MODO DE JUEGO", 8, 0xffc7d9e2, true);
+        TextView modeLabel = text("MODO DE JUEGO", 8, 0xffe5d2b8, true);
         LinearLayout.LayoutParams modeLabelParams = new LinearLayout.LayoutParams(-1, -2);
         modeLabelParams.topMargin = dp(13);
         gamePanel.addView(modeLabel, modeLabelParams);
@@ -549,7 +550,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         LinearLayout.LayoutParams modeNoteParams = new LinearLayout.LayoutParams(-1, -2);
         modeNoteParams.topMargin = dp(7);
         gamePanel.addView(modeNote, modeNoteParams);
-        TextView difficultyLabel = text("DIFICULTAD", 8, 0xffc7d9e2, true);
+        TextView difficultyLabel = text("DIFICULTAD", 8, 0xffe5d2b8, true);
         LinearLayout.LayoutParams difficultyLabelParams = new LinearLayout.LayoutParams(-1, -2);
         difficultyLabelParams.topMargin = dp(10);
         gamePanel.addView(difficultyLabel, difficultyLabelParams);
@@ -561,14 +562,14 @@ public final class MinefadeHomeScreen extends FrameLayout {
         difficulty.setSelection(world.difficulty);
         gamePanel.addView(difficulty, new LinearLayout.LayoutParams(-1, dp(36)));
 
-        worldPanel.addView(text("GENERACIÓN DEL MUNDO", 9, 0xffd9eaf0, true));
-        TextView seedLabel = text("SEMILLA ORIGINAL", 8, 0xffc7d9e2, true);
+        worldPanel.addView(text("GENERACIÓN DEL MUNDO", 9, 0xfff0dfc5, true));
+        TextView seedLabel = text("SEMILLA ORIGINAL", 8, 0xffe5d2b8, true);
         LinearLayout.LayoutParams seedLabelParams = new LinearLayout.LayoutParams(-1, -2);
         seedLabelParams.topMargin = dp(12);
         worldPanel.addView(seedLabel, seedLabelParams);
         TextView seedValue = text(Long.toString(world.seed), 10, white, true);
         seedValue.setPadding(dp(10), 0, dp(10), 0);
-        seedValue.setBackground(shape(new int[]{0xff20394c, 0xff162b3d}, 10, 0x665c7a8c));
+        seedValue.setBackground(shape(new int[]{0xff49372a, 0xff2d241e}, 10, 0x665c7a8c));
         worldPanel.addView(seedValue, new LinearLayout.LayoutParams(-1, dp(40)));
         TextView seedNote = text("La semilla no se puede cambiar en una partida ya generada.",
                 8, muted, false);
@@ -576,14 +577,14 @@ public final class MinefadeHomeScreen extends FrameLayout {
         seedNoteParams.topMargin = dp(5);
         worldPanel.addView(seedNote, seedNoteParams);
 
-        TextView typeLabel = text("TIPO DE MUNDO", 8, 0xffc7d9e2, true);
+        TextView typeLabel = text("TIPO DE MUNDO", 8, 0xffe5d2b8, true);
         LinearLayout.LayoutParams typeLabelParams = new LinearLayout.LayoutParams(-1, -2);
         typeLabelParams.topMargin = dp(14);
         worldPanel.addView(typeLabel, typeLabelParams);
         TextView typeValue = text(world.flatWorld ? "Mundo plano · Classic Flat" : "Mundo infinito",
-                10, world.flatWorld ? 0xffb9f27c : white, true);
+                10, world.flatWorld ? 0xffffbd5b : white, true);
         typeValue.setPadding(dp(10), 0, dp(10), 0);
-        typeValue.setBackground(shape(new int[]{0xff20394c, 0xff162b3d}, 10, 0x665c7a8c));
+        typeValue.setBackground(shape(new int[]{0xff49372a, 0xff2d241e}, 10, 0x665c7a8c));
         LinearLayout.LayoutParams typeValueParams = new LinearLayout.LayoutParams(-1, dp(40));
         typeValueParams.topMargin = dp(5);
         worldPanel.addView(typeValue, typeValueParams);
@@ -597,7 +598,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         structures.setText("Generar estructuras en zonas nuevas");
         structures.setTextSize(9);
         structures.setTextColor(white);
-        structures.setButtonTintList(ColorStateList.valueOf(0xffa9ee70));
+        structures.setButtonTintList(ColorStateList.valueOf(0xffffc66e));
         structures.setChecked(world.generateStructures);
         LinearLayout.LayoutParams structuresParams = new LinearLayout.LayoutParams(-1, dp(38));
         structuresParams.topMargin = dp(9);
@@ -608,7 +609,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         chest.setText("Cofre de bonificación");
         chest.setTextSize(9);
         chest.setTextColor(white);
-        chest.setButtonTintList(ColorStateList.valueOf(0xffa9ee70));
+        chest.setButtonTintList(ColorStateList.valueOf(0xffffc66e));
         chest.setChecked(world.starterChest);
         chest.setEnabled(false);
         LinearLayout.LayoutParams chestParams = new LinearLayout.LayoutParams(-1, dp(42));
@@ -618,7 +619,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
                 8, muted, false);
         worldPanel.addView(chestNote, new LinearLayout.LayoutParams(-1, -2));
 
-        cheatsPanel.addView(text("TRUCOS Y COMANDOS", 9, 0xffd9eaf0, true));
+        cheatsPanel.addView(text("TRUCOS Y COMANDOS", 9, 0xfff0dfc5, true));
         CheckBox cheats = new CheckBox(getContext());
         cheats.setText("Permitir trucos y comandos");
         cheats.setTextSize(9);
@@ -636,7 +637,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         lanAccess.setText("Abrir este mundo a amigos por LAN");
         lanAccess.setTextSize(9);
         lanAccess.setTextColor(white);
-        lanAccess.setButtonTintList(ColorStateList.valueOf(0xffa9ee70));
+        lanAccess.setButtonTintList(ColorStateList.valueOf(0xffffc66e));
         lanAccess.setChecked(world.multiplayerEnabled);
         LinearLayout.LayoutParams lanParams = new LinearLayout.LayoutParams(-1, dp(40));
         lanParams.topMargin = dp(11);
@@ -654,7 +655,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
             tab.setGravity(Gravity.CENTER);
             tab.setBackground(shape(i == 0
                     ? new int[]{0xff395b49, 0xff20483a}
-                    : new int[]{0xff20384b, 0xff142638}, 9,
+                    : new int[]{0xff403126, 0xff302720}, 9,
                     i == 0 ? 0xff95d780 : 0x66536f83));
             LinearLayout.LayoutParams tabParams = new LinearLayout.LayoutParams(dp(82), -1);
             if (i > 0) tabParams.leftMargin = dp(5);
@@ -665,7 +666,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
                     panels[j].setVisibility(j == index ? View.VISIBLE : View.GONE);
                     tabs[j].setBackground(shape(j == index
                             ? new int[]{0xff395b49, 0xff20483a}
-                            : new int[]{0xff20384b, 0xff142638}, 9,
+                            : new int[]{0xff403126, 0xff302720}, 9,
                             j == index ? 0xff95d780 : 0x66536f83));
                     tabs[j].setTextColor(j == index ? white : muted);
                 }
@@ -756,7 +757,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
 
         LinearLayout settingsCard = column();
         settingsCard.setPadding(dp(12), dp(11), dp(12), dp(12));
-        settingsCard.setBackground(shape(new int[]{0xee1b3347, 0xee102235}, 15, 0x665a7a8f));
+        settingsCard.setBackground(shape(new int[]{0xee30251d, 0xee211a16}, 15, 0x665a7a8f));
         settingsScroll.addView(settingsCard, new ScrollView.LayoutParams(-1, -2));
 
         FrameLayout panelHost = new FrameLayout(getContext());
@@ -772,7 +773,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
 
         LinearLayout summary = column();
         summary.setPadding(dp(10), dp(10), dp(10), dp(10));
-        summary.setBackground(shape(new int[]{0xdd172d40, 0xdd102235}, 15, 0x66536f83));
+        summary.setBackground(shape(new int[]{0xdd33271e, 0xdd102235}, 15, 0x66536f83));
         workspace.addView(summary, new LinearLayout.LayoutParams(0, -1, 0.54f));
 
         EditText name = new EditText(getContext());
@@ -785,7 +786,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         name.setFilters(new android.text.InputFilter[]{
                 new android.text.InputFilter.LengthFilter(28)});
         name.setPadding(dp(10), 0, dp(10), 0);
-        name.setBackground(shape(new int[]{0xff20394c, 0xff162b3d}, 10, 0x665c7a8c));
+        name.setBackground(shape(new int[]{0xff49372a, 0xff2d241e}, 10, 0x665c7a8c));
 
         final int[] selectedMode = {WorldManager.SURVIVAL};
         final LinearLayout[] modeCards = new LinearLayout[3];
@@ -805,19 +806,19 @@ public final class MinefadeHomeScreen extends FrameLayout {
                 "Recorre el mundo y juega con las limitaciones propias del modo Aventura."
         };
 
-        general.addView(text("CONFIGURACIÓN DEL JUEGO", 9, 0xffd9eaf0, true));
+        general.addView(text("CONFIGURACIÓN DEL JUEGO", 9, 0xfff0dfc5, true));
         LinearLayout nameLabelRow = row();
         LinearLayout.LayoutParams nameLabelParams = new LinearLayout.LayoutParams(-1, -2);
         nameLabelParams.topMargin = dp(11);
         general.addView(nameLabelRow, nameLabelParams);
-        nameLabelRow.addView(text("NOMBRE DEL MUNDO", 8, 0xffc7d9e2, true),
+        nameLabelRow.addView(text("NOMBRE DEL MUNDO", 8, 0xffe5d2b8, true),
                 new LinearLayout.LayoutParams(0, -2, 1f));
         nameLabelRow.addView(text("MÁX. 28", 7, muted, false));
         LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(-1, dp(42));
         nameParams.topMargin = dp(5);
         general.addView(name, nameParams);
 
-        TextView modeHeading = text("MODO DE JUEGO", 8, 0xffc7d9e2, true);
+        TextView modeHeading = text("MODO DE JUEGO", 8, 0xffe5d2b8, true);
         LinearLayout.LayoutParams modeHeadingParams = new LinearLayout.LayoutParams(-1, -2);
         modeHeadingParams.topMargin = dp(13);
         general.addView(modeHeading, modeHeadingParams);
@@ -833,8 +834,8 @@ public final class MinefadeHomeScreen extends FrameLayout {
             card.setPadding(dp(5), dp(6), dp(5), dp(6));
             card.setBackground(shape(i == 0
                     ? new int[]{0xff385a48, 0xff1d4038}
-                    : new int[]{0xff20384b, 0xff15283a}, 11,
-                    i == 0 ? 0xffa9ee70 : 0x66536f83));
+                    : new int[]{0xff403126, 0xff33271e}, 11,
+                    i == 0 ? 0xffffc66e : 0x66536f83));
             LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(0, -1, 1f);
             if (i > 0) cardParams.leftMargin = dp(6);
             modeRow.addView(card, cardParams);
@@ -852,7 +853,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
             card.addView(title, new LinearLayout.LayoutParams(-1, dp(17)));
             modeTitles[i] = title;
 
-            TextView description = text(modeShort[i], 6, 0xffb8cbd5, false);
+            TextView description = text(modeShort[i], 6, 0xffd2c0a7, false);
             description.setGravity(Gravity.CENTER);
             description.setMaxLines(2);
             card.addView(description, new LinearLayout.LayoutParams(-1, -2));
@@ -878,7 +879,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         worldBasicsParams.topMargin = dp(11);
         general.addView(worldBasics, worldBasicsParams);
 
-        TextView difficultyLabel = text("DIFICULTAD", 8, 0xffc7d9e2, true);
+        TextView difficultyLabel = text("DIFICULTAD", 8, 0xffe5d2b8, true);
         LinearLayout.LayoutParams difficultyLabelParams = new LinearLayout.LayoutParams(-1, -2);
         difficultyLabelParams.topMargin = dp(9);
         general.addView(difficultyLabel, difficultyLabelParams);
@@ -890,8 +891,8 @@ public final class MinefadeHomeScreen extends FrameLayout {
         difficulty.setSelection(2);
         general.addView(difficulty, new LinearLayout.LayoutParams(-1, dp(34)));
 
-        advanced.addView(text("GENERACIÓN DEL MUNDO", 9, 0xffd9eaf0, true));
-        TextView seedLabel = text("SEMILLA", 8, 0xffc7d9e2, true);
+        advanced.addView(text("GENERACIÓN DEL MUNDO", 9, 0xfff0dfc5, true));
+        TextView seedLabel = text("SEMILLA", 8, 0xffe5d2b8, true);
         LinearLayout.LayoutParams seedLabelParams = new LinearLayout.LayoutParams(-1, -2);
         seedLabelParams.topMargin = dp(12);
         advanced.addView(seedLabel, seedLabelParams);
@@ -909,7 +910,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         seed.setHintTextColor(muted);
         seed.setHint("Semilla numérica");
         seed.setPadding(dp(10), 0, dp(10), 0);
-        seed.setBackground(shape(new int[]{0xff20394c, 0xff162b3d}, 10, 0x665c7a8c));
+        seed.setBackground(shape(new int[]{0xff49372a, 0xff2d241e}, 10, 0x665c7a8c));
         seedRow.addView(seed, new LinearLayout.LayoutParams(0, -1, 1f));
         TextView randomSeed = actionButton("ALEATORIA", () -> {
             seed.setText(Integer.toString(java.util.concurrent.ThreadLocalRandom.current().nextInt()));
@@ -931,7 +932,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         chest.setText("Cofre inicial con recursos");
         chest.setTextSize(9);
         chest.setTextColor(white);
-        chest.setButtonTintList(ColorStateList.valueOf(0xffa9ee70));
+        chest.setButtonTintList(ColorStateList.valueOf(0xffffc66e));
         chest.setChecked(true);
         LinearLayout.LayoutParams chestParams = new LinearLayout.LayoutParams(-1, dp(42));
         chestParams.topMargin = dp(14);
@@ -944,7 +945,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         flatWorld.setText("Mundo plano · Classic Flat");
         flatWorld.setTextSize(9);
         flatWorld.setTextColor(white);
-        flatWorld.setButtonTintList(ColorStateList.valueOf(0xffa9ee70));
+        flatWorld.setButtonTintList(ColorStateList.valueOf(0xffffc66e));
         flatWorld.setChecked(false);
         LinearLayout.LayoutParams flatParams = new LinearLayout.LayoutParams(-1, dp(42));
         flatParams.topMargin = dp(14);
@@ -957,13 +958,13 @@ public final class MinefadeHomeScreen extends FrameLayout {
         structures.setText("Generar estructuras y ruinas");
         structures.setTextSize(9);
         structures.setTextColor(white);
-        structures.setButtonTintList(ColorStateList.valueOf(0xffa9ee70));
+        structures.setButtonTintList(ColorStateList.valueOf(0xffffc66e));
         structures.setChecked(true);
         advanced.addView(structures, new LinearLayout.LayoutParams(-1, dp(34)));
         TextView structuresHint = text("Se aplica a las zonas que se generen a partir de ahora.", 8, muted, false);
         advanced.addView(structuresHint, new LinearLayout.LayoutParams(-1, -2));
 
-        tricks.addView(text("OPCIONES DE JUEGO", 9, 0xffd9eaf0, true));
+        tricks.addView(text("OPCIONES DE JUEGO", 9, 0xfff0dfc5, true));
         CheckBox cheats = new CheckBox(getContext());
         cheats.setText("Permitir trucos y comandos");
         cheats.setTextSize(9);
@@ -996,7 +997,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         lanAccess.setText("Permitir multijugador en este mundo (LAN)");
         lanAccess.setTextSize(9);
         lanAccess.setTextColor(white);
-        lanAccess.setButtonTintList(ColorStateList.valueOf(0xffa9ee70));
+        lanAccess.setButtonTintList(ColorStateList.valueOf(0xffffc66e));
         lanAccess.setChecked(false);
         LinearLayout.LayoutParams lanParams = new LinearLayout.LayoutParams(-1, dp(38));
         lanParams.topMargin = dp(10);
@@ -1020,7 +1021,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         TextView previewName = text("Mi mundo", 10, white, true);
         previewName.setMaxLines(2);
         summary.addView(previewName, new LinearLayout.LayoutParams(-1, -2));
-        TextView previewMode = text("SUPERVIVENCIA", 7, 0xffa9ee70, true);
+        TextView previewMode = text("SUPERVIVENCIA", 7, 0xffffc66e, true);
         LinearLayout.LayoutParams previewModeParams = new LinearLayout.LayoutParams(-1, -2);
         previewModeParams.topMargin = dp(5);
         summary.addView(previewMode, previewModeParams);
@@ -1035,10 +1036,10 @@ public final class MinefadeHomeScreen extends FrameLayout {
         dividerParams.topMargin = dp(9);
         dividerParams.bottomMargin = dp(7);
         summary.addView(summaryDivider, dividerParams);
-        TextView previewOptions = text("Cofre inicial · Sin trucos · Mundo infinito", 7, 0xffb8cbd5, false);
+        TextView previewOptions = text("Cofre inicial · Sin trucos · Mundo infinito", 7, 0xffd2c0a7, false);
         previewOptions.setMaxLines(3);
         summary.addView(previewOptions, new LinearLayout.LayoutParams(-1, -2));
-        TextView readyLabel = text("LISTO PARA CREAR", 7, 0xffa9ee70, true);
+        TextView readyLabel = text("LISTO PARA CREAR", 7, 0xffffc66e, true);
         LinearLayout.LayoutParams readyParams = new LinearLayout.LayoutParams(-1, -2);
         readyParams.topMargin = dp(9);
         summary.addView(readyLabel, readyParams);
@@ -1101,7 +1102,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
             tab.setGravity(Gravity.CENTER);
             tab.setBackground(shape(i == 0
                     ? new int[]{0xff395b49, 0xff20483a}
-                    : new int[]{0xff20384b, 0xff142638}, 9,
+                    : new int[]{0xff403126, 0xff302720}, 9,
                     i == 0 ? 0xff95d780 : 0x66536f83));
             LinearLayout.LayoutParams tabParams = new LinearLayout.LayoutParams(0, -1, 1f);
             if (i > 0) tabParams.leftMargin = dp(6);
@@ -1112,7 +1113,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
                     panels[j].setVisibility(j == index ? View.VISIBLE : View.GONE);
                     tabs[j].setBackground(shape(j == index
                             ? new int[]{0xff395b49, 0xff20483a}
-                            : new int[]{0xff20384b, 0xff142638}, 9,
+                            : new int[]{0xff403126, 0xff302720}, 9,
                             j == index ? 0xff95d780 : 0x66536f83));
                     tabs[j].setTextColor(j == index ? white : muted);
                 }
@@ -1174,12 +1175,12 @@ public final class MinefadeHomeScreen extends FrameLayout {
             boolean active = i == selected;
             cards[i].setBackground(shape(active
                     ? new int[]{0xff385b49, 0xff1e4038}
-                    : new int[]{0xff20384b, 0xff15283a}, 11,
-                    active ? 0xffa9ee70 : 0x66536f83));
+                    : new int[]{0xff403126, 0xff33271e}, 11,
+                    active ? 0xffffc66e : 0x66536f83));
             cards[i].setElevation(active ? dp(3) : 0);
             titles[i].setTextColor(active ? 0xffd8ffb6 : white);
             icons[i].setTextColor(active ? 0xffc4f49a : 0xffa9c3d2);
-            descriptions[i].setTextColor(active ? 0xffd0e3d2 : 0xffb8cbd5);
+            descriptions[i].setTextColor(active ? 0xffd0e3d2 : 0xffd2c0a7);
             titles[i].setText(names[i]);
             descriptions[i].setText(shortDescriptions[i]);
         }
@@ -1287,11 +1288,11 @@ public final class MinefadeHomeScreen extends FrameLayout {
         top.addView(labels, new LinearLayout.LayoutParams(0, -1, 1f));
         LinearLayout bottom = row();
         card.addView(bottom, new LinearLayout.LayoutParams(-1, dp(25)));
-        TextView state = text(mod.enabled ? "ACTIVO" : "INACTIVO", 7, mod.enabled ? 0xffa9ee70 : muted, true);
+        TextView state = text(mod.enabled ? "ACTIVO" : "INACTIVO", 7, mod.enabled ? 0xffffc66e : muted, true);
         bottom.addView(state, new LinearLayout.LayoutParams(0, -2, 1f));
         Switch enabled = new Switch(getContext());
         enabled.setChecked(mod.enabled);
-        enabled.setButtonTintList(ColorStateList.valueOf(0xffa9ee70));
+        enabled.setButtonTintList(ColorStateList.valueOf(0xffffc66e));
         enabled.setScaleX(0.78f);
         enabled.setScaleY(0.78f);
         enabled.setOnCheckedChangeListener((button, checked) -> {
@@ -1356,7 +1357,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         content.setPadding(dp(18), dp(16), dp(18), dp(16));
         content.setGravity(Gravity.CENTER_VERTICAL);
         card.addView(content, new FrameLayout.LayoutParams(-1, -1));
-        TextView symbol = text(icon, 26, 0xffa9ee70, true);
+        TextView symbol = text(icon, 26, 0xffffc66e, true);
         content.addView(symbol);
         TextView name = text(cardTitle, 17, white, true);
         LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(-1, -2);
@@ -1486,12 +1487,12 @@ public final class MinefadeHomeScreen extends FrameLayout {
             tab.setPadding(dp(7), 0, dp(8), 0);
             tab.setBackground(shape(selected
                     ? new int[]{0xff3a624e, 0xff1c403b}
-                    : new int[]{0xff20374a, 0xff142638},
+                    : new int[]{0xff403126, 0xff302720},
                     11, selected ? 0xff9be17e : 0x66516c7f));
             tab.addView(new AvatarModuleGlyph(getContext(), module, selected
                     ? 0xffc9f4a1 : 0xffa8c3d0),
                     new LinearLayout.LayoutParams(dp(18), dp(18)));
-            TextView label = text(moduleLabels[i], 7, selected ? 0xffe2ffd1 : 0xffb8cbd5, true);
+            TextView label = text(moduleLabels[i], 7, selected ? 0xffe2ffd1 : 0xffd2c0a7, true);
             LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-2, -1);
             labelParams.leftMargin = dp(5);
             tab.addView(label, labelParams);
@@ -1515,7 +1516,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         optionHeading.setGravity(Gravity.CENTER_VERTICAL);
         optionHeading.addView(new View(getContext()), new LinearLayout.LayoutParams(0, dp(20), 1f));
         TextView selectedName = text(optionNames[avatarModuleIndex][avatarStyles[avatarModuleIndex]],
-                8, 0xffb9f27c, true);
+                8, 0xffffbd5b, true);
         selectedName.setGravity(Gravity.CENTER);
         optionHeading.addView(selectedName, new LinearLayout.LayoutParams(-2, dp(22)));
         optionShell.addView(optionHeading);
@@ -1614,10 +1615,10 @@ public final class MinefadeHomeScreen extends FrameLayout {
                     ? new int[]{0xff355b48, 0xff1d403a}
                     : new int[]{0x8830475a, 0x66172536},
                     10, active ? 0xff91d77a : 0x55496379));
-            TextView icon = text(module[2], 15, active ? 0xffe4ffd6 : 0xffb8cbd5, true);
+            TextView icon = text(module[2], 15, active ? 0xffe4ffd6 : 0xffd2c0a7, true);
             icon.setGravity(Gravity.CENTER);
             tab.addView(icon, new LinearLayout.LayoutParams(-1, dp(19)));
-            TextView label = text(module[1], 7, active ? 0xffe4ffd6 : 0xffb8cbd5, true);
+            TextView label = text(module[1], 7, active ? 0xffe4ffd6 : 0xffd2c0a7, true);
             label.setGravity(Gravity.CENTER);
             label.setMaxLines(2);
             tab.addView(label, new LinearLayout.LayoutParams(-1, dp(18)));
@@ -1658,7 +1659,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
                 settingsCards.add(menuButton("✦", "IMPORTAR SHADER", "Importa un perfil .mfshader compatible.", new int[]{0xff365d71, 0xff203e52}, 0xffaee6f1, 38, () -> {
                     if (listener != null) listener.onImportShader();
                 }, 4));
-                settingsCards.add(menuButton("↺", "SHADER ORIGINAL", "Restaura el perfil visual integrado de Minefade.", new int[]{0xff3a4b5d, 0xff263648}, 0xffa9c6d8, 38, () -> {
+                settingsCards.add(menuButton("↺", "SHADER ORIGINAL", "Restaura el perfil visual integrado de Minefade.", new int[]{0xff4b382a, 0xff413126}, 0xffa9c6d8, 38, () -> {
                     ShaderPackManager.selectBuiltIn(preferences);
                     showSettingsPage();
                 }, 5));
@@ -1688,7 +1689,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
                 settingsCards.add(settingSwitch("Respuesta háptica", "Vibración breve al tocar elementos del menú.",
                         "menu_haptics", true));
                 settingsCards.add(menuButton("↺", "RESTABLECER CONTROLES", "Recupera los valores predeterminados.",
-                        new int[]{0xff3a4b5d, 0xff263648}, 0xffa9c6d8, 38, () -> {
+                        new int[]{0xff4b382a, 0xff413126}, 0xffa9c6d8, 38, () -> {
                             preferences.edit().putInt("touch_sensitivity", 100)
                                     .putInt("touch_sensitivity_x", 100).putInt("touch_sensitivity_y", 100)
                                     .putInt("joystick_deadzone", 12).putInt("control_mode", 0)
@@ -1747,7 +1748,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
     }
 
     private void addImportedShaderProfiles(LinearLayout parent) {
-        TextView heading = text("PERFILES IMPORTADOS", 9, 0xffc5d9e4, true);
+        TextView heading = text("PERFILES IMPORTADOS", 9, 0xffe7d5bd, true);
         LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(-1, dp(24));
         headingParams.topMargin = dp(8);
         parent.addView(heading, headingParams);
@@ -1769,7 +1770,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
             labels.setGravity(Gravity.CENTER_VERTICAL);
             labels.addView(text(pack.name + " · v" + pack.version, 9, white, true));
             labels.addView(text(pack.id.equals(activeId) ? "ACTIVO" : "PERFIL DISPONIBLE", 7,
-                    pack.id.equals(activeId) ? 0xffa9ee70 : muted, false));
+                    pack.id.equals(activeId) ? 0xffffc66e : muted, false));
             row.addView(labels, new LinearLayout.LayoutParams(0, -1, 1f));
             TextView activate = actionButton(pack.id.equals(activeId) ? "ACTIVO" : "USAR", () -> {
                 shaderPackManager.activate(pack, preferences);
@@ -1832,7 +1833,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
                                String[] entries, int defaultValue) {
         LinearLayout card = column();
         card.setPadding(dp(8), dp(6), dp(8), dp(6));
-        card.setBackground(shape(new int[]{0xff20394d, 0xff142638}, 11, 0x665b788d));
+        card.setBackground(shape(new int[]{0xff20394d, 0xff302720}, 11, 0x665b788d));
         LinearLayout heading = row();
         heading.setGravity(Gravity.CENTER_VERTICAL);
         heading.addView(text(title, 9, white, true),
@@ -1848,7 +1849,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         selector.setBackground(shape(new int[]{0xff304a5e, 0xff1e3447}, 8, 0x77617e91));
         TextView current = text(entries[initial], 8, 0xffe6f4f7, true);
         selector.addView(current, new LinearLayout.LayoutParams(0, dp(29), 1f));
-        TextView arrow = text("⌄", 15, 0xffb9f27c, true);
+        TextView arrow = text("⌄", 15, 0xffffbd5b, true);
         arrow.setGravity(Gravity.CENTER);
         selector.addView(arrow, new LinearLayout.LayoutParams(dp(22), dp(29)));
         installPressAnimation(selector);
@@ -1877,14 +1878,14 @@ public final class MinefadeHomeScreen extends FrameLayout {
                                int min, int max, int defaultValue, String suffix) {
         LinearLayout card = column();
         card.setPadding(dp(8), dp(5), dp(8), dp(4));
-        card.setBackground(shape(new int[]{0xff1c3043, 0xff142334}, 11, 0x554b6478));
+        card.setBackground(shape(new int[]{0xff3c2d22, 0xff2c211a}, 11, 0x554b6478));
         LinearLayout heading = row();
         heading.setGravity(Gravity.CENTER_VERTICAL);
         heading.addView(text(title, 9, white, true),
                 new LinearLayout.LayoutParams(0, dp(19), 1f));
         heading.addView(settingInfoButton(title, subtitle),
                 new LinearLayout.LayoutParams(dp(20), dp(20)));
-        TextView amount = text("", 8, 0xffb9f27c, true);
+        TextView amount = text("", 8, 0xffffbd5b, true);
         amount.setGravity(Gravity.CENTER);
         heading.addView(amount, new LinearLayout.LayoutParams(dp(39), dp(19)));
         card.addView(heading);
@@ -1894,7 +1895,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         int initial = Math.max(min, Math.min(max, preferences.getInt(key, defaultValue)));
         seek.setProgress(initial - min);
         amount.setText(initial + suffix);
-        seek.setProgressTintList(ColorStateList.valueOf(0xffa9ee70));
+        seek.setProgressTintList(ColorStateList.valueOf(0xffffc66e));
         seek.setThumbTintList(ColorStateList.valueOf(0xffc7f59a));
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
@@ -1916,14 +1917,14 @@ public final class MinefadeHomeScreen extends FrameLayout {
     private View soundVolumeControl() {
         LinearLayout card = column();
         card.setPadding(dp(12), dp(9), dp(12), dp(8));
-        card.setBackground(shape(new int[]{0xff20394d, 0xff142638}, 14, 0x665b788d));
+        card.setBackground(shape(new int[]{0xff20394d, 0xff302720}, 14, 0x665b788d));
         LinearLayout heading = row();
         heading.addView(text("Volumen de efectos", 10, white, true),
                 new LinearLayout.LayoutParams(0, dp(22), 1f));
         heading.addView(settingInfoButton("Volumen de efectos",
                 "Ajusta el volumen de los sonidos de juego, pasos, rotura y recogida."),
                 new LinearLayout.LayoutParams(dp(21), dp(21)));
-        TextView amount = text("", 9, 0xffb9f27c, true);
+        TextView amount = text("", 9, 0xffffbd5b, true);
         amount.setGravity(Gravity.CENTER);
         heading.addView(amount, new LinearLayout.LayoutParams(dp(44), dp(22)));
         card.addView(heading);
@@ -1932,7 +1933,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         int initial = Math.round(preferences.getFloat("sound_volume", 0.82f) * 100f);
         volume.setProgress(Math.max(0, Math.min(100, initial)));
         amount.setText(volume.getProgress() + "%");
-        volume.setProgressTintList(ColorStateList.valueOf(0xffa9ee70));
+        volume.setProgressTintList(ColorStateList.valueOf(0xffffc66e));
         volume.setThumbTintList(ColorStateList.valueOf(0xffc7f59a));
         volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
@@ -1956,13 +1957,13 @@ public final class MinefadeHomeScreen extends FrameLayout {
         LinearLayout card = row();
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(dp(8), dp(5), dp(7), dp(5));
-        card.setBackground(shape(new int[]{0xff1c3043, 0xff142334}, 11, 0x554b6478));
+        card.setBackground(shape(new int[]{0xff3c2d22, 0xff2c211a}, 11, 0x554b6478));
         card.addView(text(title, 9, white, true),
                 new LinearLayout.LayoutParams(0, -2, 1f));
         card.addView(settingInfoButton(title, subtitle),
                 new LinearLayout.LayoutParams(dp(21), dp(21)));
         Switch toggle = new Switch(getContext());
-        toggle.setButtonTintList(ColorStateList.valueOf(0xffa9ee70));
+        toggle.setButtonTintList(ColorStateList.valueOf(0xffffc66e));
         toggle.setScaleX(0.82f);
         toggle.setScaleY(0.82f);
         toggle.setChecked(preferences.getBoolean(key, defaultValue));
@@ -2096,7 +2097,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
         for (LanMultiplayerService.GameInfo game : filtered) {
             LinearLayout item = row();
             item.setPadding(dp(10), dp(7), dp(10), dp(7));
-            item.setBackground(shape(new int[]{0xff20384b, 0xff14263a}, 11, 0x554d6b80));
+            item.setBackground(shape(new int[]{0xff403126, 0xff14263a}, 11, 0x554d6b80));
             LinearLayout details = column();
             details.addView(text(game.name, 11, white, true));
             TextView address = text(game.host + ":" + game.port, 8, muted, false);
@@ -2188,7 +2189,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
 
                 LinearLayout top = row();
                 top.setGravity(Gravity.CENTER_VERTICAL);
-                top.addView(new AchievementGlyph(getContext(), index, unlocked ? 0xffb9f27c : 0xff8caabd),
+                top.addView(new AchievementGlyph(getContext(), index, unlocked ? 0xffffbd5b : 0xff8caabd),
                         new LinearLayout.LayoutParams(dp(27), dp(27)));
                 LinearLayout labels = column();
                 labels.setPadding(dp(8), 0, 0, 0);
@@ -2206,9 +2207,9 @@ public final class MinefadeHomeScreen extends FrameLayout {
                 LinearLayout footer = row();
                 footer.setGravity(Gravity.CENTER_VERTICAL);
                 TextView status = text(unlocked ? "COMPLETADO" : current + " / " + target,
-                        9, unlocked ? 0xffb9f27c : 0xffc2d2dc, true);
+                        9, unlocked ? 0xffffbd5b : 0xffc2d2dc, true);
                 footer.addView(status, new LinearLayout.LayoutParams(0, dp(18), 1f));
-                if (unlocked) footer.addView(text("✓", 12, 0xffb9f27c, true));
+                if (unlocked) footer.addView(text("✓", 12, 0xffffbd5b, true));
                 LinearLayout.LayoutParams footerParams = new LinearLayout.LayoutParams(-1, dp(18));
                 footerParams.topMargin = dp(5);
                 tile.addView(footer, footerParams);
@@ -2305,7 +2306,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
             float radius = getHeight()*0.5f;
             paint.setColor(0x553a5569);
             canvas.drawRoundRect(new RectF(0,0,getWidth(),getHeight()),radius,radius,paint);
-            paint.setColor(unlocked ? 0xffa9ee70 : 0xff72b4ce);
+            paint.setColor(unlocked ? 0xffffc66e : 0xff72b4ce);
             canvas.drawRoundRect(new RectF(0,0,getWidth()*progress,getHeight()),radius,radius,paint);
         }
     }
@@ -2846,7 +2847,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
                         for (int side = -1; side <= 1; side += 2)
                             cube(canvas, cx + side * unit * 0.55f, cy - unit * 0.34f,
                                     unit * 0.34f, unit * 0.65f, unit * 0.22f,
-                                    0xff91aab8, 0xff40596a, 0xffe6eff1);
+                                    0xff91aab8, 0xff59432f, 0xffe6eff1);
                     }
                     break;
                 default: // individual accessory silhouettes
@@ -2861,7 +2862,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
                         cube(canvas,cx-unit*0.46f,cy,unit*0.75f,unit*0.70f,
                                 unit*0.25f,0xffc49a57,0xff78532f,0xffffe7a1);
                         cube(canvas,cx+unit*0.34f,cy+unit*0.12f,unit*0.70f,unit*0.45f,
-                                unit*0.22f,0xff879dac,0xff40596a,0xffdce8ed);
+                                unit*0.22f,0xff879dac,0xff59432f,0xffdce8ed);
                     } else if (choice == 2) {
                         polygon(canvas,0xff6b527f,cx-unit*0.55f,cy-unit*0.65f,
                                 cx+unit*0.55f,cy-unit*0.65f,cx+unit*0.75f,cy+unit*0.85f,
@@ -2881,7 +2882,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
                                 cx+unit*0.65f,cy-unit*0.62f,cx+unit*0.86f,cy+unit*0.38f);
                     } else {
                         cube(canvas,cx,cy+unit*0.12f,unit*0.72f,unit*1.18f,
-                                unit*0.45f,0xff536e7a,0xff283f51,0xff9bbac3);
+                                unit*0.45f,0xff80684e,0xff443226,0xff9bbac3);
                         paint.setColor(0xffffe2a0);
                         canvas.drawCircle(cx,cy+unit*0.12f,unit*0.15f,paint);
                     }
@@ -3115,18 +3116,18 @@ public final class MinefadeHomeScreen extends FrameLayout {
 
             // Boots, trouser legs, hips and belt.
             cubeAnimated(canvas,-0.22f,0.20f+legSway,0.015f,0.17f,0.19f,0.25f,
-                    0xff27384a,0xff172538,0xff63798b,-0.22f,0.40f,0.015f,legSway*0.8f,0,0);
+                    0xff413126,0xff2b211b,0xff8a7054,-0.22f,0.40f,0.015f,legSway*0.8f,0,0);
             cubeAnimated(canvas,0.22f,0.20f-legSway,0.015f,0.17f,0.19f,0.25f,
-                    0xff27384a,0xff172538,0xff63798b,0.22f,0.40f,0.015f,-legSway*0.8f,0,0);
+                    0xff413126,0xff2b211b,0xff8a7054,0.22f,0.40f,0.015f,-legSway*0.8f,0,0);
             // Reinforced boots and articulated toe caps add readable silhouette detail.
             cubeAnimated(canvas,-0.22f,0.12f+legSway,0.19f,0.16f,0.10f,0.13f,
-                    0xff1a2b3c,0xff101e2e,0xff8197a7,-0.22f,0.25f,0.05f,legSway*0.6f,0,0);
+                    0xff33271f,0xff211a16,0xffa58a68,-0.22f,0.25f,0.05f,legSway*0.6f,0,0);
             cubeAnimated(canvas,0.22f,0.12f-legSway,0.19f,0.16f,0.10f,0.13f,
-                    0xff1a2b3c,0xff101e2e,0xff8197a7,0.22f,0.25f,0.05f,-legSway*0.6f,0,0);
+                    0xff33271f,0xff211a16,0xffa58a68,0.22f,0.25f,0.05f,-legSway*0.6f,0,0);
             cubeAnimated(canvas,-0.22f,0.77f+legSway,0.0f,0.145f,0.42f,0.16f,
-                    0xff344b65,0xff203044,0xff75899b,-0.22f,1.18f,0.0f,legSway,0,0);
+                    0xff344b65,0xff403126,0xff75899b,-0.22f,1.18f,0.0f,legSway,0,0);
             cubeAnimated(canvas,0.22f,0.77f-legSway,0.0f,0.145f,0.42f,0.16f,
-                    0xff405b78,0xff203044,0xff8294a6,0.22f,1.18f,0.0f,-legSway,0,0);
+                    0xff405b78,0xff403126,0xff8294a6,0.22f,1.18f,0.0f,-legSway,0,0);
             cube(canvas,0.0f,1.33f,0.0f,0.37f,0.17f,0.22f,
                     0xffaa7d46,0xff5e452e,0xffe2c27d);
             cube(canvas,0.0f,1.34f,0.225f,0.095f,0.085f,0.035f,
@@ -3140,11 +3141,11 @@ public final class MinefadeHomeScreen extends FrameLayout {
 
             // Torso and articulated arm pieces.
             cubeAnimated(canvas,0.0f,1.94f+breath,0.0f,0.44f,0.59f,0.27f,
-                    outfit,0xff263b54,0xff9bc39a,0.0f,1.94f,0.0f,breath*0.45f,0,0);
+                    outfit,0xff3b2d23,0xff9bc39a,0.0f,1.94f,0.0f,breath*0.45f,0,0);
             cubeAnimated(canvas,-0.58f,1.96f,0.0f,0.15f,0.47f,0.18f,
-                    outfit,0xff263b54,0xffa7c5a0,-0.58f,2.38f,0.0f,armSway,0,0);
+                    outfit,0xff3b2d23,0xffa7c5a0,-0.58f,2.38f,0.0f,armSway,0,0);
             cubeAnimated(canvas,0.58f,1.96f,0.0f,0.15f,0.47f,0.18f,
-                    outfit,0xff263b54,0xffa7c5a0,0.58f,2.38f,0.0f,-armSway,0,0);
+                    outfit,0xff3b2d23,0xffa7c5a0,0.58f,2.38f,0.0f,-armSway,0,0);
             // Hands remain separate from the sleeves and follow the gentle arm swing.
             cubeAnimated(canvas,-0.58f,1.42f,0.015f,0.12f,0.13f,0.13f,
                     skin,0xff91684f,0xffefc9a7,-0.58f,1.58f,0.0f,armSway*0.35f,0,0);
@@ -3188,11 +3189,11 @@ public final class MinefadeHomeScreen extends FrameLayout {
             // Armour is layered over the outfit and follows the same rotating model.
             if (avatarStyles[4] > 0) {
                 cube(canvas,0.0f,1.99f,0.285f,0.47f,0.42f,0.055f,
-                        armour,0xff34495b,0xffe5eef1);
+                        armour,0xff4a382a,0xffe5eef1);
                 cube(canvas,-0.58f,2.26f,0.0f,0.22f,0.23f,0.24f,
-                        armour,0xff34495b,0xffe5eef1);
+                        armour,0xff4a382a,0xffe5eef1);
                 cube(canvas,0.58f,2.26f,0.0f,0.22f,0.23f,0.24f,
-                        armour,0xff34495b,0xffe5eef1);
+                        armour,0xff4a382a,0xffe5eef1);
             }
 
             // Small accessories are distinct geometric parts, not text glyphs.
@@ -3209,7 +3210,7 @@ public final class MinefadeHomeScreen extends FrameLayout {
                         0xffe9c36e,0xff83572c,0xffffe7a1);
             } else if (accessory == 5) {
                 cube(canvas,0.0f,1.95f,-0.34f,0.25f,0.48f,0.18f,
-                        0xff536e7a,0xff283f51,0xff9bbac3);
+                        0xff80684e,0xff443226,0xff9bbac3);
                 cube(canvas,0.0f,1.72f,-0.355f,0.16f,0.07f,0.045f,
                         0xffd0a96b,0xff78532f,0xffffe0a0);
             }
