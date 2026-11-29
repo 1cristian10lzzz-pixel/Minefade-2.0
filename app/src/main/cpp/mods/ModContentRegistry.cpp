@@ -228,6 +228,8 @@ void ModContentRegistry::Clear() noexcept {
     biomes_.clear();
     structures_.clear();
     entities_.clear();
+    packageRoots_.clear();
+    uiDocuments_.clear();
     pendingBlockDrops_.clear();
     blockDrops_.clear();
     textureTiles_.clear();
@@ -339,6 +341,51 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
         if (!LoadPackage(package, expandedAtlas, baseAtlasWidth,
                          expandedAtlasHeight, nextTile, modId,
                          error)) { Clear(); return false; }
+
+        // Optional mod interfaces live only inside an enabled, validated MFMod v3
+        // package. Discover bounded RML entry points without following symlinks.
+        std::error_code rootError;
+        const std::filesystem::path canonicalRoot =
+            std::filesystem::weakly_canonical(package, rootError);
+        if (!rootError) {
+            packageRoots_.push_back(canonicalRoot);
+            const std::filesystem::path uiRoot = canonicalRoot / "ui";
+            std::error_code uiError;
+            if (std::filesystem::is_directory(uiRoot, uiError) && !uiError) {
+                std::size_t packageDocumentCount = 0u;
+                std::filesystem::recursive_directory_iterator uiIt(
+                    uiRoot, std::filesystem::directory_options::skip_permission_denied, uiError), uiEnd;
+                for (; !uiError && uiIt != uiEnd && uiDocuments_.size() < 128u &&
+                       packageDocumentCount < 32u; uiIt.increment(uiError)) {
+                    const auto& entry = *uiIt;
+                    std::error_code entryError;
+                    const auto entryStatus = entry.symlink_status(entryError);
+                    if (entryError) continue;
+                    if (std::filesystem::is_symlink(entryStatus)) {
+                        uiIt.disable_recursion_pending();
+                        continue;
+                    }
+                    if (!std::filesystem::is_regular_file(entryStatus)) continue;
+                    std::string extension = entry.path().extension().string();
+                    std::transform(extension.begin(), extension.end(), extension.begin(),
+                        [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
+                    if (extension != ".rml") continue;
+                    const std::uintmax_t fileBytes = entry.file_size(entryError);
+                    if (entryError || fileBytes == 0u || fileBytes > 512u * 1024u) continue;
+                    const std::filesystem::path canonicalFile =
+                        std::filesystem::weakly_canonical(entry.path(), entryError);
+                    if (entryError) continue;
+                    const std::filesystem::path relative =
+                        canonicalFile.lexically_relative(canonicalRoot);
+                    if (relative.empty() || relative.is_absolute() ||
+                        *relative.begin() == "..") continue;
+                    uiDocuments_.push_back(ModUiDocument{
+                        modId, relative.generic_string(), canonicalFile
+                    });
+                    ++packageDocumentCount;
+                }
+            }
+        }
     }
     // Resolve drops only after all enabled packs have registered their item IDs.
     for (const PendingBlockDrops& pending : pendingBlockDrops_) {
@@ -405,6 +452,12 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
         }
         entities_[index].runtimeKind = 64 + static_cast<int>(index);
     }
+    std::sort(packageRoots_.begin(), packageRoots_.end());
+    packageRoots_.erase(std::unique(packageRoots_.begin(), packageRoots_.end()), packageRoots_.end());
+    std::sort(uiDocuments_.begin(), uiDocuments_.end(),
+        [](const ModUiDocument& a, const ModUiDocument& b) {
+            return a.modId == b.modId ? a.relativePath < b.relativePath : a.modId < b.modId;
+        });
     SetBlockAtlasDimensions(static_cast<std::size_t>(expandedAtlasWidth),
                             static_cast<std::size_t>(expandedAtlasHeight));
     return true;
