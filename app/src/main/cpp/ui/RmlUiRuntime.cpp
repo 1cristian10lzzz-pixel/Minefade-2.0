@@ -953,17 +953,23 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
     // Nine slots stay present at every width. The bar is positioned from the
     // live surface width (not a fixed negative margin) with safe side margins.
     constexpr float kSafeMarginDp = 10.0f;
+    constexpr float kVitalsWidthDp = 72.0f;
+    constexpr float kVitalsGapDp = 8.0f;
     constexpr float kGapDp = 3.0f;
     constexpr float kOuterPaddingDp = 5.0f;
     constexpr float kBorderDp = 2.0f;
     constexpr float kSlotCount = 9.0f;
     const float surfaceWidthDp = static_cast<float>(width_) / density_;
-    const float availableWidthDp = std::max(0.0f, surfaceWidthDp - 2.0f * kSafeMarginDp);
+    // Reserve a permanent left rail for health, hunger and XP so it never
+    // overlaps the nine-slot quickbar on narrow Android screens.
+    const float availableWidthDp = std::max(
+        0.0f, surfaceWidthDp - 2.0f * kSafeMarginDp - kVitalsWidthDp - kVitalsGapDp);
     const float fixedWidthDp = 8.0f * kGapDp + 2.0f * kOuterPaddingDp + 2.0f * kBorderDp;
     const float slotWidth = std::clamp((availableWidthDp - fixedWidthDp) / kSlotCount,
-                                       28.0f, 42.0f);
+                                       16.0f, 42.0f);
     const float barWidth = kSlotCount * slotWidth + fixedWidthDp;
-    const float leftDp = std::max(0.0f, (surfaceWidthDp - barWidth) * 0.5f);
+    const float leftDp = kSafeMarginDp + kVitalsWidthDp + kVitalsGapDp +
+        std::max(0.0f, (availableWidthDp - barWidth) * 0.5f);
     if (Rml::Element* quickbar = document_->GetElementById("quickbar")) {
         quickbar->SetProperty("left", std::to_string(leftDp) + "dp");
         quickbar->SetProperty("margin-left", "0dp");
@@ -971,7 +977,7 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
         quickbar->SetProperty("padding", std::to_string(kOuterPaddingDp) + "dp");
     }
     const std::string slotValue = std::to_string(slotWidth) + "dp";
-    const std::string iconValue = std::to_string(std::clamp(slotWidth * 0.78f, 23.0f, 32.0f)) + "dp";
+    const std::string iconValue = std::to_string(std::clamp(slotWidth * 0.78f, 16.0f, 32.0f)) + "dp";
     for (int slot = 0; slot < 9; ++slot) {
         const std::string id = "slot-" + std::to_string(slot);
         if (Rml::Element* element = document_->GetElementById(id)) {
