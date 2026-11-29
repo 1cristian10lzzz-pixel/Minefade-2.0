@@ -287,9 +287,9 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
         const JsonValue* formatValue = manifest.Find("format");
         if (formatValue == nullptr || !formatValue->Number(format) || format != 3.0) continue;
         const std::string id = GetString(manifest, "id");
-        const std::string version = GetString(manifest, "version");
-        if (id.empty() || version.empty() || !enabledPackageVersions.emplace(id, version).second) {
-            error = "hay IDs de mods duplicados o manifiestos sin versión";
+        const std::string version = GetString(manifest, "version", "0.0.0");
+        if (id.empty() || !enabledPackageVersions.emplace(id, version).second) {
+            error = "hay IDs de mods duplicados o manifiestos inválidos";
             return false;
         }
     }
