@@ -25,7 +25,18 @@ assets/
   models/
   sounds/
   ui/
+    menu_principal.rml
+    menu_principal.rcss
 ```
+
+### Interfaces RML/RCSS de mods
+
+- Las interfaces se descubren en `assets/ui/` de cada paquete MFMod v3 habilitado.
+- Se admiten documentos `.rml` y hojas de estilo `.rcss`; las referencias relativas se resuelven dentro de la carpeta de interfaz del mismo paquete.
+- El documento debe incluir un botón con `id="minefade-close"` para cerrar la pantalla y regresar al HUD.
+- Las interfaces se abren desde **Pausa → Interfaces de mods**. Los paquetes desactivados no se muestran.
+- La primera integración no ejecuta JavaScript, Lua ni scripts del mod. Tampoco carga imágenes arbitrarias desde RML: los iconos de bloques disponibles usan el URI `minefade://block/ID` del motor.
+- Cada documento está limitado a 512 KiB y solo puede leer recursos RML/RCSS dentro de la raíz de su paquete activo. Los archivos de fuentes están limitados a 8 MiB.
 
 Los recursos referenciados deben existir dentro del mismo paquete. El manifiesto registra el tamaño y SHA-256 de cada archivo. La importación limita el número de entradas, el tamaño comprimido/expandido, las rutas y los tipos de recurso; el paquete se instala desactivado.
 
