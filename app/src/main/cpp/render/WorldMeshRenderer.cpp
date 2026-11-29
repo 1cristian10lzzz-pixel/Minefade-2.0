@@ -298,7 +298,7 @@ void WorldMeshRenderer::DrawTransparent(
     // Bound the transient sort list on mobile. Extremely dense distant water
     // falls back to stable far-to-near chunk sorting instead of allocating
     // unbounded temporary memory or stalling the frame.
-    // 24k triangles cap transient CPU/GPU sorting buffers to roughly 2.6 MiB
+    // 24k triangles cap transient CPU/GPU sorting buffers to roughly 3.3 MiB
     // of WorldVertex payload, before vector overhead. If the visible scene is
     // denser, draw the complete per-chunk transparent meshes through the
     // bounded far-to-near fallback instead of truncating visible geometry.
