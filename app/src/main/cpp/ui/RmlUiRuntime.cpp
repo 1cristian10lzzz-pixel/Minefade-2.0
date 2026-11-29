@@ -6,8 +6,13 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cctype>
+#include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <limits>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -191,6 +196,10 @@ button:active { background: #47789b; }
 .recipe-category { width: 100%; color: #d8f0a4; font-size: 11dp; padding: 5dp 2dp 2dp 2dp; border-bottom: 1dp #d8f0a455; }
 #pause-panel { z-index: 10; width: 270dp; margin-left: -135dp; }
 #pause-panel { z-index: 10; width: 270dp; margin-left: -135dp; }
+#mod-ui-panel { z-index: 13; width: 92%; max-width: 420dp; max-height: 82%; margin-left: -46%; overflow-y: auto; }
+#mod-ui-list { display: flex; flex-direction: column; gap: 5dp; max-height: 60%; overflow-y: auto; }
+#mod-ui-list button { width: 100%; min-height: 38dp; text-align: left; }
+#mod-ui-panel .mod-ui-title { color: #f0f6fa; font-size: 14dp; margin-bottom: 8dp; }
 #pause-panel .actions { justify-content: center; gap: 6dp; flex-wrap: wrap; }
 #pause-settings-panel { z-index: 12; width: 280dp; margin-left: -140dp; }
 #pause-settings-panel .actions { justify-content: center; margin-top: 6dp; }
@@ -519,8 +528,14 @@ button:active { background: #a77b48; }
   <div class="actions">
     <button id="resume">Continuar</button>
     <button id="pause-settings">Ajustes</button>
+    <button id="mod-ui-open">Interfaces de mods</button>
     <button id="save-exit">Guardar y salir</button>
   </div>
+</div>
+<div id="mod-ui-panel" class="panel">
+  <div class="mod-ui-title">INTERFACES DE MODS</div>
+  <div id="mod-ui-list"></div>
+  <div class="inventory-actions"><button id="mod-ui-back">Volver a pausa</button></div>
 </div>
 <div id="pause-settings-panel" class="panel">
   <div class="workbench-title">AJUSTES RÁPIDOS</div>
@@ -561,17 +576,117 @@ bool RmlUiRuntime::AndroidSystemInterface::LogMessage(Rml::Log::Type type, const
     return true;
 }
 
-Rml::FileHandle RmlUiRuntime::MemoryOnlyFileInterface::Open(const Rml::String& path) {
-    __android_log_print(ANDROID_LOG_WARN, kTag,
-                        "RmlUi requested a disk resource outside the in-memory HUD: %s",
-                        path.c_str());
-    return static_cast<Rml::FileHandle>(0);
+void RmlUiRuntime::MemoryOnlyFileInterface::SetAllowedRoots(
+        const std::vector<std::filesystem::path>& roots) {
+    allowedRoots_.clear();
+    for (const auto& root : roots) {
+        std::error_code error;
+        const std::filesystem::path canonical = std::filesystem::weakly_canonical(root, error);
+        if (error || !std::filesystem::is_directory(canonical, error) || error) continue;
+        allowedRoots_.push_back(canonical);
+    }
+    std::sort(allowedRoots_.begin(), allowedRoots_.end());
+    allowedRoots_.erase(std::unique(allowedRoots_.begin(), allowedRoots_.end()), allowedRoots_.end());
 }
 
-void RmlUiRuntime::MemoryOnlyFileInterface::Close(Rml::FileHandle) {}
-std::size_t RmlUiRuntime::MemoryOnlyFileInterface::Read(void*, std::size_t, Rml::FileHandle) { return 0; }
-bool RmlUiRuntime::MemoryOnlyFileInterface::Seek(Rml::FileHandle, long, int) { return false; }
-std::size_t RmlUiRuntime::MemoryOnlyFileInterface::Tell(Rml::FileHandle) { return 0; }
+bool RmlUiRuntime::MemoryOnlyFileInterface::ResolveAllowedPath(
+        const std::filesystem::path& requested,
+        std::filesystem::path& resolved) const {
+    if (requested.empty() || allowedRoots_.empty()) return false;
+    std::vector<std::filesystem::path> candidates;
+    if (requested.is_absolute()) candidates.push_back(requested);
+    else {
+        candidates.reserve(allowedRoots_.size());
+        for (const auto& root : allowedRoots_) candidates.push_back(root / requested);
+    }
+    for (const auto& candidate : candidates) {
+        std::error_code error;
+        const std::filesystem::path canonical = std::filesystem::weakly_canonical(candidate, error);
+        if (error || !std::filesystem::is_regular_file(canonical, error) || error) continue;
+        std::string extension = canonical.extension().string();
+        std::transform(extension.begin(), extension.end(), extension.begin(),
+            [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
+        if (extension != ".rml" && extension != ".rcss" &&
+            extension != ".ttf" && extension != ".otf") continue;
+        for (const auto& root : allowedRoots_) {
+            const std::filesystem::path relative = canonical.lexically_relative(root);
+            if (relative.empty() || relative.is_absolute() || *relative.begin() == "..") continue;
+            const std::uintmax_t maximumBytes =
+                (extension == ".ttf" || extension == ".otf") ? 8u * 1024u * 1024u : 512u * 1024u;
+            const std::uintmax_t bytes = std::filesystem::file_size(canonical, error);
+            if (error || bytes == 0u || bytes > maximumBytes) break;
+            resolved = canonical;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool RmlUiRuntime::MemoryOnlyFileInterface::IsAllowedPath(
+        const std::filesystem::path& path) const {
+    std::filesystem::path resolved;
+    return ResolveAllowedPath(path, resolved);
+}
+
+Rml::FileHandle RmlUiRuntime::MemoryOnlyFileInterface::Open(const Rml::String& path) {
+    std::string rawPath = path;
+    if (rawPath.rfind("file://", 0u) == 0u) rawPath.erase(0u, 7u);
+    if (rawPath.find("://") != std::string::npos || rawPath.size() > 1024u) return nullptr;
+    std::filesystem::path resolved;
+    if (!ResolveAllowedPath(std::filesystem::path(rawPath), resolved)) {
+        __android_log_print(ANDROID_LOG_WARN, kTag,
+                            "Blocked RmlUi resource outside enabled mod packages: %s",
+                            path.c_str());
+        return nullptr;
+    }
+    auto* data = new (std::nothrow) FileData();
+    if (data == nullptr) return nullptr;
+    data->stream.open(resolved, std::ios::binary);
+    if (!data->stream) { delete data; return nullptr; }
+    data->stream.seekg(0, std::ios::end);
+    const std::streamoff length = data->stream.tellg();
+    if (length <= 0) { delete data; return nullptr; }
+    data->size = static_cast<std::size_t>(length);
+    data->stream.seekg(0, std::ios::beg);
+    if (!data->stream) { delete data; return nullptr; }
+    return reinterpret_cast<Rml::FileHandle>(data);
+}
+
+void RmlUiRuntime::MemoryOnlyFileInterface::Close(Rml::FileHandle file) {
+    delete reinterpret_cast<FileData*>(file);
+}
+
+std::size_t RmlUiRuntime::MemoryOnlyFileInterface::Read(
+        void* buffer, std::size_t size, Rml::FileHandle file) {
+    auto* data = reinterpret_cast<FileData*>(file);
+    if (data == nullptr || buffer == nullptr || size == 0u) return 0u;
+    const std::size_t safeSize = std::min(
+        size, static_cast<std::size_t>(std::numeric_limits<std::streamsize>::max()));
+    data->stream.read(static_cast<char*>(buffer), static_cast<std::streamsize>(safeSize));
+    const std::streamsize count = data->stream.gcount();
+    return count > 0 ? static_cast<std::size_t>(count) : 0u;
+}
+
+bool RmlUiRuntime::MemoryOnlyFileInterface::Seek(
+        Rml::FileHandle file, long offset, int origin) {
+    auto* data = reinterpret_cast<FileData*>(file);
+    if (data == nullptr) return false;
+    std::ios_base::seekdir direction;
+    if (origin == SEEK_SET) direction = std::ios::beg;
+    else if (origin == SEEK_CUR) direction = std::ios::cur;
+    else if (origin == SEEK_END) direction = std::ios::end;
+    else return false;
+    data->stream.clear();
+    data->stream.seekg(static_cast<std::streamoff>(offset), direction);
+    return static_cast<bool>(data->stream);
+}
+
+std::size_t RmlUiRuntime::MemoryOnlyFileInterface::Tell(Rml::FileHandle file) {
+    auto* data = reinterpret_cast<FileData*>(file);
+    if (data == nullptr) return 0u;
+    const std::streampos position = data->stream.tellg();
+    return position < std::streampos(0) ? 0u : static_cast<std::size_t>(position);
+}
 
 void RmlUiRuntime::ActionListener::ProcessEvent(Rml::Event& event) {
     (void)event;
@@ -825,6 +940,8 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
     AttachAction("save-exit", "save-exit");
     AttachAction("craft-search", "craft-search");
     AttachAction("pause-settings", "pause-settings");
+    AttachAction("mod-ui-open", "mod-ui-open");
+    AttachAction("mod-ui-back", "mod-ui-back");
     AttachAction("pause-settings-close", "pause-settings-close");
     AttachAction("toggle-water", "toggle-water");
     AttachAction("toggle-shadows", "toggle-shadows");
@@ -869,6 +986,11 @@ void RmlUiRuntime::Shutdown() {
     ready_ = false;
     usingSafeDocument_ = false;
     // Context/document destruction invokes listener detach callbacks, so listeners must outlive it.
+    if (activeModDocument_ != nullptr) {
+        activeModDocument_->Close();
+        activeModDocument_ = nullptr;
+    }
+    modDocumentClosePending_ = false;
     document_ = nullptr;
     if (context_ != nullptr) {
         Rml::RemoveContext("minefade_hud");
@@ -879,6 +1001,8 @@ void RmlUiRuntime::Shutdown() {
     inventoryListeners_.clear();
     craftingListeners_.clear();
     containerListeners_.clear();
+    modListListeners_.clear();
+    modDocumentListeners_.clear();
     // RmlUi requires its contexts to be destroyed before Shutdown and the render interface to outlive it.
     if (rmlInitialised_) Rml::Shutdown();
     rmlInitialised_ = false;
@@ -1126,6 +1250,7 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
 void RmlUiRuntime::UpdateAndRender() {
     if (!ready_ || context_ == nullptr || usingSafeDocument_) return;
     ScopedRmlUiGlState stateGuard;
+    FinalizeModDocumentClose();
     context_->Update();
     context_->Render();
 }
@@ -1328,6 +1453,105 @@ void RmlUiRuntime::SetInventoryCatalogContents(const std::string& markup) {
     if (document_ == nullptr) return;
     if (Rml::Element* element = document_->GetElementById("inventory-catalog"))
         element->SetInnerRML(markup);
+}
+
+void RmlUiRuntime::SetModResourceRoots(
+        const std::vector<std::filesystem::path>& roots) {
+    fileInterface_.SetAllowedRoots(roots);
+}
+
+bool RmlUiRuntime::OpenModDocument(const std::filesystem::path& path) {
+    if (!ready_ || context_ == nullptr || document_ == nullptr || usingSafeDocument_) {
+        lastError_ = "Las interfaces RML de mods requieren el HUD principal activo.";
+        return false;
+    }
+    FinalizeModDocumentClose();
+    if (!fileInterface_.IsAllowedPath(path)) {
+        lastError_ = "La interfaz del mod no pertenece a un paquete activo o su archivo no es válido.";
+        return false;
+    }
+    document_->Hide();
+    gLastRmlLogMessage.clear();
+    activeModDocument_ = context_->LoadDocument(path.string());
+    if (activeModDocument_ == nullptr) {
+        document_->Show();
+        lastError_ = "No se pudo cargar la interfaz del mod.";
+        if (!gLastRmlLogMessage.empty()) lastError_ += " Detalle: " + gLastRmlLogMessage;
+        __android_log_print(ANDROID_LOG_ERROR, kTag, "%s", lastError_.c_str());
+        return false;
+    }
+    Rml::Element* closeButton = activeModDocument_->GetElementById("minefade-close");
+    if (closeButton == nullptr) {
+        activeModDocument_->Close();
+        activeModDocument_ = nullptr;
+        document_->Show();
+        lastError_ = "La interfaz del mod debe incluir un botón con id=\"minefade-close\" para poder cerrarse.";
+        return false;
+    }
+    modDocumentListeners_.clear();
+    modDocumentListeners_.push_back(
+        std::make_unique<ActionListener>(callback_, "mod-ui-close"));
+    closeButton->AddEventListener("click", modDocumentListeners_.back().get());
+    activeModDocument_->Show();
+    lastError_.clear();
+    return true;
+}
+
+void RmlUiRuntime::CloseModDocument() {
+    if (activeModDocument_ == nullptr) return;
+    activeModDocument_->Hide();
+    modDocumentClosePending_ = true;
+    if (document_ != nullptr) document_->Show();
+}
+
+void RmlUiRuntime::FinalizeModDocumentClose() {
+    if (!modDocumentClosePending_ || activeModDocument_ == nullptr) return;
+    activeModDocument_->Close();
+    activeModDocument_ = nullptr;
+    modDocumentClosePending_ = false;
+    modDocumentListeners_.clear();
+}
+
+void RmlUiRuntime::SetModUiDocuments(const std::vector<std::string>& labels) {
+    if (document_ == nullptr) return;
+    Rml::Element* list = document_->GetElementById("mod-ui-list");
+    if (list == nullptr) return;
+    std::string markup;
+    const auto escape = [](const std::string& value) {
+        std::string output;
+        output.reserve(value.size());
+        for (const char character : value) {
+            switch (character) {
+                case '&': output += "&amp;"; break;
+                case '<': output += "&lt;"; break;
+                case '>': output += "&gt;"; break;
+                case '"': output += "&quot;"; break;
+                case 39: output += "&#39;"; break;
+                default: output.push_back(character); break;
+            }
+        }
+        return output;
+    };
+    const std::size_t count = std::min<std::size_t>(labels.size(), 128u);
+    if (count == 0u) {
+        markup = "<p>No hay interfaces RML instaladas en los mods activos.</p>";
+    } else {
+        for (std::size_t index = 0u; index < count; ++index) {
+            markup += "<button id=\"mod-ui-open-" + std::to_string(index) + "\">" +
+                      escape(labels[index]) + "</button>";
+        }
+    }
+    // Keep listeners alive while SetInnerRML detaches the old elements.
+    list->SetInnerRML(markup);
+    modListListeners_.clear();
+    for (std::size_t index = 0u; index < count; ++index) {
+        const std::string elementId = "mod-ui-open-" + std::to_string(index);
+        Rml::Element* element = document_->GetElementById(elementId);
+        if (element == nullptr) continue;
+        modListListeners_.push_back(std::make_unique<ActionListener>(
+            callback_, "mod-ui-open:" + std::to_string(index)));
+        element->AddEventListener("click", modListListeners_.back().get());
+    }
 }
 
 void RmlUiRuntime::SetPanelVisible(const char* elementId, bool visible) {
