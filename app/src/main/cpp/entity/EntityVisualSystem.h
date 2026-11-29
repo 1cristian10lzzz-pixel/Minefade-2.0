@@ -30,6 +30,7 @@ public:
 
     void AppendMesh(const std::vector<Entity>& entities,
                     std::vector<WorldVertex>& output,
+                    std::vector<WorldVertex>& modOutput,
                     const CameraFrustum* frustum,
                     bool textureAvailable) const;
 
@@ -39,6 +40,7 @@ private:
     EntityRegistry registry_;
     LegacyModelAdapter legacyAdapter_{LegacyModelMode::Auto};
     std::map<int, ModelData> modModels_;
+    std::map<int, std::uint16_t> modTextureTiles_;
     bool sheepValidated_{false};
     std::uint8_t animationQuality_{2};
     bool animationsEnabled_{true};
