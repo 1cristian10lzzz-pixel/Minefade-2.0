@@ -659,8 +659,11 @@ bool RmlUiRuntime::MemoryOnlyFileInterface::ReadRgbaTexture(
     else if (rawPath.rfind("file://", 0u) == 0u) rawPath.erase(0u, 7u);
     if (rawPath.find("://") != std::string::npos || rawPath.size() > 1024u) return false;
     std::filesystem::path resolved;
-    if (!ResolveAllowedPath(std::filesystem::path(rawPath), resolved) ||
-        resolved.extension() != ".rgba") return false;
+    if (!ResolveAllowedPath(std::filesystem::path(rawPath), resolved)) return false;
+    std::string extension = resolved.extension().string();
+    std::transform(extension.begin(), extension.end(), extension.begin(),
+        [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
+    if (extension != ".rgba") return false;
     std::error_code error;
     if (std::filesystem::file_size(resolved, error) != 1024u || error) return false;
     std::ifstream input(resolved, std::ios::binary);
