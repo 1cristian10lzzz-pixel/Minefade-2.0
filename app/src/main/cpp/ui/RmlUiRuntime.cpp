@@ -1217,7 +1217,7 @@ void RmlUiRuntime::SetChestContents(const std::string& markup) {
 void RmlUiRuntime::SetMinimap(const std::string& gridMarkup, const std::string& coordinates) {
     if (document_ == nullptr) return;
     if (Rml::Element* minimap = document_->GetElementById("minimap")) {
-        minimap->SetProperty("display", "flex");
+        minimap->SetProperty("display", mapExpanded_ ? "none" : "flex");
         minimap->SetProperty("visibility", "visible");
         minimap->SetProperty("opacity", "1");
     }
