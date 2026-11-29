@@ -199,7 +199,7 @@ def test_transparent_triangles_are_sorted_across_chunk_boundaries():
     header = (CPP / "render/WorldMeshRenderer.h").read_text(encoding="utf-8")
     assert "const std::vector<ChunkMeshView>& chunkViews" in header
     assert "std::vector<WorldVertex> sortedTransparentVertices_" in header
-    assert "kMaxSortedTriangles = 75000u" in RENDERER
+    assert "kMaxSortedTriangles = 24000u" in RENDERER
     assert "triangles.push_back({dx * dx + dy * dy + dz * dz, triangle})" in RENDERER
     assert "a.distanceSquared > b.distanceSquared" in RENDERER
     assert "sortedTransparentVao_" in RENDERER

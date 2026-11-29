@@ -1,3 +1,11 @@
+## Preparación de la primera gran release 1.9 — auditoría y Fase 1
+- Se limita la ordenación temporal de transparencia a 24.000 triángulos para reducir picos de memoria en móviles.
+- Si se excede el límite, se evita dibujar un prefijo incompleto y se usa el fallback completo de mallas transparentes por chunk.
+- Se añade una regresión automatizada para el límite y el fallback.
+- Se incorpora auditoría integral del estado actual y hoja de ruta dividida en tres fases: estabilidad, jugabilidad y expansión de mods/LAN.
+- Esta revisión no cambia el versionCode ni versionName actuales; el plan 1.9 es el objetivo de producto, no una reducción de versión Android.
+- La aceptación física en Android sigue pendiente y no se declara funcionamiento universal al 100 %.
+
 # Registro de cambios — Minefade 2.0
 
 ## Minefade 2.4.1 — ampliación de jugabilidad y herramientas

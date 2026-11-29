@@ -76,6 +76,20 @@ def test_gpu_upload_budget_and_dynamic_vbo_reuse_are_wired():
     assert "glBindVertexArray(static_cast<GLuint>(previousVertexArray))" in RENDERER
 
 
+def test_transparent_triangle_sort_has_a_strict_mobile_memory_cap_and_complete_fallback():
+    draw = RENDERER[RENDERER.index("void WorldMeshRenderer::DrawTransparent("):
+                    RENDERER.index("void WorldMeshRenderer::Shutdown()")]
+    assert "kMaxSortedTriangles = 24000u" in draw
+    assert "bool exceededSortBudget = false;" in draw
+    assert "triangles.size() >= kMaxSortedTriangles" in draw
+    assert "if (exceededSortBudget) break;" in draw
+    assert "if (!exceededSortBudget && !triangles.empty()" in draw
+    # Overflow must take the complete chunk-mesh fallback, never draw a truncated
+    # prefix of the visible transparent geometry.
+    assert "Safe fallback for empty, oversized, or failed transient uploads." in draw
+    assert "visible.push_back({dx * dx + dy * dy + dz * dz, &gpu});" in draw
+
+
 def test_gpu_byte_limits_and_timing_are_passed_from_android_engine():
     assert "uploadBudget, byteBudget, timeBudgetMs" in ENGINE
     assert "graphicsQuality_ <= 0 ? 256u * 1024u" in ENGINE

@@ -16,6 +16,10 @@ Cada cambio enviado a `main` inicia una compilación remota. Para descargarla de
 
 Los tags `v*` generan un borrador de prerelease con el APK y su SHA-256. Se publica como estable solo después de probar instalación, mundos y controles en un teléfono.
 
+## Plan de primera gran release 1.9
+
+Auditoría integral del estado real del juego y hoja de ruta en tres fases: [auditoría y plan 1.9](docs/MINEFADE_1_9_AUDIT_AND_3_PHASE_ROADMAP.md). La Fase 1 prioriza estabilidad gráfica, rendimiento móvil, controles, guardados y pruebas de aceptación; las fases 2 y 3 completan jugabilidad, contenido, mods y LAN.
+
 ## Arquitectura
 
 - Android / Java: actividad, UI, controles, mundos, audio, mods/shaders y descubrimiento LAN NSD.
