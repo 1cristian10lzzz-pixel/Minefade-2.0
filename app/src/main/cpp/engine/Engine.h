@@ -96,6 +96,7 @@ private:
     void RebuildEntityMesh();
     void UploadEntityMesh();
     void UploadMaesEntityMesh();
+    void UploadModEntityMesh();
     void UploadItemMesh();
     void HandleUiAction(const std::string& action);
     void CyclePerspective();
@@ -150,10 +151,13 @@ private:
     GLuint entityVbo_{0};
     GLuint maesEntityVao_{0};
     GLuint maesEntityVbo_{0};
+    GLuint modEntityVao_{0};
+    GLuint modEntityVbo_{0};
     GLuint itemVao_{0};
     GLuint itemVbo_{0};
     GLsizei entityVertexCount_{0};
     GLsizei maesEntityVertexCount_{0};
+    GLsizei modEntityVertexCount_{0};
     GLsizei itemVertexCount_{0};
     int lastChunkX_{999999};
     int lastChunkZ_{999999};
@@ -317,6 +321,7 @@ private:
     double selectedItemToastUntil_{0.0};
     std::vector<WorldVertex> entityMesh_;
     std::vector<WorldVertex> maesEntityMesh_;
+    std::vector<WorldVertex> modEntityMesh_;
     std::vector<WorldVertex> itemMesh_;
     std::vector<float> remotePlayers_;
     std::vector<int> pendingBlockEdits_;
