@@ -275,6 +275,82 @@ button:active { background: #47789b; }
 .recipe-category { width: 100%; color: #d8f0a4; font-size: 9dp; padding: 4dp 2dp; border-bottom: 1dp #d8f0a455; }
 
 
+/* Minefade 2.4.3 · warm sandstone interface system.
+   Replaces near-black/navy panels with readable stone, parchment and amber surfaces.
+   Existing IDs, DOM structure and gameplay callbacks are intentionally preserved. */
+body { color: #34291f; }
+#topbar #stats {
+  color: #fff4df; background: #5a4633e8; border: 1dp #e4c28b;
+  border-radius: 8dp; padding: 6dp 9dp; text-shadow: none;
+}
+#minimap {
+  background: #e5d4b8f2; border: 2dp #a9875b; border-radius: 10dp;
+  padding: 6dp; box-shadow: none;
+}
+#minimap-grid { background: #c4b08e; border: 1dp #92744f; }
+#minimap-north { background: #6d5236; color: #fff3df; }
+#minimap-title, #minimap-coords { color: #4b3827; }
+button, #inventory, #pause, #perspective, #chat {
+  color: #fff4e3; background: #765638; border: 1dp #c9a36f;
+  border-radius: 8dp; text-shadow: none;
+}
+button:hover { background: #8a6844; }
+button:active { background: #a77b48; }
+.panel {
+  background: #e8d8bd; border: 2dp #a9875b; border-radius: 12dp;
+  box-shadow: none; color: #382b20;
+}
+.panel h1 { color: #493523; }
+.panel p { color: #6c5843; }
+#inventory-panel, #crafting-panel, #starter-chest-panel,
+#pause-panel, #pause-settings-panel, #death-panel {
+  background: #e8d8bd; border: 2dp #a9875b; border-radius: 12dp;
+}
+.inventory-left, .inventory-right {
+  background: #d9c5a5; border: 1dp #b49368; border-radius: 8dp;
+}
+.inventory-heading, #crafting-panel .recipe-title {
+  color: #493523; border-color: #b49368;
+}
+.inventory-hint, .crafting-note { color: #715b43; }
+.equipment-slot, .inventory-row {
+  background: #cbb28d; border: 1dp #9f8057; color: #3e2e20;
+}
+.inventory-row.inventory-cursor { background: #f0d29a; border: 2dp #a66d27; }
+.inventory-durability, .slot-durability { background: #a18a6c; }
+#crafting-panel button, #starter-chest-panel button {
+  background: #795a39; border-color: #c9a36f; color: #fff5e4;
+}
+.crafting-workbench { background: #d1b995; border-color: #a9875b; }
+.recipe-category { color: #8a5a20; border-color: #bd965e; }
+#starter-chest-panel .container-title { color: #493523; border-color: #b49368; }
+#starter-chest-panel .container-slot { background: #d3bd99; border-color: #a9875b; }
+#starter-chest-panel .container-slot span { color: #493523; }
+#death-panel { background: #ead0c2; border-color: #b76b55; }
+#death-panel h1 { color: #713b2d; }
+#selected-item, #pickup, #chat-message {
+  color: #fff4df; background: #6a5036eF; border: 1dp #d6b27e;
+  border-radius: 7dp; text-shadow: none;
+}
+#vitals .vital-track { background: #d4c1a2; border: 1dp #9f8057; }
+#vitals-xp { background: #d4c1a2; border-color: #9f8057; }
+#quickbar .slot {
+  background: #e4d2b4cc; border: 1dp #a9875b; color: #493523;
+  border-radius: 5dp;
+}
+#quickbar .slot.inventory-cursor, #quickbar .slot:focus {
+  background: #f4d79c; border: 2dp #b7782c;
+}
+#vitals { background: transparent; border: 0dp transparent; box-shadow: none; }
+#quickbar { background: transparent; border: 0dp transparent; box-shadow: none; }
+#movement-pad .pad-arrow {
+  color: #fff4e3; background: #795a39dd; border: 1dp #d6b27e;
+  text-shadow: none;
+}
+#jump { background: #a8783d; border-color: #f2d59a; color: #fff8e9; }
+#attack { background: #a45e48; border-color: #e6b59a; color: #fff4e8; }
+#movement-pad #crouch { background: #795a39; border-color: #d6b27e; color: #fff4e3; }
+
 /* Minefade 1.9 warm-slate HUD refresh. Keep all gameplay nodes and callbacks intact. */
 body { color: #f5eee4; }
 #topbar #stats, button, #inventory, #pause, #perspective, #chat {
