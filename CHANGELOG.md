@@ -8,6 +8,14 @@
 
 # Registro de cambios — Minefade 2.0
 
+## Minefade 2.4.2 — HUD ámbar y rediseño de interfaz
+- Se cambia la paleta azul saturada por tonos pizarra cálidos, carbón y ámbar en menús y HUD.
+- Vida, hambre, armadura y experiencia se agrupan en una columna compacta a la izquierda de la barra rápida.
+- Se eliminan las placas de fondo de la barra rápida y de las estadísticas.
+- Se reserva espacio para la columna de estado y se adapta el tamaño de las nueve casillas a pantallas estrechas.
+- Se conserva la identidad de los controles, las acciones JNI, las recetas y los datos de mundo.
+
+
 ## Minefade 2.4.1 — ampliación de jugabilidad y herramientas
 
 - Interacción con mesas de fabricación; carrera mediante doble toque hacia delante y mantener pulsado para comer.
