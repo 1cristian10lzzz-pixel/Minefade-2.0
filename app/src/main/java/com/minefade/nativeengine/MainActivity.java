@@ -845,7 +845,8 @@ public final class MainActivity extends Activity {
                     ? surfaceView.createBlockIcon(tile) : null;
             if (bitmap != null) {
                 BitmapDrawable drawable = new BitmapDrawable(getResources(), bitmap);
-                drawable.setBounds(0, 0, dp(Math.max(10, Math.min(24, slotWidthDp - 4))), dp(Math.max(10, Math.min(24, slotWidthDp - 4))));
+                int iconSize = Math.max(dp(10), Math.min(dp(24), slot.getWidth() - dp(4)));
+                drawable.setBounds(0, 0, iconSize, iconSize);
                 slot.setCompoundDrawables(null, drawable, null, null);
                 slot.setCompoundDrawablePadding(0);
                 slot.setText((i + 1) + "\n" + (("0".equals(amount) || "1".equals(amount)) ? "" : amount));
