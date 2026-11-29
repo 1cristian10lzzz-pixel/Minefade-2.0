@@ -1,6 +1,6 @@
 # Minefade 2.0
 
-**Candidata Android actual:** Minefade 2.4.1 · versionCode 32. CI valida las suites automatizadas y compila APK de depuración; la aceptación visual/táctil requiere pruebas en Android físico.
+**Candidata Android actual:** Minefade 2.4.2 · versionCode 33. CI valida las suites automatizadas y compila APK de depuración; la aceptación visual/táctil requiere pruebas en Android físico.
 
 Juego voxel nativo para Android. Este es el repositorio principal de desarrollo.
 
