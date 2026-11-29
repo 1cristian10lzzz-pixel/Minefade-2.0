@@ -175,6 +175,14 @@ void EntityVisualSystem::Clear() {
 
 void EntityVisualSystem::AppendMesh(const std::vector<Entity>& entities,
                                     std::vector<WorldVertex>& output,
+                                    const CameraFrustum* frustum,
+                                    bool textureAvailable) const {
+    std::vector<WorldVertex> ignoredModMesh;
+    AppendMesh(entities, output, ignoredModMesh, frustum, textureAvailable);
+}
+
+void EntityVisualSystem::AppendMesh(const std::vector<Entity>& entities,
+                                    std::vector<WorldVertex>& output,
                                     std::vector<WorldVertex>& modOutput,
                                     const CameraFrustum* frustum,
                                     bool textureAvailable) const {
