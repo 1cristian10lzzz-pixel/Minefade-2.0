@@ -628,12 +628,13 @@ bool RmlUiRuntime::MemoryOnlyFileInterface::ResolveAllowedPath(
         std::transform(extension.begin(), extension.end(), extension.begin(),
             [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
         if (extension != ".rml" && extension != ".rcss" &&
-            extension != ".ttf" && extension != ".otf") continue;
+            extension != ".ttf" && extension != ".otf" && extension != ".rgba") continue;
         for (const auto& root : roots) {
             const std::filesystem::path relative = canonical.lexically_relative(root);
             if (relative.empty() || relative.is_absolute() || *relative.begin() == "..") continue;
             const std::uintmax_t maximumBytes =
-                (extension == ".ttf" || extension == ".otf") ? 8u * 1024u * 1024u : 512u * 1024u;
+                (extension == ".ttf" || extension == ".otf") ? 8u * 1024u * 1024u :
+                extension == ".rgba" ? 1024u : 512u * 1024u;
             const std::uintmax_t bytes = std::filesystem::file_size(canonical, error);
             if (error || bytes == 0u || bytes > maximumBytes) break;
             resolved = canonical;
@@ -647,6 +648,32 @@ bool RmlUiRuntime::MemoryOnlyFileInterface::IsAllowedPath(
         const std::filesystem::path& path) const {
     std::filesystem::path resolved;
     return ResolveAllowedPath(path, resolved);
+}
+
+bool RmlUiRuntime::MemoryOnlyFileInterface::ReadRgbaTexture(
+        const std::string& source, std::vector<std::uint8_t>& pixels,
+        int& width, int& height) const {
+    std::string rawPath = source;
+    constexpr char modPrefix[] = "minefade://mod/";
+    if (rawPath.rfind(modPrefix, 0u) == 0u) rawPath.erase(0u, sizeof(modPrefix) - 1u);
+    else if (rawPath.rfind("file://", 0u) == 0u) rawPath.erase(0u, 7u);
+    if (rawPath.find("://") != std::string::npos || rawPath.size() > 1024u) return false;
+    std::filesystem::path resolved;
+    if (!ResolveAllowedPath(std::filesystem::path(rawPath), resolved) ||
+        resolved.extension() != ".rgba") return false;
+    std::error_code error;
+    if (std::filesystem::file_size(resolved, error) != 1024u || error) return false;
+    std::ifstream input(resolved, std::ios::binary);
+    if (!input) return false;
+    pixels.assign(1024u, 0u);
+    input.read(reinterpret_cast<char*>(pixels.data()), 1024);
+    if (input.gcount() != 1024 || input.bad()) {
+        pixels.clear();
+        return false;
+    }
+    width = 16;
+    height = 16;
+    return true;
 }
 
 Rml::FileHandle RmlUiRuntime::MemoryOnlyFileInterface::Open(const Rml::String& path) {
@@ -1480,6 +1507,10 @@ void RmlUiRuntime::SetInventoryCatalogContents(const std::string& markup) {
 void RmlUiRuntime::SetModResourceRoots(
         const std::vector<std::filesystem::path>& roots) {
     fileInterface_.SetAllowedRoots(roots);
+    renderer_.SetModTextureLoader([this](const std::string& source,
+            std::vector<std::uint8_t>& pixels, int& width, int& height) {
+        return fileInterface_.ReadRgbaTexture(source, pixels, width, height);
+    });
 }
 
 bool RmlUiRuntime::OpenModDocument(const std::filesystem::path& path) {
