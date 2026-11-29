@@ -5,6 +5,8 @@
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/FileInterface.h>
 #include <cstddef>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <functional>
 #include <cstdint>
@@ -24,6 +26,10 @@ public:
     void Shutdown();
     void Resize(int width, int height);
     void SetBlockAtlas(const std::uint8_t* pixels, std::size_t bytes, int width, int height);
+    void SetModResourceRoots(const std::vector<std::filesystem::path>& roots);
+    bool OpenModDocument(const std::filesystem::path& path);
+    void CloseModDocument();
+    void SetModUiDocuments(const std::vector<std::string>& labels);
     bool Touch(int action, int pointerId, float x, float y);
     bool IsInMovementPad(float x, float y) const;
     bool MovementVectorAt(float x, float y, float& moveX, float& moveY) const;
@@ -72,11 +78,21 @@ private:
     // read-only file interface instead of relying on an optional stdio backend.
     class MemoryOnlyFileInterface final : public Rml::FileInterface {
     public:
+        void SetAllowedRoots(const std::vector<std::filesystem::path>& roots);
+        bool IsAllowedPath(const std::filesystem::path& path) const;
         Rml::FileHandle Open(const Rml::String& path) override;
         void Close(Rml::FileHandle file) override;
         std::size_t Read(void* buffer, std::size_t size, Rml::FileHandle file) override;
         bool Seek(Rml::FileHandle file, long offset, int origin) override;
         std::size_t Tell(Rml::FileHandle file) override;
+    private:
+        struct FileData {
+            std::ifstream stream;
+            std::size_t size{0u};
+        };
+        bool ResolveAllowedPath(const std::filesystem::path& path,
+                                std::filesystem::path& resolved) const;
+        std::vector<std::filesystem::path> allowedRoots_;
     };
 
     class ActionListener final : public Rml::EventListener {
@@ -92,18 +108,23 @@ private:
     void AttachAction(const char* elementId, const char* action);
     void AttachHoldAction(const char* elementId, const char* beginAction, const char* endAction);
     void ApplyResponsiveLayout();
+    void FinalizeModDocumentClose();
 
     RmlUiOpenGLES renderer_;
     AndroidSystemInterface system_;
     MemoryOnlyFileInterface fileInterface_;
     Rml::Context* context_{nullptr};
     Rml::ElementDocument* document_{nullptr};
+    Rml::ElementDocument* activeModDocument_{nullptr};
+    bool modDocumentClosePending_{false};
     ActionCallback callback_;
     std::vector<std::unique_ptr<ActionListener>> listeners_;
     std::vector<std::unique_ptr<ActionListener>> holdListeners_;
     std::vector<std::unique_ptr<ActionListener>> inventoryListeners_;
     std::vector<std::unique_ptr<ActionListener>> craftingListeners_;
     std::vector<std::unique_ptr<ActionListener>> containerListeners_;
+    std::vector<std::unique_ptr<ActionListener>> modListListeners_;
+    std::vector<std::unique_ptr<ActionListener>> modDocumentListeners_;
     std::vector<Rml::byte> fontData_;
     std::vector<std::uint8_t> blockAtlasPixels_;
     int blockAtlasWidth_{0};
