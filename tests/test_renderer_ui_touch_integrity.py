@@ -164,7 +164,11 @@ def test_direction_pad_does_not_capture_invisible_gaps_and_crouch_is_centre_cont
 def test_hotbar_resizes_and_left_handed_positions_update_live():
     assert "void RmlUiRuntime::ApplyResponsiveLayout()" in RML
     assert "slotWidth = std::clamp((availableWidthDp - fixedWidthDp) / kSlotCount" in RML
-    assert "const float leftDp = std::max(0.0f, (surfaceWidthDp - barWidth) * 0.5f)" in RML
+    assert "constexpr float kVitalsWidthDp = 72.0f" in RML
+    assert "constexpr float kVitalsGapDp = 8.0f" in RML
+    assert "surfaceWidthDp - 2.0f * kSafeMarginDp - kVitalsWidthDp - kVitalsGapDp" in RML
+    assert "kSafeMarginDp + kVitalsWidthDp + kVitalsGapDp" in RML
+    assert "16.0f, 42.0f" in RML
     assert "constexpr float kSafeMarginDp = 10.0f" in RML
     assert "constexpr float kSlotCount = 9.0f" in RML
     assert "margin-left: -150dp" not in RML
