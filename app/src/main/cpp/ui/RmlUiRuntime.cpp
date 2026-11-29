@@ -1240,6 +1240,10 @@ void RmlUiRuntime::SetMapExpanded(bool expanded) {
         minimap->SetProperty("display", expanded ? "none" : "flex");
 }
 
+void RmlUiRuntime::ToggleMap() {
+    SetMapExpanded(!mapExpanded_);
+}
+
 void RmlUiRuntime::SetChatMessage(const std::string& message) {
     if (document_ == nullptr) return;
     if (Rml::Element* element = document_->GetElementById("chat-message")) {
