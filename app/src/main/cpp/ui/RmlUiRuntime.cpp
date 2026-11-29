@@ -417,6 +417,30 @@ button:active { background: #a77b48; }
 #movement-pad #crouch { background: #795a39; border-color: #d6b27e; color: #fff4e3; }
 
 
+
+/* Expanded map: same live terrain sample as the minimap, with readable tile scale. */
+#world-map-panel {
+  position: absolute; z-index: 30; left: 50%; top: 50%;
+  width: 300dp; height: 350dp; margin-left: -150dp; margin-top: -175dp;
+  padding: 12dp; display: none; flex-direction: column; align-items: center;
+  background: #e8d8bd; border: 2dp #a9875b; border-radius: 14dp;
+}
+#world-map-title { color: #493523; font-size: 16dp; font-weight: bold; margin-bottom: 8dp; }
+#world-map-grid {
+  width: 264dp; height: 264dp; display: flex; flex-direction: row;
+  flex-wrap: wrap; align-content: flex-start; gap: 1dp; overflow: hidden;
+  background: #c4b08e; border: 1dp #92744f; border-radius: 7dp;
+}
+#world-map-grid .map-tile { width: 32dp; height: 32dp; }
+#world-map-grid .map-player { border: 2dp #fff4c4; }
+#world-map-coords { color: #4b3827; font-size: 10dp; margin: 8dp 0dp; }
+#world-map-close { min-width: 110dp; }
+
+#world-map-panel { position: absolute; z-index: 30; left: 50%; top: 50%; width: 300dp; height: 350dp; margin-left: -150dp; margin-top: -175dp; padding: 12dp; display: none; flex-direction: column; align-items: center; background: #e8d8bd; border: 2dp #a9875b; border-radius: 14dp; }
+#world-map-title { color: #493523; font-size: 16dp; font-weight: bold; margin-bottom: 8dp; }
+#world-map-grid { width: 264dp; height: 264dp; display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 1dp; overflow: hidden; background: #c4b08e; border: 1dp #92744f; border-radius: 7dp; }
+#world-map-grid .map-tile { width: 32dp; height: 32dp; }
+#world-map-coords { color: #4b3827; font-size: 10dp; margin: 8dp 0dp; }
 </style>
 </head>
 <body>
@@ -424,13 +448,13 @@ button:active { background: #a77b48; }
   <div class="actions">
     <div id="stats">FPS -- · Chunks --</div>
     <button id="starter-chest-open">COFRE</button>
-    <button id="chat">✉</button>
+    <button id="chat">✉</button><button id="map-open">MAPA</button>
     <button id="inventory">▦</button>
     <button id="perspective">◉</button>
     <button id="pause">Ⅱ</button>
   </div>
 </div>
-<div id="minimap"><div id="minimap-title">MAPA</div><div id="minimap-grid"></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></div>
+<div id="minimap"><div id="minimap-title">MAPA</div><div id="minimap-grid"></div><div id="minimap-north">N</div><div id="minimap-coords">X 0 · Z 0</div></div><div id="world-map-panel"><div id="world-map-title">MAPA DEL MUNDO</div><div id="world-map-grid"></div><div id="world-map-coords">X 0 · Z 0</div><button id="world-map-close">Cerrar mapa</button></div>
 <div id="crosshair"><div id="crosshair-v"></div><div id="crosshair-h"></div><div id="crosshair-center"></div></div>
 <div id="movement-pad">
   <div id="move-up" class="pad-arrow">↑</div><div id="move-down" class="pad-arrow">↓</div>
@@ -764,6 +788,8 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
     }
 
     AttachAction("chat", "chat");
+    AttachAction("map-open", "map-toggle");
+    AttachAction("world-map-close", "map-close");
     AttachAction("respawn", "respawn");
     AttachAction("death-exit", "save-exit");
     AttachAction("inventory", "inventory");
@@ -1199,6 +1225,19 @@ void RmlUiRuntime::SetMinimap(const std::string& gridMarkup, const std::string& 
         grid->SetInnerRML(gridMarkup);
     if (Rml::Element* label = document_->GetElementById("minimap-coords"))
         label->SetInnerRML(coordinates);
+    if (Rml::Element* grid = document_->GetElementById("world-map-grid"))
+        grid->SetInnerRML(gridMarkup);
+    if (Rml::Element* label = document_->GetElementById("world-map-coords"))
+        label->SetInnerRML(coordinates);
+}
+
+void RmlUiRuntime::SetMapExpanded(bool expanded) {
+    mapExpanded_ = expanded;
+    if (document_ == nullptr) return;
+    if (Rml::Element* panel = document_->GetElementById("world-map-panel"))
+        panel->SetProperty("display", expanded ? "flex" : "none");
+    if (Rml::Element* minimap = document_->GetElementById("minimap"))
+        minimap->SetProperty("display", expanded ? "none" : "flex");
 }
 
 void RmlUiRuntime::SetChatMessage(const std::string& message) {
