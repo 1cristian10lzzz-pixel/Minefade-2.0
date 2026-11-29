@@ -30,6 +30,10 @@ public:
 
     void AppendMesh(const std::vector<Entity>& entities,
                     std::vector<WorldVertex>& output,
+                    const CameraFrustum* frustum,
+                    bool textureAvailable) const;
+    void AppendMesh(const std::vector<Entity>& entities,
+                    std::vector<WorldVertex>& output,
                     std::vector<WorldVertex>& modOutput,
                     const CameraFrustum* frustum,
                     bool textureAvailable) const;
