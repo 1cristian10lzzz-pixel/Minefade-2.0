@@ -82,6 +82,8 @@ private:
         bool SetActiveRootForPath(const std::filesystem::path& path);
         void ClearActiveRoot() noexcept { activeRoot_.clear(); }
         bool IsAllowedPath(const std::filesystem::path& path) const;
+        bool ReadRgbaTexture(const std::string& source, std::vector<std::uint8_t>& pixels,
+                             int& width, int& height) const;
         Rml::FileHandle Open(const Rml::String& path) override;
         void Close(Rml::FileHandle file) override;
         std::size_t Read(void* buffer, std::size_t size, Rml::FileHandle file) override;
