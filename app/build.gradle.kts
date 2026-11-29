@@ -11,8 +11,8 @@ android {
         applicationId = "com.minefade.nativeengine"
         minSdk = 24
         targetSdk = 36
-        versionCode = 32
-        versionName = "2.4.1"
+        versionCode = 33
+        versionName = "2.4.2"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
