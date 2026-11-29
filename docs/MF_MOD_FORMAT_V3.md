@@ -35,8 +35,8 @@ assets/
 - Se admiten documentos `.rml` y hojas de estilo `.rcss`; las referencias relativas se resuelven dentro de la carpeta de interfaz del mismo paquete.
 - El documento debe incluir un botón con `id="minefade-close"` para cerrar la pantalla y regresar al HUD.
 - Las interfaces se abren desde **Pausa → Interfaces de mods**. Los paquetes desactivados no se muestran.
-- La primera integración no ejecuta JavaScript, Lua ni scripts del mod. Tampoco carga imágenes arbitrarias desde RML: los iconos de bloques disponibles usan el URI `minefade://block/ID` del motor.
-- Cada documento está limitado a 512 KiB y solo puede leer recursos RML/RCSS dentro de la raíz de su paquete activo. Los archivos de fuentes están limitados a 8 MiB.
+- La primera integración no ejecuta JavaScript, Lua ni scripts del mod. Los iconos propios deben ser archivos RGBA sin comprimir de 16×16 píxeles (1024 bytes), referenciados con `<img src="minefade://mod/assets/ui/icono.rgba">` o una ruta relativa. También se admiten iconos de bloques con `minefade://block/ID`. PNG/WebP todavía no se decodifican dentro de RML.
+- Cada documento está limitado a 512 KiB y solo puede leer recursos RML/RCSS, fuentes y texturas RGBA dentro de la raíz de su propio paquete activo. Las fuentes están limitadas a 8 MiB y cada textura RGBA a 1024 bytes.
 
 Los recursos referenciados deben existir dentro del mismo paquete. El manifiesto registra el tamaño y SHA-256 de cada archivo. La importación limita el número de entradas, el tamaño comprimido/expandido, las rutas y los tipos de recurso; el paquete se instala desactivado.
 
