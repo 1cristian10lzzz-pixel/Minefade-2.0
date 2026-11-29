@@ -204,7 +204,7 @@ button:active { background: #47789b; }
 #target-progress { width: 100dp; height: 4dp; margin: 5dp auto 0dp auto; background: #ffffff33; border-radius: 4dp; overflow: hidden; }
 #target-progress-fill { height: 4dp; width: 0%; background: #b9f27c; border-radius: 4dp; }
 #selected-item { position: absolute; z-index: 6; left: 50%; bottom: 59dp; margin-left: -95dp; width: 190dp; max-width: 82%; padding: 4dp 8dp; display: none; flex-direction: row; align-items: center; justify-content: center; gap: 6dp; color: #ffffff; font-size: 10dp; text-shadow: 0dp 1dp 3dp #000000; background: #171c22d9; border: 1dp #aeb8c255; border-radius: 4dp; pointer-events: none; }
-#selected-item img { width: 22dp; height: 22dp; }
+#selected-item img { width: 32dp; height: 32dp; }
 #pickup { position: absolute; z-index: 5; right: 12dp; bottom: 54dp; color: #ffffff; font-size: 11dp; text-shadow: 0dp 1dp 3dp #000000; background: #102131bb; border: 1dp #d9e9a455; border-radius: 9dp; padding: 6dp 9dp; pointer-events: none; }
 
 #inventory-panel { z-index: 9; }
