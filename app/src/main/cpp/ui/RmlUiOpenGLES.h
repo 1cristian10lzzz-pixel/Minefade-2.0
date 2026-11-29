@@ -4,6 +4,7 @@
 #include <GLES3/gl3.h>
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -19,6 +20,8 @@ public:
     void Shutdown();
     void SetViewport(int width, int height);
     void SetBlockAtlas(const std::uint8_t* pixels, std::size_t bytes, int width, int height);
+    using ModTextureLoader = std::function<bool(const std::string&, std::vector<std::uint8_t>&, int&, int&)>;
+    void SetModTextureLoader(ModTextureLoader loader) { modTextureLoader_ = std::move(loader); }
     const std::string& LastError() const { return lastError_; }
 
     Rml::CompiledGeometryHandle CompileGeometry(Rml::Span<const Rml::Vertex> vertices,
@@ -66,6 +69,7 @@ private:
     std::unordered_map<std::uintptr_t, TextureResource> textures_;
     std::unordered_map<std::string, std::uintptr_t> textureCache_;
     std::vector<std::uint8_t> blockAtlasPixels_;
+    ModTextureLoader modTextureLoader_;
     std::string lastError_;
     int blockAtlasWidth_{0};
     int blockAtlasHeight_{0};
