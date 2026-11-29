@@ -903,10 +903,13 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     glGenBuffers(1, &entityVbo_);
     glGenVertexArrays(1, &maesEntityVao_);
     glGenBuffers(1, &maesEntityVbo_);
+    glGenVertexArrays(1, &modEntityVao_);
+    glGenBuffers(1, &modEntityVbo_);
     glGenVertexArrays(1, &itemVao_);
     glGenBuffers(1, &itemVbo_);
     if (entityVao_ == 0 || entityVbo_ == 0 ||
         maesEntityVao_ == 0 || maesEntityVbo_ == 0 ||
+        modEntityVao_ == 0 || modEntityVbo_ == 0 ||
         itemVao_ == 0 || itemVbo_ == 0)
         return failInitialisation("El controlador no pudo reservar los VAO/VBO de entidades u objetos. Posible falta de memoria gráfica.");
     if (const GLenum error = glGetError(); error != GL_NO_ERROR) {
@@ -1225,6 +1228,8 @@ bool Engine::RestoreGlContext(float displayDensity, const std::uint8_t* atlasPix
     if (entityVao_ != 0) glDeleteVertexArrays(1, &entityVao_);
     if (maesEntityVbo_ != 0) glDeleteBuffers(1, &maesEntityVbo_);
     if (maesEntityVao_ != 0) glDeleteVertexArrays(1, &maesEntityVao_);
+    if (modEntityVbo_ != 0) glDeleteBuffers(1, &modEntityVbo_);
+    if (modEntityVao_ != 0) glDeleteVertexArrays(1, &modEntityVao_);
     if (itemVbo_ != 0) glDeleteBuffers(1, &itemVbo_);
     if (itemVao_ != 0) glDeleteVertexArrays(1, &itemVao_);
     if (worldProgram_ != 0) glDeleteProgram(worldProgram_);
@@ -1232,8 +1237,9 @@ bool Engine::RestoreGlContext(float displayDensity, const std::uint8_t* atlasPix
     if (sheepTexture_ != 0) glDeleteTextures(1, &sheepTexture_);
     entityVbo_ = entityVao_ = itemVbo_ = itemVao_ = 0;
     maesEntityVao_ = maesEntityVbo_ = 0;
+    modEntityVao_ = modEntityVbo_ = 0;
     worldProgram_ = blockAtlasTexture_ = sheepTexture_ = 0;
-    entityVertexCount_ = maesEntityVertexCount_ = itemVertexCount_ = 0;
+    entityVertexCount_ = maesEntityVertexCount_ = modEntityVertexCount_ = itemVertexCount_ = 0;
     firstPersonItemId_ = 0xffffu;
     worldChunkViews_.clear();
     while (glGetError() != GL_NO_ERROR) { }
@@ -1258,10 +1264,13 @@ bool Engine::RestoreGlContext(float displayDensity, const std::uint8_t* atlasPix
     glGenBuffers(1, &entityVbo_);
     glGenVertexArrays(1, &maesEntityVao_);
     glGenBuffers(1, &maesEntityVbo_);
+    glGenVertexArrays(1, &modEntityVao_);
+    glGenBuffers(1, &modEntityVbo_);
     glGenVertexArrays(1, &itemVao_);
     glGenBuffers(1, &itemVbo_);
     if (entityVao_ == 0 || entityVbo_ == 0 || maesEntityVao_ == 0 ||
-        maesEntityVbo_ == 0 || itemVao_ == 0 || itemVbo_ == 0)
+        maesEntityVbo_ == 0 || modEntityVao_ == 0 || modEntityVbo_ == 0 ||
+        itemVao_ == 0 || itemVbo_ == 0)
         return fail("El controlador no pudo recrear los buffers de entidades y objetos.");
     if (const GLenum error = glGetError(); error != GL_NO_ERROR) {
         char code[24]{};
@@ -1329,6 +1338,8 @@ void Engine::Shutdown(bool saveWorld) {
     if (entityVao_ != 0) glDeleteVertexArrays(1, &entityVao_);
     if (maesEntityVbo_ != 0) glDeleteBuffers(1, &maesEntityVbo_);
     if (maesEntityVao_ != 0) glDeleteVertexArrays(1, &maesEntityVao_);
+    if (modEntityVbo_ != 0) glDeleteBuffers(1, &modEntityVbo_);
+    if (modEntityVao_ != 0) glDeleteVertexArrays(1, &modEntityVao_);
     if (itemVbo_ != 0) glDeleteBuffers(1, &itemVbo_);
     if (itemVao_ != 0) glDeleteVertexArrays(1, &itemVao_);
     if (worldProgram_ != 0) glDeleteProgram(worldProgram_);
@@ -1336,13 +1347,14 @@ void Engine::Shutdown(bool saveWorld) {
     if (sheepTexture_ != 0) glDeleteTextures(1, &sheepTexture_);
     entityVbo_ = entityVao_ = itemVbo_ = itemVao_ = 0;
     maesEntityVao_ = maesEntityVbo_ = 0;
+    modEntityVao_ = modEntityVbo_ = 0;
     worldProgram_ = blockAtlasTexture_ = sheepTexture_ = 0;
     mvpLocation_ = lightLocation_ = daylightLocation_ = atlasLocation_ = useAtlasLocation_ = -1;
     entityTextureLocation_ = useEntityTextureLocation_ = -1;
     timeLocation_ = qualityLocation_ = waterWavesLocation_ = -1;
     lavaAnimationsLocation_ = leafWindLocation_ = leafWindStrengthLocation_ = -1;
     cameraLocation_ = fogColorLocation_ = fogNearLocation_ = fogFarLocation_ = -1;
-    entityVertexCount_ = maesEntityVertexCount_ = itemVertexCount_ = 0;
+    entityVertexCount_ = maesEntityVertexCount_ = modEntityVertexCount_ = itemVertexCount_ = 0;
     worldChunkViews_.clear();
     meshBuildScratch_.clear();
     ready_ = false;
@@ -1406,6 +1418,7 @@ void Engine::UploadTransparentWorldMesh() {
 void Engine::RebuildEntityMesh() {
     entityMesh_.clear();
     maesEntityMesh_.clear();
+    modEntityMesh_.clear();
     itemMesh_.clear();
     const Vec3 eye=ViewPosition();
     const Vec3 target=ViewTarget();
@@ -1418,7 +1431,7 @@ void Engine::RebuildEntityMesh() {
     // kinds remain on the historical renderer until individually migrated.
     entities_.AppendLegacyMesh(entityMesh_, &frustum,
                                entityVisuals_.IsSheepReady() ? 0 : -1);
-    entityVisuals_.AppendMesh(entities_.Entities(), maesEntityMesh_, &frustum,
+    entityVisuals_.AppendMesh(entities_.Entities(), maesEntityMesh_, modEntityMesh_, &frustum,
                               sheepTexture_ != 0);
     if (thirdPerson_) {
         firstPersonRenderer_.Clear();
@@ -1536,6 +1549,34 @@ void Engine::UploadEntityMesh() {
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     entityVertexCount_ = static_cast<GLsizei>(entityMesh_.size());
     UploadMaesEntityMesh();
+    UploadModEntityMesh();
+}
+
+void Engine::UploadModEntityMesh() {
+    if (modEntityVao_ == 0 || modEntityVbo_ == 0) return;
+    glBindVertexArray(modEntityVao_);
+    glBindBuffer(GL_ARRAY_BUFFER, modEntityVbo_);
+    glBufferData(GL_ARRAY_BUFFER,
+                 static_cast<GLsizeiptr>(modEntityMesh_.size() * sizeof(WorldVertex)),
+                 modEntityMesh_.empty() ? nullptr : modEntityMesh_.data(), GL_DYNAMIC_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(WorldVertex),
+                          reinterpret_cast<const void*>(offsetof(WorldVertex, x)));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(WorldVertex),
+                          reinterpret_cast<const void*>(offsetof(WorldVertex, nx)));
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(WorldVertex),
+                          reinterpret_cast<const void*>(offsetof(WorldVertex, r)));
+    glEnableVertexAttribArray(3);
+    glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(WorldVertex),
+                          reinterpret_cast<const void*>(offsetof(WorldVertex, u)));
+    glEnableVertexAttribArray(4);
+    glVertexAttribPointer(4, 1, GL_FLOAT, GL_FALSE, sizeof(WorldVertex),
+                          reinterpret_cast<const void*>(offsetof(WorldVertex, atlasTile)));
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    modEntityVertexCount_ = static_cast<GLsizei>(modEntityMesh_.size());
 }
 
 void Engine::UploadMaesEntityMesh() {
@@ -1928,7 +1969,7 @@ void Engine::Render() {
     const bool hasFirstPerson = !thirdPerson_ && firstPersonRenderer_.HasContent();
     const bool hasAnyWorldPass = worldRenderer_.OpaqueVertexCount() > 0 ||
         worldRenderer_.TransparentVertexCount() > 0 ||
-        entityVertexCount_ > 0 || maesEntityVertexCount_ > 0 ||
+        entityVertexCount_ > 0 || maesEntityVertexCount_ > 0 || modEntityVertexCount_ > 0 ||
         itemVertexCount_ > 0 || hasFirstPerson;
     if (worldProgram_ != 0 && hasAnyWorldPass) {
         const Vec3 eye = ViewPosition();
@@ -1986,6 +2027,15 @@ void Engine::Render() {
             glBindVertexArray(0);
             glUniform1i(useEntityTextureLocation_, 0);
             glActiveTexture(GL_TEXTURE0);
+        }
+        if (modEntityVertexCount_ > 0) {
+            glUniform1i(useEntityTextureLocation_, 0);
+            glUniform1i(useAtlasLocation_, 1);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, blockAtlasTexture_);
+            glBindVertexArray(modEntityVao_);
+            glDrawArrays(GL_TRIANGLES, 0, modEntityVertexCount_);
+            glBindVertexArray(0);
         }
         if(itemVertexCount_>0) {
             glUniform1i(useAtlasLocation_,1);
