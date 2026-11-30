@@ -39,6 +39,7 @@ def test_gpu_mesh_is_swapped_only_after_both_layers_upload():
 
 def test_lod_toggle_keeps_terrain_and_fluid_geometry_exact():
     assert "SelectChunkLod" in WORLD
+    assert "placeholder.lod = SelectChunkLod" in WORLD
     assert "lod_enabled" in (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeHomeScreen.java").read_text(encoding="utf-8")
     assert "boolean lodEnabled = preferences.getBoolean(\"lod_enabled\", true);" in (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeSurfaceView.java").read_text(encoding="utf-8")
     assert "AppendBlockShape(destination, wx, y, wz, block, *def, getMeshBlock)" in WORLD
