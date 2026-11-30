@@ -37,9 +37,10 @@ def test_gpu_mesh_is_swapped_only_after_both_layers_upload():
     assert "staged.maxY = view.maxY;" in RENDERER
 
 
-def test_all_render_distances_keep_full_voxel_geometry_and_shared_fluid_faces():
-    assert "result.lod = 0;" in WORLD
-    assert "fluidHeights" not in WORLD
+def test_lod_toggle_keeps_terrain_and_fluid_geometry_exact():
+    assert "SelectChunkLod" in WORLD
+    assert "lod_enabled" in (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeHomeScreen.java").read_text(encoding="utf-8")
+    assert "boolean lodEnabled = preferences.getBoolean(\"lod_enabled\", true);" in (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeSurfaceView.java").read_text(encoding="utf-8")
     assert "AppendBlockShape(destination, wx, y, wz, block, *def, getMeshBlock)" in WORLD
     assert "farWaterSurfaceVisible" in NATIVE_TESTS
     assert "sharedWaterFaceMissing" in NATIVE_TESTS
