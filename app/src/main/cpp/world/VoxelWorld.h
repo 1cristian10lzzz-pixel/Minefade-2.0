@@ -118,11 +118,12 @@ public:
                    std::vector<WorldVertex>* transparentOutput = nullptr,
                    std::vector<ChunkMeshRange>* chunkRanges = nullptr,
                    std::size_t meshBuildBudget = 0u,
-                   bool collectMergedMesh = true) const;
+                   bool collectMergedMesh = true,
+                   bool lodEnabled = false) const;
     void GetChunkMeshViews(int centerWorldX, int centerWorldZ, int radiusInChunks,
                            std::vector<ChunkMeshView>& output) const;
     bool HasPendingMeshBuild(int centerWorldX, int centerWorldZ,
-                             int radiusInChunks) const;
+                             int radiusInChunks, bool lodEnabled = false) const;
     bool Save(const std::string& filePath, const Vec3& playerPosition,
               const std::array<std::uint32_t, 36>& inventory) const;
     bool Load(const std::string& filePath, Vec3& playerPosition,
