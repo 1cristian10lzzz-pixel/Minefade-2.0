@@ -52,9 +52,9 @@ Esta es la siguiente corrección geométrica importante. La revisión 2.4.5 elim
 
 ### P0 — scheduler de mallas
 
-El camino móvil inicia una construcción asíncrona de un chunk cada intervalo de 1/30 s. Con un radio de 8 chunks hay hasta 289 posiciones en la cuadrícula visible; solo por el límite de cadencia, el llenado completo puede tardar varios segundos. Durante ese periodo puede verse terreno todavía pendiente de compilar.
+El camino móvil de baja calidad inicia un chunk asíncrono por tick de 1/30 s. Los perfiles equilibrado y alto programan 2 y 3 chunks por tick, respectivamente, y usan el pool acotado de dos workers del mesher. Esto mejora el ritmo de compilación sin trasladar operaciones OpenGL fuera del hilo EGL. El máximo de distancia de visión expuesto por el menú es 3 chunks por lado (49 posiciones visibles), no 8 chunks.
 
-Siguiente mejora: cola persistente de trabajos, deduplicada por coordenada y revisión, con prioridad por distancia y dirección de movimiento, dos workers limitados, cancelación de resultados obsoletos y publicación atómica. Los workers deben trabajar únicamente con snapshots inmutables; OpenGL debe seguir ejecutándose en el hilo que posee el contexto EGL.
+Sigue pendiente una cola persistente de trabajos deduplicada por coordenada/revisión, con prioridad por distancia y dirección de movimiento y cancelación de resultados obsoletos. Los workers deben trabajar únicamente con snapshots inmutables; OpenGL debe seguir ejecutándose en el hilo que posee el contexto EGL.
 
 ### P1 — presupuesto de subida GPU
 
