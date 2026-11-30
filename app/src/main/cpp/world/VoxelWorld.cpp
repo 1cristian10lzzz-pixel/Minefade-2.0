@@ -1131,7 +1131,11 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
 
                     ChunkMeshCache placeholder;
                     const auto previous = chunkMeshCache_.find(key);
-                    placeholder.lod = 0;
+                    // Mark neighbour placeholders with the LOD expected for
+                    // this camera ring; only the explicitly dirty target should
+                    // be rebuilt by the one-chunk async worker.
+                    placeholder.lod = SelectChunkLod(key.first, key.second,
+                        centerChunkX, centerChunkZ, lodEnabled);
                     placeholder.revision = previous == chunkMeshCache_.end()
                         ? 0u : previous->second.revision;
                     snapshotCaches.emplace(key, std::move(placeholder));
