@@ -29,7 +29,7 @@ Revisión técnica del renderizador voxel y correcciones de geometría de la ver
 - Rust: núcleo de simulación mediante ABI C.
 - RmlUi 6.3 y FreeType 2.13.3.
 - El generador MFMod v3 apunta por defecto al motor Android 2.4.0; los módulos opcionales del paquete se validan de forma estricta al cargarlos.
-- Chunks como unidades de almacenamiento y lotes GPU; malla voxel de detalle completo en todo el radio, greedy meshing, culling por frustum y transparencias.
+- Chunks como unidades de almacenamiento y lotes GPU; greedy meshing, culling por frustum y LOD opcional por distancia. El LOD solo reduce vegetación/objetos decorativos pequeños; conserva la geometría voxel de terreno, cuevas, estructuras y fluidos.
 
 ## Actualización técnica 2.2.4 — recuperación de fluidos LOD2
 - El LOD lejano usa alturas separadas de terreno y fluidos y vuelve a construir las superficies de agua/lava.
@@ -86,7 +86,7 @@ El cargador reconoce `MFVOX001`, `MFVOX002` y `MFVOX003`; la escritura actual pr
 
 ## Estado del renderer
 
-La caché por chunk y buffers GPU incrementales siguen siendo la base. La compilación de un chunk del camino móvil ahora usa snapshots y un trabajador en segundo plano, con validación de revisión y publicación segura; el upload GPU conserva la malla anterior hasta tener listas ambas capas. El LOD lejano sigue siendo una aproximación por altura, no una implementación de Distant Horizons. Véase [el plan técnico](docs/RENDERER_UPGRADE_PLAN_2_0.md).
+La caché por chunk y buffers GPU incrementales siguen siendo la base. La compilación de un chunk del camino móvil ahora usa snapshots y un trabajador en segundo plano, con validación de revisión y publicación segura; el upload GPU conserva la malla anterior hasta tener listas ambas capas. El LOD de 2.4.6 usa tres anillos y se puede desactivar en Ajustes → Vídeo. No usa heightfields ni sustituye volúmenes por columnas. Véase [la auditoría técnica](docs/MINEFADE_2_4_5_RENDERER_AUDIT.md) y [el plan técnico](docs/RENDERER_UPGRADE_PLAN_2_0.md).
 
 ## Organización
 
