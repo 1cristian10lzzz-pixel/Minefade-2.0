@@ -450,7 +450,7 @@ int main() {
     // Optional LOD uses three distance rings but keeps both separated terrain
     // layers and fluid surfaces in the far chunk. Turning it off restores LOD0.
     lodWorld.BuildMesh(lodMesh, 8, 8, 4, &farTransparentMesh, &lodRanges,
-                       0u, true);
+                       0u, true, true);
     bool sawLod0 = false, sawLod1 = false, sawLod2 = false;
     bool lodFarLowerLayerVisible = false, lodFarUpperLayerVisible = false;
     bool lodFarWaterVisible = false;
@@ -476,7 +476,7 @@ int main() {
     assert(lodFarLowerLayerVisible && lodFarUpperLayerVisible);
     assert(lodFarWaterVisible);
     lodWorld.BuildMesh(lodMesh, 8, 8, 4, &farTransparentMesh, &lodRanges,
-                       0u, false);
+                       0u, true, false);
     for (const ChunkMeshRange& range : lodRanges) assert(range.lodLevel == 0);
 
     // Frustum AABB tests use a simple [-4,+4] cube around the camera.
