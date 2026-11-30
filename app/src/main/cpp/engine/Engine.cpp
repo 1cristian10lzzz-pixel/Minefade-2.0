@@ -2606,6 +2606,15 @@ void Engine::HandleUiAction(const std::string& action) {
     } else if (action == "toggle-water") {
         waterWaves_ = !waterWaves_;
         ui_.SetChatMessage(waterWaves_ ? "Ondas de agua activadas." : "Ondas de agua desactivadas.");
+    } else if (action == "toggle-lod") {
+        lodEnabled_ = !lodEnabled_;
+        pendingLodEnabled_ = lodEnabled_;
+        ui_.SetChatMessage(lodEnabled_
+            ? "LOD activado: se reducen detalles decorativos a distancia."
+            : "LOD desactivado: todos los chunks usan detalle completo.");
+        RebuildWorldMesh();
+        UploadWorldMesh();
+        UploadTransparentWorldMesh();
     } else if (action == "toggle-shadows") {
         contactShadows_ = !contactShadows_;
         player_.SetContactShadows(contactShadows_);
