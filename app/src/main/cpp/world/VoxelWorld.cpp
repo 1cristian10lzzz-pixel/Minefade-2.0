@@ -29,6 +29,13 @@ Vec3 Normalize(const Vec3& v) {
     const float length = std::sqrt(std::max(v.x * v.x + v.y * v.y + v.z * v.z, kEpsilon));
     return {v.x / length, v.y / length, v.z / length};
 }
+bool IsLodDecorativeThin(const BlockDefinition& def) noexcept {
+    const std::string_view key(def.key);
+    // Never cull functional thin blocks such as rails, ladders, torches,
+    // carpets, pressure plates, snow layers or vines.
+    return key == "waterlily" || key == "end_rod";
+}
+
 int SelectChunkLod(int chunkX, int chunkZ, int centerChunkX, int centerChunkZ,
                    bool enabled) noexcept {
     if (!enabled) return 0;
@@ -1408,7 +1415,8 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                     const BlockDefinition* def=GetBlockDefinition(block);
                     if (def==nullptr || def->shape==BlockShape::None) continue;
                     if (result.lod >= 1 && def->shape == BlockShape::CrossPlant) continue;
-                    if (result.lod >= 2 && def->shape == BlockShape::Thin) continue;
+                    if (result.lod >= 2 && def->shape == BlockShape::Thin &&
+                        IsLodDecorativeThin(*def)) continue;
 
                     const bool opaqueCube=def->shape==BlockShape::Cube &&
                         (def->flags&BlockOpaque)!=0u &&
