@@ -1,0 +1,12 @@
+//! Minefade's portable game-simulation and animation core.
+//!
+//! The Android renderer and RmlUi integration remain in C++ because they bind
+//! directly to GLES/RmlUi. Player motion, environment clocks and pose evaluation
+//! live here and are exposed through a stable C ABI for the existing engine.
+
+mod world;
+
+pub use world::{WorldMetadata, ADVENTURE, CREATIVE, SURVIVAL};
+
+use core::ffi::{c_char, c_void};
+use core::f32::consts::PI;
