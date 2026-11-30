@@ -1,3 +1,11 @@
+## Minefade 2.4.6 — LOD configurable y geometría voxel
+- Se recupera el LOD como opción gráfica activable/desactivable desde Ajustes → Vídeo.
+- LOD 0 mantiene detalle completo; LOD 1 reduce solo plantas cruzadas en chunks intermedios; LOD 2 reduce además detalles delgados en chunks lejanos.
+- El terreno sólido, capas subterráneas, cuevas, estructuras, agua y lava conservan geometría voxel real en todos los niveles; no se usa un heightfield que borre volúmenes.
+- El ajuste se guarda en preferencias Android y llega al motor nativo por JNI; al desactivarlo todos los chunks vuelven a LOD 0.
+- Se añaden pruebas nativas para comprobar los tres anillos, conservar dos capas separadas y mantener superficies de agua en LOD lejano.
+- Android versionCode 37 / versionName 2.4.6. Requiere CI y validación física antes de declarar estable.
+
 ## Preparación de la primera gran release 1.9 — auditoría y Fase 1
 - Se limita la ordenación temporal de transparencia a 24.000 triángulos para reducir picos de memoria en móviles.
 - Si se excede el límite, se evita dibujar un prefijo incompleto y se usa el fallback completo de mallas transparentes por chunk.
