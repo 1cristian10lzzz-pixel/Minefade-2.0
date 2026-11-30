@@ -447,6 +447,38 @@ int main() {
     assert(farWaterSurfaceVisible);
     assert(sharedWaterFaceMissing);
 
+    // Optional LOD uses three distance rings but keeps both separated terrain
+    // layers and fluid surfaces in the far chunk. Turning it off restores LOD0.
+    lodWorld.BuildMesh(lodMesh, 8, 8, 4, &farTransparentMesh, &lodRanges,
+                       0u, true);
+    bool sawLod0 = false, sawLod1 = false, sawLod2 = false;
+    bool lodFarLowerLayerVisible = false, lodFarUpperLayerVisible = false;
+    bool lodFarWaterVisible = false;
+    for (const ChunkMeshRange& range : lodRanges) {
+        sawLod0 = sawLod0 || range.lodLevel == 0;
+        sawLod1 = sawLod1 || range.lodLevel == 1;
+        sawLod2 = sawLod2 || range.lodLevel == 2;
+        if (range.chunkX == 4 && range.chunkZ == 0) {
+            lodFarLowerLayerVisible = hasTopSurface(lodMesh, range.opaqueFirst,
+                range.opaqueCount, 21.0f, 64.0f, 65.0f);
+            lodFarUpperLayerVisible = hasTopSurface(lodMesh, range.opaqueFirst,
+                range.opaqueCount, 51.0f, 64.0f, 65.0f);
+            for (std::size_t i = range.transparentFirst;
+                 i < range.transparentFirst + range.transparentCount; ++i) {
+                const WorldVertex& vertex = farTransparentMesh[i];
+                if (std::abs(vertex.y - 35.0f) < 0.001f && vertex.ny > 0.9f &&
+                    vertex.r < -0.5f && vertex.x >= 65.0f && vertex.x <= 66.0f)
+                    lodFarWaterVisible = true;
+            }
+        }
+    }
+    assert(sawLod0 && sawLod1 && sawLod2);
+    assert(lodFarLowerLayerVisible && lodFarUpperLayerVisible);
+    assert(lodFarWaterVisible);
+    lodWorld.BuildMesh(lodMesh, 8, 8, 4, &farTransparentMesh, &lodRanges,
+                       0u, false);
+    for (const ChunkMeshRange& range : lodRanges) assert(range.lodLevel == 0);
+
     // Frustum AABB tests use a simple [-4,+4] cube around the camera.
     CameraFrustum testFrustum;
     testFrustum.valid = true;
