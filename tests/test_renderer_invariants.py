@@ -35,7 +35,7 @@ def test_terrain_gpu_resources_are_incremental_per_chunk():
     assert "worldRenderer_.Sync(worldChunkViews_, player_.CameraPosition(),\n                             uploadBudget, byteBudget, timeBudgetMs)" in ENGINE
     assert "world_.GetChunkMeshViews(centerX, centerZ, renderDistanceChunks_, worldChunkViews_)" in ENGINE
     assert "world_.BuildMesh(meshBuildScratch_" in ENGINE
-    assert "1u, false, lodEnabled_);" in ENGINE
+    assert "meshBudget, false, lodEnabled_);" in ENGINE
     assert "existing->second.revision == view.revision" in RENDERER
     assert "const std::vector<ChunkMeshView>& chunkViews" in RENDERER_H
     assert "const std::vector<WorldVertex>* opaque" in WORLD_H
