@@ -1073,8 +1073,6 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
             const Chunk* target = nullptr;
             int targetLod = 0;
             for (const Chunk* chunk : candidates) {
-                const int distance = std::max(std::abs(chunk->x - centerChunkX),
-                                              std::abs(chunk->z - centerChunkZ));
                 constexpr int expectedLod = 0;
                 const auto key = std::make_pair(chunk->x, chunk->z);
                 const auto cached = chunkMeshCache_.find(key);
@@ -1111,9 +1109,8 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                     snapshotChunks.emplace(key, *source);
 
                     ChunkMeshCache placeholder;
-                    const int neighbourLod = distance <= 2 ? 0 : (distance == 3 ? 1 : 2);
                     const auto previous = chunkMeshCache_.find(key);
-                    placeholder.lod = neighbourLod;
+                    placeholder.lod = 0;
                     placeholder.revision = previous == chunkMeshCache_.end()
                         ? 0u : previous->second.revision;
                     snapshotCaches.emplace(key, std::move(placeholder));
@@ -1143,7 +1140,6 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                                 if (built == snapshot.chunkMeshCache_.end() ||
                                     snapshot.dirtyChunkMeshes_.find(targetKey) !=
                                         snapshot.dirtyChunkMeshes_.end() ||
-                                    built->second.lod != targetLod ||
                                     built->second.lod != targetLod) {
                                     throw std::runtime_error("background mesh did not produce a valid chunk");
                                 }
@@ -1191,8 +1187,6 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
     std::vector<bool> needsBuild(selected.size(), false);
     for (std::size_t i = 0; i < selected.size(); ++i) {
         const Chunk& chunk = *selected[i];
-        const int distance = std::max(std::abs(chunk.x - centerChunkX),
-                                      std::abs(chunk.z - centerChunkZ));
         constexpr int expectedLod = 0;
         const auto key = std::make_pair(chunk.x, chunk.z);
         const auto cached = chunkMeshCache_.find(key);
@@ -1278,11 +1272,8 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
         const Chunk& chunk=snapshots[selectedSnapshotIndices[index]];
         ChunkMeshData& result=built[index];
         const int baseX=chunk.x*kChunkSize, baseZ=chunk.z*kChunkSize;
-        const int chunkDistance=std::max(std::abs(chunk.x-centerChunkX),
-                                         std::abs(chunk.z-centerChunkZ));
-        // Keep visible near-field edges at high detail. Only the outer visible
-        // ring is allowed the lighter LOD1 silhouette; LOD2 remains for chunks
-        // beyond the normal mobile render radius.
+        // Chunk boundaries remain GPU batching boundaries only; geometry and
+        // face rules are identical at every camera distance.
         result.lod = 0;
 
         // Every visible chunk now uses the same full voxel mesh. Regional
@@ -1733,8 +1724,6 @@ bool VoxelWorld::HasPendingMeshBuild(int centerWorldX, int centerWorldZ,
         if (radiusInChunks >= 0 &&
             (std::abs(cx - centerChunkX) > radiusInChunks ||
              std::abs(cz - centerChunkZ) > radiusInChunks)) continue;
-        const int distance = std::max(std::abs(cx - centerChunkX),
-                                      std::abs(cz - centerChunkZ));
         constexpr int expectedLod = 0;
         const auto key = std::make_pair(cx, cz);
         const auto cached = chunkMeshCache_.find(key);
