@@ -120,3 +120,14 @@ Las sombras de contacto no equivalen a shadow maps. El agua actual tiene represe
 - Pruebas visuales en teléfonos reales de gama baja, media y alta.
 
 La CI es necesaria, pero no sustituye la comprobación del renderizado en un teléfono físico.
+
+
+## Minefade 2.4.6 — LOD opcional y rendimiento de chunks
+
+- Ajustes → Vídeo incorpora el interruptor **LOD (nivel de detalle)**, activado por defecto y persistido en preferencias Android.
+- LOD 0 mantiene todas las formas; LOD 1 omite únicamente plantas cruzadas en el anillo medio; LOD 2 omite además formas delgadas decorativas en el anillo lejano.
+- Los bloques cúbicos sólidos, estructuras, capas subterráneas, cuevas, agua y lava siguen usando geometría voxel exacta en todos los niveles. No se usa heightfield ni reducción de columnas.
+- Desactivar LOD fuerza LOD 0 en todos los chunks visibles. La caché detecta el cambio de nivel y reconstruye las mallas que ya no coinciden.
+- La compilación de chunks usa 1 trabajo asíncrono por tick en calidad Ahorro y lotes de 2/3 chunks en Equilibrado/Alta, procesados por un máximo de dos workers. La subida GLES sigue en el hilo del contexto.
+- Pruebas nativas verifican los tres niveles, las capas de terreno lejanas y la superficie de agua con LOD activo, además del retorno a LOD 0 al apagarlo.
+- Pendiente: scheduler persistente con deduplicación/cancelación y cobertura parcial de caras entre formas distintas; esta versión no declara resueltas esas dos áreas.
