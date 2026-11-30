@@ -544,7 +544,8 @@ button:active { background: #a77b48; }
 <div id="pause-settings-panel" class="panel">
   <div class="workbench-title">AJUSTES RÁPIDOS</div>
   <div class="actions"><button id="toggle-water">Ondas de agua</button><button id="toggle-shadows">Sombras</button></div>
-  <div class="actions"><button id="toggle-rain">Lluvia</button><button id="toggle-animations">Animaciones</button></div>
+  <div class="actions"><button id="toggle-lod">LOD: Activar / desactivar</button><button id="toggle-rain">Lluvia</button></div>
+  <div class="actions"><button id="toggle-animations">Animaciones</button></div>
   <div class="inventory-actions"><button id="pause-settings-close">Volver</button></div>
 </div>
 <div id="starter-chest-panel" class="panel">
@@ -1006,6 +1007,7 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
     AttachAction("mod-ui-back", "mod-ui-back");
     AttachAction("pause-settings-close", "pause-settings-close");
     AttachAction("toggle-water", "toggle-water");
+    AttachAction("toggle-lod", "toggle-lod");
     AttachAction("toggle-shadows", "toggle-shadows");
     AttachAction("toggle-rain", "toggle-rain");
     AttachAction("toggle-animations", "toggle-animations");
