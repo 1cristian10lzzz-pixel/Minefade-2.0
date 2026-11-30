@@ -268,7 +268,9 @@ int main() {
                 std::abs(c.x - x) < 0.001f && a.nx * normalX > 0.9f &&
                 b.nx * normalX > 0.9f && c.nx * normalX > 0.9f &&
                 a.y >= minY && a.y <= maxY && b.y >= minY && b.y <= maxY &&
-                c.y >= minY && c.y <= maxY) return true;
+                c.y >= minY && c.y <= maxY &&
+                a.z >= 8.0f && a.z <= 9.0f && b.z >= 8.0f && b.z <= 9.0f &&
+                c.z >= 8.0f && c.z <= 9.0f) return true;
         }
         return false;
     };
