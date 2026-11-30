@@ -150,7 +150,6 @@ private:
         std::vector<WorldVertex> opaque;
         std::vector<WorldVertex> transparent;
         int lod{0};
-        bool outerBorder{false};
         std::uint64_t revision{0};
         float minY{0.0f};
         float maxY{0.0f};

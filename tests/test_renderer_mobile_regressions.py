@@ -37,11 +37,12 @@ def test_gpu_mesh_is_swapped_only_after_both_layers_upload():
     assert "staged.maxY = view.maxY;" in RENDERER
 
 
-def test_lod2_keeps_fluid_heightfield_and_transparent_water():
-    assert "fluidHeights" in WORLD
-    assert "def->shape == BlockShape::Fluid" in WORLD
-    assert "AddFace(result.transparent, fluidTop, fluidShade" in WORLD
+def test_all_render_distances_keep_full_voxel_geometry_and_shared_fluid_faces():
+    assert "result.lod = 0;" in WORLD
+    assert "fluidHeights" not in WORLD
+    assert "AppendBlockShape(destination, wx, y, wz, block, *def, getMeshBlock)" in WORLD
     assert "farWaterSurfaceVisible" in NATIVE_TESTS
+    assert "sharedWaterFaceMissing" in NATIVE_TESTS
 
 
 def test_unified_dpad_and_minimap_shape_are_connected():
@@ -85,15 +86,16 @@ def test_avatar_editor_uses_one_model_and_persistent_style_actions():
 
 def test_renderer_draws_transparent_only_chunks_and_keeps_near_vegetation():
     assert "worldRenderer_.TransparentVertexCount() > 0" in ENGINE
-    assert "result.lod>=2 &&" in WORLD
-    assert "def->shape==BlockShape::CrossPlant" in WORLD
+    assert "result.lod>=2 &&" not in WORLD
+    assert "AppendCrossPlant(out, fx, fy, fz, def)" in WORLD
+    assert "ShouldHideFace(block, getBlock(x + 1, y, z))" in WORLD
 
 
 if __name__ == "__main__":
     test_partial_opaque_voxels_do_not_cull_whole_cube_faces()
     test_mobile_single_chunk_meshing_uses_immutable_background_snapshot()
     test_gpu_mesh_is_swapped_only_after_both_layers_upload()
-    test_lod2_keeps_fluid_heightfield_and_transparent_water()
+    test_all_render_distances_keep_full_voxel_geometry_and_shared_fluid_faces()
     test_unified_dpad_and_minimap_shape_are_connected()
     test_world_creation_and_multiplayer_search_use_existing_world_and_lan_data()
     test_avatar_editor_uses_one_model_and_persistent_style_actions()

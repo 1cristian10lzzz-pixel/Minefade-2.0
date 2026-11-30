@@ -13,14 +13,13 @@ RENDERER_H = (CPP / "render/WorldMeshRenderer.h").read_text(encoding="utf-8")
 CMAKE = (CPP / "CMakeLists.txt").read_text(encoding="utf-8")
 
 
-def test_chunk_cache_is_revision_driven_not_outer_border_driven():
-    assert "std::uint64_t revision{0};" in WORLD_H
-    assert "std::uint64_t revision{0};" in WORLD_H[WORLD_H.index("struct ChunkMeshCache"):]
-    needs = WORLD[WORLD.index("needsBuild[i] ="):WORLD.index("static constexpr int neighborOffsets")]
-    assert "cached->second.outerBorder != outerBorder" in needs
-    assert "|| outerBorder" not in needs
-    assert "fresh.revision = previous == chunkMeshCache_.end() ? 1u : previous->second.revision + 1u;" in WORLD
-    assert "range.revision=data.revision;" in WORLD
+def test_all_visible_chunks_use_full_voxel_geometry_without_regional_lod():
+    assert "constexpr int expectedLod = 0;" in WORLD
+    assert "result.lod = 0;" in WORLD
+    assert "if (result.lod >= 2)" not in WORLD
+    assert "fluidHeights" not in WORLD
+    assert "outerBorder" not in WORLD
+    assert "outerBorder" not in WORLD_H
 
 
 def test_terrain_gpu_resources_are_incremental_per_chunk():
@@ -103,7 +102,7 @@ def test_gpu_chunk_uploads_are_bounded_and_nearest_first():
 
 
 if __name__ == "__main__":
-    test_chunk_cache_is_revision_driven_not_outer_border_driven()
+    test_all_visible_chunks_use_full_voxel_geometry_without_regional_lod()
     test_terrain_gpu_resources_are_incremental_per_chunk()
     test_frustum_uses_real_mesh_height_bounds()
     test_chunk_mesh_work_is_budgeted_and_nearby_first()

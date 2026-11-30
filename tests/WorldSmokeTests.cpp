@@ -353,88 +353,66 @@ int main() {
     validateWorldMesh(revisionOpaque);
     validateWorldMesh(revisionTransparent);
 
-    // The nearest two rings retain full block detail; only the outer
-    // Far chunks must use compact surface-heightfield LOD2 while the
-    // nearest two rings retain full voxel geometry.
+    // All visible distances use the same full voxel mesh: caves, lower
+    // blocks and overhangs must not disappear into a heightfield silhouette.
     VoxelWorld lodWorld(0x4c4f4431u);
     lodWorld.GenerateAround(8, 8, 4);
-    std::size_t generatedRuinBlocks = 0u;
-    for (int chunkZ = -4; chunkZ <= 4; ++chunkZ) {
-        for (int chunkX = -4; chunkX <= 4; ++chunkX) {
-            for (int y = 0; y < VoxelWorld::kWorldHeight; ++y) {
-                for (int z = 0; z < VoxelWorld::kChunkSize; ++z) {
-                    for (int x = 0; x < VoxelWorld::kChunkSize; ++x) {
-                        const BlockId id = lodWorld.GetBlock(
-                            chunkX * VoxelWorld::kChunkSize + x, y,
-                            chunkZ * VoxelWorld::kChunkSize + z);
-                        if (id == BlockId::Stonebrick) ++generatedRuinBlocks;
-                    }
-                }
-            }
-        }
-    }
-    assert(generatedRuinBlocks > 0u);
-    VoxelWorld sameRuinSeed(0x4c4f4431u);
-    sameRuinSeed.GenerateAround(8, 8, 4);
-    std::size_t repeatedRuinBlocks = 0u;
-    for (int chunkZ = -4; chunkZ <= 4; ++chunkZ)
-        for (int chunkX = -4; chunkX <= 4; ++chunkX)
-            for (int y = 0; y < VoxelWorld::kWorldHeight; ++y)
-                for (int z = 0; z < VoxelWorld::kChunkSize; ++z)
-                    for (int x = 0; x < VoxelWorld::kChunkSize; ++x)
-                        if (sameRuinSeed.GetBlock(chunkX * VoxelWorld::kChunkSize + x, y,
-                                chunkZ * VoxelWorld::kChunkSize + z) == BlockId::Stonebrick)
-                            ++repeatedRuinBlocks;
-    assert(repeatedRuinBlocks == generatedRuinBlocks);
-
     std::vector<WorldVertex> lodMesh;
-    std::vector<ChunkMeshRange> lodRanges;
-    lodWorld.BuildMesh(lodMesh, 8, 8, 4, nullptr, &lodRanges);
-    bool foundLod2Chunk = false;
-    bool foundLod1Chunk = false;
-    std::size_t largestFarMesh = 0;
-    for (const ChunkMeshRange& range : lodRanges) {
-        const int distance = std::max(std::abs(range.chunkX), std::abs(range.chunkZ));
-        if (distance <= 2) {
-            assert(range.lodLevel == 0);
-        }
-        if (distance == 3) {
-            assert(range.lodLevel == 1);
-            foundLod1Chunk = true;
-        }
-        if (distance >= 4) {
-            assert(range.lodLevel == 2);
-            foundLod2Chunk = true;
-            largestFarMesh = std::max(largestFarMesh, range.opaqueCount);
-        }
-    }
-    assert(foundLod1Chunk && foundLod2Chunk);
-    assert(largestFarMesh > 0u);
-    assert(largestFarMesh <= 7680u); // 256 top quads + at most four exposed sides per column.
-
-    // Water must remain visible in a distant LOD2 chunk.
-    for (int y = 0; y < VoxelWorld::kWorldHeight; ++y)
-        if (y != 20 && y != 34)
-            assert(lodWorld.SetBlock(64, y, 8, BlockId::Air));
-    assert(lodWorld.SetBlock(64, 20, 8, BlockId::Stone));
-    assert(lodWorld.SetBlock(64, 34, 8, BlockId::Water));
     std::vector<WorldVertex> farTransparentMesh;
+    std::vector<ChunkMeshRange> lodRanges;
     lodWorld.BuildMesh(lodMesh, 8, 8, 4, &farTransparentMesh, &lodRanges);
+    assert(lodRanges.size() == 81u);
+    for (const ChunkMeshRange& range : lodRanges) assert(range.lodLevel == 0);
+
+    // Create two separated stone layers in a distant chunk. A heightfield LOD
+    // would retain only the upper layer and silently discard the lower one.
+    for (int y = 0; y < VoxelWorld::kWorldHeight; ++y) {
+        assert(lodWorld.SetBlock(64, y, 8, BlockId::Air));
+        assert(lodWorld.SetBlock(65, y, 8, BlockId::Air));
+        assert(lodWorld.SetBlock(66, y, 8, BlockId::Air));
+    }
+    assert(lodWorld.SetBlock(64, 20, 8, BlockId::Stone));
+    assert(lodWorld.SetBlock(64, 50, 8, BlockId::Stone));
+    assert(lodWorld.SetBlock(65, 34, 8, BlockId::Water));
+    assert(lodWorld.SetBlock(66, 34, 8, BlockId::Water));
+    lodWorld.BuildMesh(lodMesh, 8, 8, 4, &farTransparentMesh, &lodRanges);
+
+    const auto hasTopSurface = [](const std::vector<WorldVertex>& vertices,
+                                  std::size_t first, std::size_t count,
+                                  float topY, float minX, float maxX) {
+        const std::size_t end = std::min(vertices.size(), first + count);
+        for (std::size_t i = first; i < end; ++i) {
+            const WorldVertex& vertex = vertices[i];
+            if (std::abs(vertex.y - topY) < 0.001f && vertex.ny > 0.9f &&
+                vertex.x >= minX - 0.001f && vertex.x <= maxX + 0.001f &&
+                vertex.z >= 8.0f - 0.001f && vertex.z <= 9.0f + 0.001f) return true;
+        }
+        return false;
+    };
+    bool lowerLayerVisible = false;
+    bool upperLayerVisible = false;
     bool farWaterSurfaceVisible = false;
+    bool sharedWaterFaceMissing = true;
     for (const ChunkMeshRange& range : lodRanges) {
-        if (range.chunkX != 4 || range.chunkZ != 0 || range.lodLevel != 2) continue;
+        if (range.chunkX != 4 || range.chunkZ != 0) continue;
+        lowerLayerVisible = hasTopSurface(lodMesh, range.opaqueFirst,
+            range.opaqueCount, 21.0f, 64.0f, 65.0f);
+        upperLayerVisible = hasTopSurface(lodMesh, range.opaqueFirst,
+            range.opaqueCount, 51.0f, 64.0f, 65.0f);
         for (std::size_t i = range.transparentFirst;
              i < range.transparentFirst + range.transparentCount; ++i) {
             const WorldVertex& vertex = farTransparentMesh[i];
-            if (std::abs(vertex.y - 35.0f) < 0.001f && vertex.r < -0.5f &&
-                vertex.x >= 64.0f && vertex.x <= 65.0f &&
-                vertex.z >= 8.0f && vertex.z <= 9.0f) {
-                farWaterSurfaceVisible = true;
-                break;
-            }
+            if (std::abs(vertex.y - 35.0f) < 0.001f && vertex.ny > 0.9f &&
+                vertex.r < -0.5f && vertex.x >= 65.0f && vertex.x <= 66.0f &&
+                vertex.z >= 8.0f && vertex.z <= 9.0f) farWaterSurfaceVisible = true;
+            if (std::abs(vertex.x - 66.0f) < 0.001f && std::abs(vertex.nx) > 0.9f &&
+                vertex.y >= 34.0f && vertex.y <= 35.0f &&
+                vertex.z >= 8.0f && vertex.z <= 9.0f) sharedWaterFaceMissing = false;
         }
     }
+    assert(lowerLayerVisible && upperLayerVisible);
     assert(farWaterSurfaceVisible);
+    assert(sharedWaterFaceMissing);
 
     // Frustum AABB tests use a simple [-4,+4] cube around the camera.
     CameraFrustum testFrustum;

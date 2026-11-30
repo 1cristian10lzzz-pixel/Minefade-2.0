@@ -97,7 +97,8 @@ std::uint16_t TileForFace(const BlockDefinition& def, int face) {
 }
 
 void AppendBox(std::vector<WorldVertex>& out, float x0, float y0, float z0,
-               float x1, float y1, float z1, const BlockDefinition& def) {
+               float x1, float y1, float z1, const BlockDefinition& def,
+               std::uint8_t faceMask = 0x3fu) {
     static constexpr std::array<std::array<Vec3,4>,6> kFaces{{
         {{{1,0,0},{1,1,0},{1,1,1},{1,0,1}}},
         {{{0,0,1},{0,1,1},{0,1,0},{0,0,0}}},
@@ -107,6 +108,7 @@ void AppendBox(std::vector<WorldVertex>& out, float x0, float y0, float z0,
         {{{0,0,0},{0,1,0},{1,1,0},{1,0,0}}}
     }};
     for (int face=0;face<6;++face) {
+        if ((faceMask & static_cast<std::uint8_t>(1u << static_cast<unsigned int>(face))) == 0u) continue;
         std::array<Vec3,4> points{};
         for (std::size_t i=0;i<4;++i) {
             const Vec3& p=kFaces[static_cast<std::size_t>(face)][i];
@@ -146,63 +148,123 @@ void AppendCrossPlant(std::vector<WorldVertex>& out, float x, float y, float z,
     appendDouble({x+b,y,z+a},{x+b,y+0.9f,z+a},{x+a,y+0.9f,z+b},{x+a,y,z+b});
 }
 
-void AppendBlockShape(std::vector<WorldVertex>& out, int x,int y,int z,const BlockDefinition& def) {
-    const float fx=static_cast<float>(x), fy=static_cast<float>(y), fz=static_cast<float>(z);
+template <typename GetBlock>
+void AppendBlockShape(std::vector<WorldVertex>& out, int x, int y, int z,
+                      BlockId block, const BlockDefinition& def, GetBlock&& getBlock) {
+    const float fx = static_cast<float>(x);
+    const float fy = static_cast<float>(y);
+    const float fz = static_cast<float>(z);
+
+    // Only suppress a box face when it lies on the cell boundary and the
+    // neighbouring voxel really covers that boundary. Internal shape faces
+    // (for example the stair riser) are retained deliberately.
+    const auto boundaryMask = [&](float x0, float y0, float z0,
+                                  float x1, float y1, float z1,
+                                  std::uint8_t mask = 0x3fu) {
+        if (std::abs(x1 - (fx + 1.0f)) < kEpsilon &&
+            ShouldHideFace(block, getBlock(x + 1, y, z))) mask &= static_cast<std::uint8_t>(~(1u << 0u));
+        if (std::abs(x0 - fx) < kEpsilon &&
+            ShouldHideFace(block, getBlock(x - 1, y, z))) mask &= static_cast<std::uint8_t>(~(1u << 1u));
+        if (std::abs(y1 - (fy + 1.0f)) < kEpsilon &&
+            ShouldHideFace(block, getBlock(x, y + 1, z))) mask &= static_cast<std::uint8_t>(~(1u << 2u));
+        if (std::abs(y0 - fy) < kEpsilon &&
+            ShouldHideFace(block, getBlock(x, y - 1, z))) mask &= static_cast<std::uint8_t>(~(1u << 3u));
+        if (std::abs(z1 - (fz + 1.0f)) < kEpsilon &&
+            ShouldHideFace(block, getBlock(x, y, z + 1))) mask &= static_cast<std::uint8_t>(~(1u << 4u));
+        if (std::abs(z0 - fz) < kEpsilon &&
+            ShouldHideFace(block, getBlock(x, y, z - 1))) mask &= static_cast<std::uint8_t>(~(1u << 5u));
+        return mask;
+    };
+    const auto box = [&](float x0, float y0, float z0, float x1, float y1, float z1,
+                         std::uint8_t mask = 0x3fu) {
+        AppendBox(out, x0, y0, z0, x1, y1, z1, def,
+                  boundaryMask(x0, y0, z0, x1, y1, z1, mask));
+    };
+
     switch (def.shape) {
-        case BlockShape::None: return;
+        case BlockShape::None:
+            return;
         case BlockShape::CrossPlant:
-            AppendCrossPlant(out,fx,fy,fz,def); return;
+            AppendCrossPlant(out, fx, fy, fz, def);
+            return;
         case BlockShape::Slab:
-            AppendBox(out,fx,fy,fz,fx+1.0f,fy+0.5f,fz+1.0f,def); return;
-        case BlockShape::Stairs:
-            AppendBox(out,fx,fy,fz,fx+1.0f,fy+0.5f,fz+1.0f,def);
-            AppendBox(out,fx,fy+0.5f,fz+0.5f,fx+1.0f,fy+1.0f,fz+1.0f,def); return;
+            box(fx, fy, fz, fx + 1.0f, fy + 0.5f, fz + 1.0f);
+            return;
+        case BlockShape::Stairs: {
+            // Build the stair as two joined volumes, but never emit their
+            // coincident internal top/bottom faces. The lower tread is exposed
+            // only in front of the upper half.
+            box(fx, fy, fz, fx + 1.0f, fy + 0.5f, fz + 1.0f,
+                static_cast<std::uint8_t>(0x3fu & ~(1u << 2u)));
+            box(fx, fy + 0.5f, fz + 0.5f, fx + 1.0f, fy + 1.0f, fz + 1.0f,
+                static_cast<std::uint8_t>(0x3fu & ~(1u << 3u)));
+            const float treadY = fy + 0.5f;
+            const std::array<Vec3, 4> tread{{
+                {fx, treadY, fz + 0.5f}, {fx + 1.0f, treadY, fz + 0.5f},
+                {fx + 1.0f, treadY, fz}, {fx, treadY, fz}
+            }};
+            AddFace(out, tread, FaceShade(2), def.tileTop);
+            return;
+        }
         case BlockShape::Thin:
             if (std::string_view(def.key) == "bamboo" || std::string_view(def.key) == "end_rod") {
-                AppendBox(out,fx+0.39f,fy,fz+0.39f,fx+0.61f,fy+1.0f,fz+0.61f,def);
+                box(fx + 0.39f, fy, fz + 0.39f, fx + 0.61f, fy + 1.0f, fz + 0.61f);
             } else if (std::string_view(def.key) == "waterlily") {
-                AppendBox(out,fx+0.04f,fy+0.02f,fz+0.04f,fx+0.96f,fy+0.10f,fz+0.96f,def);
-            } else if (std::string_view(def.key).find("torch")!=std::string_view::npos) {
-                AppendBox(out,fx+0.42f,fy,fz+0.42f,fx+0.58f,fy+0.72f,fz+0.58f,def);
-            } else if (std::string_view(def.key).find("rail")!=std::string_view::npos ||
-                       std::string_view(def.key).find("carpet")!=std::string_view::npos ||
-                       std::string_view(def.key).find("snow_layer")!=std::string_view::npos ||
-                       std::string_view(def.key).find("pressure_plate")!=std::string_view::npos) {
-                AppendBox(out,fx+0.03f,fy,fz+0.03f,fx+0.97f,fy+0.10f,fz+0.97f,def);
-            } else if (std::string_view(def.key).find("ladder")!=std::string_view::npos ||
-                       std::string_view(def.key).find("vine")!=std::string_view::npos) {
-                AppendBox(out,fx+0.04f,fy+0.04f,fz+0.90f,fx+0.96f,fy+0.96f,fz+1.0f,def);
+                box(fx + 0.04f, fy + 0.02f, fz + 0.04f, fx + 0.96f, fy + 0.10f, fz + 0.96f);
+            } else if (std::string_view(def.key).find("torch") != std::string_view::npos) {
+                box(fx + 0.42f, fy, fz + 0.42f, fx + 0.58f, fy + 0.72f, fz + 0.58f);
+            } else if (std::string_view(def.key).find("rail") != std::string_view::npos ||
+                       std::string_view(def.key).find("carpet") != std::string_view::npos ||
+                       std::string_view(def.key).find("snow_layer") != std::string_view::npos ||
+                       std::string_view(def.key).find("pressure_plate") != std::string_view::npos) {
+                box(fx + 0.03f, fy, fz + 0.03f, fx + 0.97f, fy + 0.10f, fz + 0.97f);
+            } else if (std::string_view(def.key).find("ladder") != std::string_view::npos ||
+                       std::string_view(def.key).find("vine") != std::string_view::npos) {
+                box(fx + 0.04f, fy + 0.04f, fz + 0.90f, fx + 0.96f, fy + 0.96f, fz + 1.0f);
             } else {
-                AppendBox(out,fx+0.15f,fy+0.15f,fz+0.15f,fx+0.85f,fy+0.30f,fz+0.85f,def);
+                box(fx + 0.15f, fy + 0.15f, fz + 0.15f,
+                    fx + 0.85f, fy + 0.30f, fz + 0.85f);
             }
             return;
         case BlockShape::Pane:
-            AppendBox(out,fx+0.43f,fy,fz,fx+0.57f,fy+1.0f,fz+1.0f,def);
-            AppendBox(out,fx,fy,fz+0.43f,fx+1.0f,fy+1.0f,fz+0.57f,def); return;
+            // Remove the four hidden faces where the two pane bars intersect.
+            box(fx + 0.43f, fy, fz, fx + 0.57f, fy + 1.0f, fz + 1.0f,
+                static_cast<std::uint8_t>(0x3fu & ~(1u << 0u) & ~(1u << 1u)));
+            box(fx, fy, fz + 0.43f, fx + 1.0f, fy + 1.0f, fz + 0.57f,
+                static_cast<std::uint8_t>(0x3fu & ~(1u << 4u) & ~(1u << 5u)));
+            return;
         case BlockShape::Fence:
-            AppendBox(out,fx+0.38f,fy,fz+0.38f,fx+0.62f,fy+1.0f,fz+0.62f,def);
-            AppendBox(out,fx+0.10f,fy+0.30f,fz+0.43f,fx+0.90f,fy+0.42f,fz+0.57f,def);
-            AppendBox(out,fx+0.10f,fy+0.62f,fz+0.43f,fx+0.90f,fy+0.74f,fz+0.57f,def);
-            AppendBox(out,fx+0.43f,fy+0.30f,fz+0.10f,fx+0.57f,fy+0.42f,fz+0.90f,def);
-            AppendBox(out,fx+0.43f,fy+0.62f,fz+0.10f,fx+0.57f,fy+0.74f,fz+0.90f,def); return;
+            box(fx + 0.38f, fy, fz + 0.38f, fx + 0.62f, fy + 1.0f, fz + 0.62f);
+            box(fx + 0.10f, fy + 0.30f, fz + 0.43f, fx + 0.90f, fy + 0.42f, fz + 0.57f);
+            box(fx + 0.10f, fy + 0.62f, fz + 0.43f, fx + 0.90f, fy + 0.74f, fz + 0.57f);
+            box(fx + 0.43f, fy + 0.30f, fz + 0.10f, fx + 0.57f, fy + 0.42f, fz + 0.90f);
+            box(fx + 0.43f, fy + 0.62f, fz + 0.10f, fx + 0.57f, fy + 0.74f, fz + 0.90f);
+            return;
         case BlockShape::Door:
-            AppendBox(out,fx+0.03f,fy,fz+0.88f,fx+0.97f,fy+1.0f,fz+1.0f,def); return;
+            box(fx + 0.03f, fy, fz + 0.88f, fx + 0.97f, fy + 1.0f, fz + 1.0f);
+            return;
         case BlockShape::Trapdoor:
-            AppendBox(out,fx,fy+0.82f,fz,fx+1.0f,fy+1.0f,fz+1.0f,def); return;
+            box(fx, fy + 0.82f, fz, fx + 1.0f, fy + 1.0f, fz + 1.0f);
+            return;
         case BlockShape::Fluid:
-            AppendBox(out,fx,fy,fz,fx+1.0f,fy+0.88f,fz+1.0f,def); return;
+            // A fluid cell fills its voxel; adjacent identical fluids hide the
+            // shared face instead of drawing transparent internal surfaces.
+            box(fx, fy, fz, fx + 1.0f, fy + 1.0f, fz + 1.0f);
+            return;
         case BlockShape::Scaffolding:
-            AppendBox(out,fx+0.06f,fy,fz+0.06f,fx+0.18f,fy+1.0f,fz+0.18f,def);
-            AppendBox(out,fx+0.82f,fy,fz+0.06f,fx+0.94f,fy+1.0f,fz+0.18f,def);
-            AppendBox(out,fx+0.06f,fy,fz+0.82f,fx+0.18f,fy+1.0f,fz+0.94f,def);
-            AppendBox(out,fx+0.82f,fy,fz+0.82f,fx+0.94f,fy+1.0f,fz+0.94f,def);
-            AppendBox(out,fx+0.12f,fy+0.78f,fz+0.12f,fx+0.88f,fy+0.90f,fz+0.88f,def); return;
+            box(fx + 0.06f, fy, fz + 0.06f, fx + 0.18f, fy + 1.0f, fz + 0.18f);
+            box(fx + 0.82f, fy, fz + 0.06f, fx + 0.94f, fy + 1.0f, fz + 0.18f);
+            box(fx + 0.06f, fy, fz + 0.82f, fx + 0.18f, fy + 1.0f, fz + 0.94f);
+            box(fx + 0.82f, fy, fz + 0.82f, fx + 0.94f, fy + 1.0f, fz + 0.94f);
+            box(fx + 0.12f, fy + 0.78f, fz + 0.12f,
+                fx + 0.88f, fy + 0.90f, fz + 0.88f);
+            return;
         case BlockShape::Cube:
         default:
-            AppendBox(out,fx,fy,fz,fx+1.0f,fy+1.0f,fz+1.0f,def); return;
+            box(fx, fy, fz, fx + 1.0f, fy + 1.0f, fz + 1.0f);
+            return;
     }
 }
-
 struct RayHit { int x{0},y{0},z{0}; int previousX{0},previousY{0},previousZ{0}; bool hit{false}; };
 RayHit TraceVoxelRay(const VoxelWorld& world,const Vec3& origin,const Vec3& direction,float maxDistance) {
     RayHit result;
@@ -1010,22 +1072,18 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
 
             const Chunk* target = nullptr;
             int targetLod = 0;
-            bool targetOuterBorder = false;
             for (const Chunk* chunk : candidates) {
                 const int distance = std::max(std::abs(chunk->x - centerChunkX),
                                               std::abs(chunk->z - centerChunkZ));
-                const int expectedLod = distance <= 2 ? 0 : (distance == 3 ? 1 : 2);
-                const bool outerBorder = radiusInChunks >= 0 && distance >= radiusInChunks;
+                constexpr int expectedLod = 0;
                 const auto key = std::make_pair(chunk->x, chunk->z);
                 const auto cached = chunkMeshCache_.find(key);
                 const bool needsBuild = cached == chunkMeshCache_.end() ||
                     dirtyChunkMeshes_.find(key) != dirtyChunkMeshes_.end() ||
-                    cached->second.lod != expectedLod ||
-                    cached->second.outerBorder != outerBorder;
+                    cached->second.lod != expectedLod;
                 if (needsBuild) {
                     target = chunk;
                     targetLod = expectedLod;
-                    targetOuterBorder = outerBorder;
                     break;
                 }
             }
@@ -1054,10 +1112,8 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
 
                     ChunkMeshCache placeholder;
                     const int neighbourLod = distance <= 2 ? 0 : (distance == 3 ? 1 : 2);
-                    const bool neighbourOuter = radiusInChunks >= 0 && distance >= radiusInChunks;
                     const auto previous = chunkMeshCache_.find(key);
                     placeholder.lod = neighbourLod;
-                    placeholder.outerBorder = neighbourOuter;
                     placeholder.revision = previous == chunkMeshCache_.end()
                         ? 0u : previous->second.revision;
                     snapshotCaches.emplace(key, std::move(placeholder));
@@ -1069,7 +1125,7 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                     try {
                         pendingMeshBuild_ = std::async(std::launch::async,
                             [snapshotSeed, targetKey, sourceRevision, centerWorldX, centerWorldZ,
-                             radiusInChunks, targetLod, targetOuterBorder,
+                             radiusInChunks, targetLod,
                              snapshotChunks = std::move(snapshotChunks),
                              snapshotCaches = std::move(snapshotCaches),
                              snapshotDirty = std::move(snapshotDirty)]() mutable {
@@ -1088,7 +1144,7 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                                     snapshot.dirtyChunkMeshes_.find(targetKey) !=
                                         snapshot.dirtyChunkMeshes_.end() ||
                                     built->second.lod != targetLod ||
-                                    built->second.outerBorder != targetOuterBorder) {
+                                    built->second.lod != targetLod) {
                                     throw std::runtime_error("background mesh did not produce a valid chunk");
                                 }
                                 return AsyncMeshBuildResult{
@@ -1137,14 +1193,12 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
         const Chunk& chunk = *selected[i];
         const int distance = std::max(std::abs(chunk.x - centerChunkX),
                                       std::abs(chunk.z - centerChunkZ));
-        const int expectedLod = distance <= 2 ? 0 : (distance == 3 ? 1 : 2);
-        const bool outerBorder = radiusInChunks >= 0 && distance >= radiusInChunks;
+        constexpr int expectedLod = 0;
         const auto key = std::make_pair(chunk.x, chunk.z);
         const auto cached = chunkMeshCache_.find(key);
         needsBuild[i] = cached == chunkMeshCache_.end() ||
             dirtyChunkMeshes_.find(key) != dirtyChunkMeshes_.end() ||
-            cached->second.lod != expectedLod ||
-            cached->second.outerBorder != outerBorder;
+            cached->second.lod != expectedLod;
     }
     if (meshBuildBudget > 0u) {
         std::size_t scheduled = 0u;
@@ -1229,120 +1283,10 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
         // Keep visible near-field edges at high detail. Only the outer visible
         // ring is allowed the lighter LOD1 silhouette; LOD2 remains for chunks
         // beyond the normal mobile render radius.
-        result.lod = chunkDistance<=2 ? 0 : (chunkDistance==3 ? 1 : 2);
-        result.outerBorder = radiusInChunks >= 0 && chunkDistance >= radiusInChunks;
+        result.lod = 0;
 
-        // Far LOD keeps separate height fields for terrain and fluids. Water and
-        // lava use BlockShape::Fluid (not Cube); omitting them here exposed the sky
-        // across distant oceans and rivers even though their chunks were generated.
-        if (result.lod >= 2) {
-            constexpr int kGridSize = kChunkSize + 2;
-            std::array<int, kGridSize * kGridSize> heights{};
-            std::array<BlockId, kGridSize * kGridSize> surfaceBlocks{};
-            std::array<int, kGridSize * kGridSize> fluidHeights{};
-            std::array<BlockId, kGridSize * kGridSize> fluidBlocks{};
-            heights.fill(-1);
-            surfaceBlocks.fill(BlockId::Air);
-            fluidHeights.fill(-1);
-            fluidBlocks.fill(BlockId::Air);
-            const auto gridIndex = [](int x, int z) {
-                return static_cast<std::size_t>((z + 1) * kGridSize + (x + 1));
-            };
-            for (int z = -1; z <= kChunkSize; ++z) {
-                for (int x = -1; x <= kChunkSize; ++x) {
-                    const std::size_t cell = gridIndex(x, z);
-                    for (int y = kWorldHeight - 1; y >= 0; --y) {
-                        const BlockId candidate = getMeshBlock(baseX + x, y, baseZ + z);
-                        if (candidate == BlockId::Air) continue;
-                        const BlockDefinition* def = GetBlockDefinition(candidate);
-                        if (def == nullptr) continue;
-                        if (fluidHeights[cell] < 0 && def->shape == BlockShape::Fluid &&
-                            (def->flags & (BlockFluid | BlockTransparent)) != 0u) {
-                            fluidHeights[cell] = y;
-                            fluidBlocks[cell] = candidate;
-                        } else if (heights[cell] < 0 && def->shape == BlockShape::Cube &&
-                            (def->flags & (BlockOpaque | BlockTransparent)) != 0u) {
-                            heights[cell] = y;
-                            surfaceBlocks[cell] = candidate;
-                        }
-                        if (fluidHeights[cell] >= 0 && heights[cell] >= 0) break;
-                    }
-                }
-            }
-            for (int z = 0; z < kChunkSize; ++z) {
-                for (int x = 0; x < kChunkSize; ++x) {
-                    const std::size_t cell = gridIndex(x, z);
-                    const int topY = heights[cell];
-                    if (topY >= 0) {
-                        const BlockDefinition* def = GetBlockDefinition(surfaceBlocks[cell]);
-                        if (def != nullptr) {
-                            const float wx = static_cast<float>(baseX + x);
-                            const float wz = static_cast<float>(baseZ + z);
-                            const float top = static_cast<float>(topY + 1);
-                            const std::array<Vec3,4> topPoints{{
-                                {wx,top,wz+1.0f},{wx+1.0f,top,wz+1.0f},
-                                {wx+1.0f,top,wz},{wx,top,wz}
-                            }};
-                            AddFace(result.opaque, topPoints, FaceShade(2), TileForFace(*def, 2));
-                            for (int face : {0,1,4,5}) {
-                                int nx=x, nz=z;
-                                if (face==0) ++nx;
-                                else if (face==1) --nx;
-                                else if (face==4) ++nz;
-                                else --nz;
-                                const int neighborY = heights[gridIndex(nx,nz)];
-                                if (neighborY >= topY) continue;
-                                const float bottom = static_cast<float>(neighborY + 1);
-                                std::array<Vec3,4> points{};
-                                for (std::size_t v=0;v<4;++v) {
-                                    const Vec3& p=faces[static_cast<std::size_t>(face)][v];
-                                    points[v]={wx+p.x, bottom+p.y*(top-bottom), wz+p.z};
-                                }
-                                AddFace(result.opaque, points, FaceShade(face), TileForFace(*def, face));
-                            }
-                        }
-                    }
-                    const int fluidY = fluidHeights[cell];
-                    if (fluidY < 0 || fluidY <= topY) continue;
-                    const BlockId fluidBlock = fluidBlocks[cell];
-                    const BlockDefinition* fluidDef = GetBlockDefinition(fluidBlock);
-                    if (fluidDef == nullptr) continue;
-                    const bool lava = fluidBlock == BlockId::Lava || fluidBlock == BlockId::FlowingLava;
-                    const std::array<float,3> fluidShade = lava
-                        ? std::array<float,3>{-2.0f,0.0f,0.0f}
-                        : std::array<float,3>{-1.0f,0.0f,0.0f};
-                    const float wx = static_cast<float>(baseX + x);
-                    const float wz = static_cast<float>(baseZ + z);
-                    const float top = static_cast<float>(fluidY + 1);
-                    const std::array<Vec3,4> fluidTop{{
-                        {wx,top,wz+1.0f},{wx+1.0f,top,wz+1.0f},
-                        {wx+1.0f,top,wz},{wx,top,wz}
-                    }};
-                    AddFace(result.transparent, fluidTop, fluidShade, TileForFace(*fluidDef, 2));
-                    for (int face : {0,1,4,5}) {
-                        int nx=x, nz=z;
-                        if (face==0) ++nx;
-                        else if (face==1) --nx;
-                        else if (face==4) ++nz;
-                        else --nz;
-                        const std::size_t neighbourCell = gridIndex(nx,nz);
-                        const int neighbourFluid = fluidHeights[neighbourCell];
-                        if (neighbourFluid >= fluidY) continue;
-                        const int neighbourSolid = heights[neighbourCell];
-                        const int bottomY = std::max({topY, neighbourFluid, neighbourSolid});
-                        if (bottomY >= fluidY) continue;
-                        const float bottom = static_cast<float>(bottomY + 1);
-                        std::array<Vec3,4> points{};
-                        for (std::size_t v=0;v<4;++v) {
-                            const Vec3& p=faces[static_cast<std::size_t>(face)][v];
-                            points[v]={wx+p.x, bottom+p.y*(top-bottom), wz+p.z};
-                        }
-                        AddFace(result.transparent, points, fluidShade, TileForFace(*fluidDef, face));
-                    }
-                }
-            }
-            return;
-        }
+        // Every visible chunk now uses the same full voxel mesh. Regional
+        // heightfield LOD used to discard caves, overhangs and lower block layers.
 
         struct FaceCell { std::uint16_t tile{0}; bool visible{false}; };
         const auto coordinates = [&](int face,int slice,int u,int v) {
@@ -1464,23 +1408,12 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                         (def->flags&(BlockTransparent|BlockFluid))==0u;
                     if (opaqueCube) continue;
 
-                    if (result.lod>=2 &&
-                        (def->shape==BlockShape::CrossPlant || def->shape==BlockShape::Thin)) continue;
-
                     const int wx=baseX+x, wz=baseZ+z;
                     const bool transparent=(def->flags&(BlockTransparent|BlockFluid))!=0u;
                     std::vector<WorldVertex>& destination=transparent
                         ? result.transparent : result.opaque;
                     if (def->shape!=BlockShape::Cube) {
-                        const bool compoundOpaque=result.lod>=2 && !transparent &&
-                            def->shape!=BlockShape::Fluid;
-                        if (compoundOpaque) {
-                            AppendBox(destination,static_cast<float>(wx),static_cast<float>(y),
-                                      static_cast<float>(wz),static_cast<float>(wx+1),
-                                      static_cast<float>(y+1),static_cast<float>(wz+1),*def);
-                        } else {
-                            AppendBlockShape(destination,wx,y,wz,*def);
-                        }
+                        AppendBlockShape(destination, wx, y, wz, block, *def, getMeshBlock);
                         continue;
                     }
 
@@ -1802,14 +1735,12 @@ bool VoxelWorld::HasPendingMeshBuild(int centerWorldX, int centerWorldZ,
              std::abs(cz - centerChunkZ) > radiusInChunks)) continue;
         const int distance = std::max(std::abs(cx - centerChunkX),
                                       std::abs(cz - centerChunkZ));
-        const int expectedLod = distance <= 2 ? 0 : (distance == 3 ? 1 : 2);
-        const bool outerBorder = radiusInChunks >= 0 && distance >= radiusInChunks;
+        constexpr int expectedLod = 0;
         const auto key = std::make_pair(cx, cz);
         const auto cached = chunkMeshCache_.find(key);
         if (cached == chunkMeshCache_.end() ||
             dirtyChunkMeshes_.find(key) != dirtyChunkMeshes_.end() ||
-            cached->second.lod != expectedLod ||
-            cached->second.outerBorder != outerBorder) return true;
+            cached->second.lod != expectedLod) return true;
     }
     return false;
 }
