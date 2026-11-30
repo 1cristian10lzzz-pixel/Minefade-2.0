@@ -662,6 +662,7 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                             preferences.getInt("render_distance", 1) + 1));
                     boolean waterWaves = preferences.getBoolean("water_waves", true);
                     boolean contactShadows = preferences.getBoolean("contact_shadows", true);
+                    boolean lodEnabled = preferences.getBoolean("lod_enabled", true);
                     int legacySensitivity = preferences.getInt("touch_sensitivity", 100);
                     float sensitivityX = preferences.getInt("touch_sensitivity_x", legacySensitivity) / 100.0f;
                     float sensitivityY = preferences.getInt("touch_sensitivity_y", legacySensitivity) / 100.0f;
@@ -674,7 +675,7 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                     NativeBridge.nativeSetMinimapShape(minimapShape);
                     boolean showHudStats = preferences.getBoolean("show_hud_stats", true);
                     NativeBridge.nativeSetGraphicsOptions(quality, renderDistance, waterWaves,
-                            fieldOfView, contactShadows);
+                            fieldOfView, contactShadows, lodEnabled);
                     NativeBridge.nativeSetShaderOptions(
                             preferences.getBoolean("lava_animations", true),
                             preferences.getBoolean("leaf_wind", true),
@@ -717,7 +718,7 @@ public final class MinefadeSurfaceView extends GLSurfaceView {
                             || firstFailure.contains("0x0505");
                     if (retryable && !restoringSession) {
                         Log.w(TAG, "Retrying with conservative graphics settings: " + firstFailure);
-                        NativeBridge.nativeSetGraphicsOptions(0, 1, false, fieldOfView, false);
+                        NativeBridge.nativeSetGraphicsOptions(0, 1, false, fieldOfView, false, false);
                         nativeReady = NativeBridge.nativeInit(displayDensity * hudScale, atlas, ATLAS_WIDTH, ATLAS_HEIGHT, sheepModel, sheepTexture);
                         if (nativeReady) {
                             preferences.edit().putInt("graphics_quality", 0)
