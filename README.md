@@ -20,6 +20,8 @@ Los tags `v*` generan un borrador de prerelease con el APK y su SHA-256. Se publ
 
 Auditoría integral del estado real del juego y hoja de ruta en tres fases: [auditoría y plan 1.9](docs/MINEFADE_1_9_AUDIT_AND_3_PHASE_ROADMAP.md). La Fase 1 prioriza estabilidad gráfica, rendimiento móvil, controles, guardados y pruebas de aceptación; las fases 2 y 3 completan jugabilidad, contenido, mods y LAN.
 
+Revisión técnica del renderizador voxel y correcciones de geometría de la versión 2.4.5: [auditoría del renderizador](docs/MINEFADE_2_4_5_RENDERER_AUDIT.md).
+
 ## Arquitectura
 
 - Android / Java: actividad, UI, controles, mundos, audio, mods/shaders y descubrimiento LAN NSD.
@@ -27,7 +29,7 @@ Auditoría integral del estado real del juego y hoja de ruta en tres fases: [aud
 - Rust: núcleo de simulación mediante ABI C.
 - RmlUi 6.3 y FreeType 2.13.3.
 - El generador MFMod v3 apunta por defecto al motor Android 2.4.0; los módulos opcionales del paquete se validan de forma estricta al cargarlos.
-- Chunks, greedy meshing, culling por frustum, transparencias y LOD de distancia inicial.
+- Chunks como unidades de almacenamiento y lotes GPU; malla voxel de detalle completo en todo el radio, greedy meshing, culling por frustum y transparencias.
 
 ## Actualización técnica 2.2.4 — recuperación de fluidos LOD2
 - El LOD lejano usa alturas separadas de terreno y fluidos y vuelve a construir las superficies de agua/lava.
