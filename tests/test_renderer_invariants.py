@@ -107,7 +107,7 @@ def test_gpu_chunk_uploads_are_bounded_and_nearest_first():
 
 
 if __name__ == "__main__":
-    test_all_visible_chunks_use_full_voxel_geometry_without_regional_lod()
+    test_lod_is_optional_and_never_replaces_voxel_terrain()
     test_terrain_gpu_resources_are_incremental_per_chunk()
     test_frustum_uses_real_mesh_height_bounds()
     test_chunk_mesh_work_is_budgeted_and_nearby_first()
