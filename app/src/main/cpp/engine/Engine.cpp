@@ -1397,9 +1397,14 @@ void Engine::RebuildWorldMesh() {
     // Update only dirty cache entries from immutable block snapshots. The normal
     // play path deliberately skips flattening every cached chunk into one vector.
     const auto buildStart = std::chrono::steady_clock::now();
+    // Scale CPU meshing throughput with the selected graphics profile. Low
+    // quality keeps one background job; balanced/high schedule more dirty
+    // chunks and let VoxelWorld's bounded two-worker mesher process them.
+    const std::size_t meshBudget = graphicsQuality_ <= 0 ? 1u
+        : (graphicsQuality_ >= 2 ? 3u : 2u);
     world_.BuildMesh(meshBuildScratch_, static_cast<int>(std::floor(player_.position.x)),
                      static_cast<int>(std::floor(player_.position.z)),
-                     renderDistanceChunks_, nullptr, nullptr, 1u, false, lodEnabled_);
+                     renderDistanceChunks_, nullptr, nullptr, meshBudget, false, lodEnabled_);
     lastMeshBuildMs_ = std::chrono::duration<float, std::milli>(
         std::chrono::steady_clock::now() - buildStart).count();
 }
