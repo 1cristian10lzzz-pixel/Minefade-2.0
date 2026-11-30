@@ -29,6 +29,14 @@ Vec3 Normalize(const Vec3& v) {
     const float length = std::sqrt(std::max(v.x * v.x + v.y * v.y + v.z * v.z, kEpsilon));
     return {v.x / length, v.y / length, v.z / length};
 }
+int SelectChunkLod(int chunkX, int chunkZ, int centerChunkX, int centerChunkZ,
+                   bool enabled) noexcept {
+    if (!enabled) return 0;
+    const int distance = std::max(std::abs(chunkX - centerChunkX),
+                                  std::abs(chunkZ - centerChunkZ));
+    return distance <= 1 ? 0 : (distance <= 2 ? 1 : 2);
+}
+
 std::uint32_t Hash(std::uint32_t x) {
     x ^= x >> 16u; x *= 0x7feb352du; x ^= x >> 15u; x *= 0x846ca68bu; x ^= x >> 16u;
     return x;
@@ -994,7 +1002,7 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                            int radiusInChunks,std::vector<WorldVertex>* transparentOutput,
                            std::vector<ChunkMeshRange>* chunkRanges,
                            std::size_t meshBuildBudget,
-                           bool collectMergedMesh) const {
+                           bool collectMergedMesh, bool lodEnabled) const {
     output.clear();
     if (transparentOutput != nullptr) transparentOutput->clear();
     if (chunkRanges != nullptr) chunkRanges->clear();
@@ -1077,7 +1085,8 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
             const Chunk* target = nullptr;
             int targetLod = 0;
             for (const Chunk* chunk : candidates) {
-                constexpr int expectedLod = 0;
+                const int expectedLod = SelectChunkLod(chunk->x, chunk->z,
+                    centerChunkX, centerChunkZ, lodEnabled);
                 const auto key = std::make_pair(chunk->x, chunk->z);
                 const auto cached = chunkMeshCache_.find(key);
                 const bool needsBuild = cached == chunkMeshCache_.end() ||
@@ -1126,7 +1135,7 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                     try {
                         pendingMeshBuild_ = std::async(std::launch::async,
                             [snapshotSeed, targetKey, sourceRevision, centerWorldX, centerWorldZ,
-                             radiusInChunks, targetLod,
+                             radiusInChunks, targetLod, lodEnabled,
                              snapshotChunks = std::move(snapshotChunks),
                              snapshotCaches = std::move(snapshotCaches),
                              snapshotDirty = std::move(snapshotDirty)]() mutable {
@@ -1139,7 +1148,7 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                                 snapshot.asyncMeshBuildDisabled_ = true;
                                 std::vector<WorldVertex> unusedMergedMesh;
                                 snapshot.BuildMesh(unusedMergedMesh, centerWorldX, centerWorldZ,
-                                                   radiusInChunks, nullptr, nullptr, 1u, false);
+                                                   radiusInChunks, nullptr, nullptr, 1u, false, lodEnabled);
                                 const auto built = snapshot.chunkMeshCache_.find(targetKey);
                                 if (built == snapshot.chunkMeshCache_.end() ||
                                     snapshot.dirtyChunkMeshes_.find(targetKey) !=
@@ -1191,7 +1200,8 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
     std::vector<bool> needsBuild(selected.size(), false);
     for (std::size_t i = 0; i < selected.size(); ++i) {
         const Chunk& chunk = *selected[i];
-        constexpr int expectedLod = 0;
+        const int expectedLod = SelectChunkLod(chunk.x, chunk.z,
+            centerChunkX, centerChunkZ, lodEnabled);
         const auto key = std::make_pair(chunk.x, chunk.z);
         const auto cached = chunkMeshCache_.find(key);
         needsBuild[i] = cached == chunkMeshCache_.end() ||
@@ -1278,10 +1288,8 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
         const int baseX=chunk.x*kChunkSize, baseZ=chunk.z*kChunkSize;
         // Chunk boundaries remain GPU batching boundaries only; geometry and
         // face rules are identical at every camera distance.
-        result.lod = 0;
-
-        // Every visible chunk now uses the same full voxel mesh. Regional
-        // heightfield LOD used to discard caves, overhangs and lower block layers.
+        result.lod = SelectChunkLod(chunk.x, chunk.z,
+            centerChunkX, centerChunkZ, lodEnabled);
 
         struct FaceCell { std::uint16_t tile{0}; bool visible{false}; };
         const auto coordinates = [&](int face,int slice,int u,int v) {
@@ -1398,6 +1406,9 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                     if (block==BlockId::Air) continue;
                     const BlockDefinition* def=GetBlockDefinition(block);
                     if (def==nullptr || def->shape==BlockShape::None) continue;
+                    if (result.lod >= 1 && def->shape == BlockShape::CrossPlant) continue;
+                    if (result.lod >= 2 && def->shape == BlockShape::Thin) continue;
+
                     const bool opaqueCube=def->shape==BlockShape::Cube &&
                         (def->flags&BlockOpaque)!=0u &&
                         (def->flags&(BlockTransparent|BlockFluid))==0u;
@@ -1719,7 +1730,7 @@ bool VoxelWorld::Load(const std::string& filePath,Vec3& playerPosition,
 }
 
 bool VoxelWorld::HasPendingMeshBuild(int centerWorldX, int centerWorldZ,
-                                     int radiusInChunks) const {
+                                     int radiusInChunks, bool lodEnabled) const {
     const int centerChunkX = FloorDiv(centerWorldX, kChunkSize);
     const int centerChunkZ = FloorDiv(centerWorldZ, kChunkSize);
     for (const auto& entry : chunks_) {
@@ -1728,7 +1739,8 @@ bool VoxelWorld::HasPendingMeshBuild(int centerWorldX, int centerWorldZ,
         if (radiusInChunks >= 0 &&
             (std::abs(cx - centerChunkX) > radiusInChunks ||
              std::abs(cz - centerChunkZ) > radiusInChunks)) continue;
-        constexpr int expectedLod = 0;
+        const int expectedLod = SelectChunkLod(cx, cz,
+            centerChunkX, centerChunkZ, lodEnabled);
         const auto key = std::make_pair(cx, cz);
         const auto cached = chunkMeshCache_.find(key);
         if (cached == chunkMeshCache_.end() ||
