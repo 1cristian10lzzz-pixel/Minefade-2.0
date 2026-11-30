@@ -96,7 +96,7 @@ if __name__ == "__main__":
     test_partial_opaque_voxels_do_not_cull_whole_cube_faces()
     test_mobile_single_chunk_meshing_uses_immutable_background_snapshot()
     test_gpu_mesh_is_swapped_only_after_both_layers_upload()
-    test_all_render_distances_keep_full_voxel_geometry_and_shared_fluid_faces()
+    test_lod_toggle_keeps_terrain_and_fluid_geometry_exact()
     test_unified_dpad_and_minimap_shape_are_connected()
     test_world_creation_and_multiplayer_search_use_existing_world_and_lan_data()
     test_avatar_editor_uses_one_model_and_persistent_style_actions()
