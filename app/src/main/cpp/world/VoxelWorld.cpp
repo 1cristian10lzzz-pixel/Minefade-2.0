@@ -1007,9 +1007,10 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
     if (transparentOutput != nullptr) transparentOutput->clear();
     if (chunkRanges != nullptr) chunkRanges->clear();
 
-    // The gameplay path builds one dirty chunk every mesh tick. Do not perform
-    // that greedy-meshing pass on the GL thread: snapshot only the source chunk
-    // and its four neighbours, then compile one immutable mesh in the background.
+    // The low-quality gameplay path builds one dirty chunk asynchronously. It
+    // snapshots only the source chunk and its four neighbours, then compiles
+    // one immutable mesh away from the GL thread. Balanced/high profiles use
+    // the bounded multiworker batch path below.
     const bool useBackgroundSingleChunk = meshBuildBudget == 1u && !collectMergedMesh &&
         transparentOutput == nullptr && chunkRanges == nullptr &&
         !asyncMeshBuildDisabled_;
@@ -1440,8 +1441,8 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
         }
     };
 
-    // Two independent CPU workers build disjoint chunk meshes. The result is
-    // merged in stable chunk order so VBO ranges stay deterministic.
+    // Up to two independent CPU workers build disjoint chunk meshes. The result
+    // is merged in stable chunk order so VBO ranges stay deterministic.
     const std::size_t dirtyMeshCount=static_cast<std::size_t>(
         std::count(needsBuild.begin(),needsBuild.end(),true));
     const std::size_t workerCount=std::min(kMeshWorkerCount,dirtyMeshCount);
