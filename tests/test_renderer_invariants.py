@@ -18,7 +18,8 @@ def test_lod_is_optional_and_never_replaces_voxel_terrain():
     assert "bool lodEnabled = false" in WORLD_H
     assert "result.lod = SelectChunkLod" in WORLD
     assert "if (result.lod >= 1 && def->shape == BlockShape::CrossPlant) continue;" in WORLD
-    assert "if (result.lod >= 2 && def->shape == BlockShape::Thin) continue;" in WORLD
+    assert "IsLodDecorativeThin(*def)" in WORLD
+    assert 'key == "waterlily" || key == "end_rod"' in WORLD
     assert "fluidHeights" not in WORLD
     assert "outerBorder" not in WORLD
     assert "outerBorder" not in WORLD_H
