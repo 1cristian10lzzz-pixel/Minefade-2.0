@@ -175,10 +175,14 @@ void AppendBlockShape(std::vector<WorldVertex>& out, int x, int y, int z,
             ShouldHideFace(block, getBlock(x, y, z - 1))) mask &= static_cast<std::uint8_t>(~(1u << 5u));
         return mask;
     };
-    const auto box = [&](float x0, float y0, float z0, float x1, float y1, float z1,
-                         std::uint8_t mask = 0x3fu) {
+    const auto boxWithMask = [&](float x0, float y0, float z0,
+                                 float x1, float y1, float z1, std::uint8_t mask) {
         AppendBox(out, x0, y0, z0, x1, y1, z1, def,
                   boundaryMask(x0, y0, z0, x1, y1, z1, mask));
+    };
+    const auto box = [&](float x0, float y0, float z0,
+                         float x1, float y1, float z1) {
+        boxWithMask(x0, y0, z0, x1, y1, z1, 0x3fu);
     };
 
     switch (def.shape) {
@@ -194,9 +198,9 @@ void AppendBlockShape(std::vector<WorldVertex>& out, int x, int y, int z,
             // Build the stair as two joined volumes, but never emit their
             // coincident internal top/bottom faces. The lower tread is exposed
             // only in front of the upper half.
-            box(fx, fy, fz, fx + 1.0f, fy + 0.5f, fz + 1.0f,
+            boxWithMask(fx, fy, fz, fx + 1.0f, fy + 0.5f, fz + 1.0f,
                 static_cast<std::uint8_t>(0x3fu & ~(1u << 2u)));
-            box(fx, fy + 0.5f, fz + 0.5f, fx + 1.0f, fy + 1.0f, fz + 1.0f,
+            boxWithMask(fx, fy + 0.5f, fz + 0.5f, fx + 1.0f, fy + 1.0f, fz + 1.0f,
                 static_cast<std::uint8_t>(0x3fu & ~(1u << 3u)));
             const float treadY = fy + 0.5f;
             const std::array<Vec3, 4> tread{{
@@ -228,9 +232,9 @@ void AppendBlockShape(std::vector<WorldVertex>& out, int x, int y, int z,
             return;
         case BlockShape::Pane:
             // Remove the four hidden faces where the two pane bars intersect.
-            box(fx + 0.43f, fy, fz, fx + 0.57f, fy + 1.0f, fz + 1.0f,
+            boxWithMask(fx + 0.43f, fy, fz, fx + 0.57f, fy + 1.0f, fz + 1.0f,
                 static_cast<std::uint8_t>(0x3fu & ~(1u << 0u) & ~(1u << 1u)));
-            box(fx, fy, fz + 0.43f, fx + 1.0f, fy + 1.0f, fz + 0.57f,
+            boxWithMask(fx, fy, fz + 0.43f, fx + 1.0f, fy + 1.0f, fz + 0.57f,
                 static_cast<std::uint8_t>(0x3fu & ~(1u << 4u) & ~(1u << 5u)));
             return;
         case BlockShape::Fence:
