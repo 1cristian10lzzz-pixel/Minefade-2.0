@@ -247,6 +247,37 @@ int main() {
     assert(greedyOpaque.size() >= 36u);
     assert(greedyRanges[0].revision > 0u);
 
+    // Two solid blocks touching across a chunk seam must share no internal
+    // face. Removing one block must expose exactly the neighbour's missing face.
+    VoxelWorld seamWorld(0x5345414du);
+    seamWorld.GenerateAround(8, 8, 1);
+    assert(seamWorld.SetBlock(15, 80, 8, BlockId::Air));
+    assert(seamWorld.SetBlock(16, 80, 8, BlockId::Air));
+    assert(seamWorld.SetBlock(15, 80, 8, BlockId::Stone));
+    assert(seamWorld.SetBlock(16, 80, 8, BlockId::Stone));
+    std::vector<WorldVertex> seamMesh;
+    std::vector<ChunkMeshRange> seamRanges;
+    seamWorld.BuildMesh(seamMesh, 8, 8, 1, nullptr, &seamRanges);
+    const auto hasVerticalFaceAt = [](const std::vector<WorldVertex>& vertices,
+                                      float x, float minY, float maxY, float normalX) {
+        for (std::size_t i = 0; i + 2u < vertices.size(); i += 3u) {
+            const WorldVertex& a = vertices[i];
+            const WorldVertex& b = vertices[i + 1u];
+            const WorldVertex& c = vertices[i + 2u];
+            if (std::abs(a.x - x) < 0.001f && std::abs(b.x - x) < 0.001f &&
+                std::abs(c.x - x) < 0.001f && a.nx * normalX > 0.9f &&
+                b.nx * normalX > 0.9f && c.nx * normalX > 0.9f &&
+                a.y >= minY && a.y <= maxY && b.y >= minY && b.y <= maxY &&
+                c.y >= minY && c.y <= maxY) return true;
+        }
+        return false;
+    };
+    assert(!hasVerticalFaceAt(seamMesh, 16.0f, 80.0f, 81.0f, 1.0f));
+    assert(!hasVerticalFaceAt(seamMesh, 16.0f, 80.0f, 81.0f, -1.0f));
+    assert(seamWorld.SetBlock(16, 80, 8, BlockId::Air));
+    seamWorld.BuildMesh(seamMesh, 8, 8, 1, nullptr, &seamRanges);
+    assert(hasVerticalFaceAt(seamMesh, 16.0f, 80.0f, 81.0f, 1.0f));
+
     // A second mesh collection without world edits must reuse every cached
     // chunk revision, including the visible outer border (the old renderer
     // rebuilt that ring unconditionally and stalled exploration).
