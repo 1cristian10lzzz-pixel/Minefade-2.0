@@ -54,7 +54,7 @@ public:
     void SetMinimapShape(int shape);
     std::uint32_t ConsumeSoundEvents();
     void SetMultiplayerMode(bool enabled, int playerSlot);
-    void SetGraphicsOptions(int quality, int renderDistanceChunks, bool waterWaves, float fieldOfView, bool contactShadows);
+    void SetGraphicsOptions(int quality, int renderDistanceChunks, bool waterWaves, float fieldOfView, bool contactShadows, bool lodEnabled);
     void SetShaderOptions(bool lavaAnimations, bool leafWind, float leafWindStrength);
     void SetInputOptions(float sensitivityX, float sensitivityY, float joystickDeadzone, bool invertLookY, bool leftHanded, int controlMode, bool autoJump);
     void SetHudOptions(bool showStats);
@@ -193,6 +193,8 @@ private:
     float pendingFieldOfView_{68.0f};
     bool contactShadows_{true};
     bool pendingContactShadows_{true};
+    bool lodEnabled_{true};
+    bool pendingLodEnabled_{true};
     float lookSensitivityX_{1.0f};
     float pendingLookSensitivityX_{1.0f};
     float lookSensitivityY_{1.0f};
