@@ -13,13 +13,18 @@ RENDERER_H = (CPP / "render/WorldMeshRenderer.h").read_text(encoding="utf-8")
 CMAKE = (CPP / "CMakeLists.txt").read_text(encoding="utf-8")
 
 
-def test_all_visible_chunks_use_full_voxel_geometry_without_regional_lod():
-    assert "constexpr int expectedLod = 0;" in WORLD
-    assert "result.lod = 0;" in WORLD
-    assert "if (result.lod >= 2)" not in WORLD
+def test_lod_is_optional_and_never_replaces_voxel_terrain():
+    assert "SelectChunkLod" in WORLD
+    assert "bool lodEnabled = false" in WORLD_H
+    assert "result.lod = SelectChunkLod" in WORLD
+    assert "if (result.lod >= 1 && def->shape == BlockShape::CrossPlant) continue;" in WORLD
+    assert "if (result.lod >= 2 && def->shape == BlockShape::Thin) continue;" in WORLD
     assert "fluidHeights" not in WORLD
     assert "outerBorder" not in WORLD
     assert "outerBorder" not in WORLD_H
+    assert "lod_enabled" in (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeHomeScreen.java").read_text(encoding="utf-8")
+    assert "lodEnabled" in (ROOT / "app/src/main/java/com/minefade/nativeengine/MinefadeSurfaceView.java").read_text(encoding="utf-8")
+    assert "bool lodEnabled" in ENGINE_H
 
 
 def test_terrain_gpu_resources_are_incremental_per_chunk():
@@ -29,7 +34,7 @@ def test_terrain_gpu_resources_are_incremental_per_chunk():
     assert "worldRenderer_.Sync(worldChunkViews_, player_.CameraPosition(),\n                             uploadBudget, byteBudget, timeBudgetMs)" in ENGINE
     assert "world_.GetChunkMeshViews(centerX, centerZ, renderDistanceChunks_, worldChunkViews_)" in ENGINE
     assert "world_.BuildMesh(meshBuildScratch_" in ENGINE
-    assert "1u, false);" in ENGINE
+    assert "1u, false, lodEnabled_);" in ENGINE
     assert "existing->second.revision == view.revision" in RENDERER
     assert "const std::vector<ChunkMeshView>& chunkViews" in RENDERER_H
     assert "const std::vector<WorldVertex>* opaque" in WORLD_H
@@ -65,7 +70,7 @@ def test_chunk_mesh_work_is_budgeted_and_nearby_first():
     assert "return distanceA < distanceB;" in WORLD
     assert "bool VoxelWorld::HasPendingMeshBuild" in WORLD
     assert "constexpr float kChunkMeshInterval = 1.0f / 30.0f;" in ENGINE
-    assert "world_.HasPendingMeshBuild(meshCenterX, meshCenterZ, renderDistanceChunks_)" in ENGINE
+    assert "world_.HasPendingMeshBuild(meshCenterX, meshCenterZ, renderDistanceChunks_, lodEnabled_)" in ENGINE
     assert "worldChunkViews_)" in ENGINE
     assert "collectMergedMesh" in WORLD
     assert "if (!collectMergedMesh) return;" in WORLD
