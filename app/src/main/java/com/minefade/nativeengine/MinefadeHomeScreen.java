@@ -1818,6 +1818,8 @@ public final class MinefadeHomeScreen extends FrameLayout {
                         "field_of_view", 60, 100, 68, "°"));
                 settingsCards.add(settingSwitch("Sombras de contacto", "Oscurecimiento suave bajo jugador y criaturas.",
                         "contact_shadows", true));
+                settingsCards.add(settingSwitch("LOD (nivel de detalle)", "Reduce detalles decorativos a distancia para mejorar FPS y memoria. Conserva terreno, cuevas, estructuras y agua. Puedes desactivarlo para ver todos los detalles.",
+                        "lod_enabled", true));
                 break;
         }
         addSettingsGrid(content, settingsCards);
