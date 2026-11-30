@@ -1147,7 +1147,7 @@ bool Engine::Initialise(float displayDensity, const std::uint8_t* atlasPixels,
     }
     // Build the spawn chunk synchronously so the first world frame contains terrain.
     world_.BuildMesh(meshBuildScratch_, static_cast<int>(std::floor(player_.position.x)),
-        static_cast<int>(std::floor(player_.position.z)), 0, nullptr, nullptr, 0u, false);
+        static_cast<int>(std::floor(player_.position.z)), 0, nullptr, nullptr, 0u, false, lodEnabled_);
     UploadWorldMesh();
     UploadTransparentWorldMesh();
     RebuildEntityMesh();
@@ -1399,7 +1399,7 @@ void Engine::RebuildWorldMesh() {
     const auto buildStart = std::chrono::steady_clock::now();
     world_.BuildMesh(meshBuildScratch_, static_cast<int>(std::floor(player_.position.x)),
                      static_cast<int>(std::floor(player_.position.z)),
-                     renderDistanceChunks_, nullptr, nullptr, 1u, false);
+                     renderDistanceChunks_, nullptr, nullptr, 1u, false, lodEnabled_);
     lastMeshBuildMs_ = std::chrono::duration<float, std::milli>(
         std::chrono::steady_clock::now() - buildStart).count();
 }
@@ -1946,7 +1946,7 @@ void Engine::Render() {
         const int meshCenterX = static_cast<int>(std::floor(player_.position.x));
         const int meshCenterZ = static_cast<int>(std::floor(player_.position.z));
         if (chunkMeshAccumulator_ >= kChunkMeshInterval) {
-            if (world_.HasPendingMeshBuild(meshCenterX, meshCenterZ, renderDistanceChunks_)) {
+            if (world_.HasPendingMeshBuild(meshCenterX, meshCenterZ, renderDistanceChunks_, lodEnabled_)) {
                 RebuildWorldMesh();
             }
             // Drain deferred GPU work even when the CPU mesh queue is already clean.
@@ -4942,17 +4942,19 @@ void Engine::SetMultiplayerMode(bool enabled, int playerSlot) {
 }
 
 void Engine::SetGraphicsOptions(int quality,int renderDistanceChunks,bool waterWaves,
-                                 float fieldOfView,bool contactShadows) {
+                                 float fieldOfView,bool contactShadows,bool lodEnabled) {
     pendingGraphicsQuality_=std::clamp(quality,0,2);
     pendingRenderDistanceChunks_=std::clamp(renderDistanceChunks,1,3);
     pendingWaterWaves_=waterWaves;
     pendingFieldOfView_=std::clamp(fieldOfView,60.0f,100.0f);
     pendingContactShadows_=contactShadows;
+    pendingLodEnabled_=lodEnabled;
     graphicsQuality_=pendingGraphicsQuality_;
     renderDistanceChunks_=pendingRenderDistanceChunks_;
     waterWaves_=pendingWaterWaves_;
     fieldOfView_=pendingFieldOfView_;
     contactShadows_=pendingContactShadows_;
+    lodEnabled_=pendingLodEnabled_;
     if(ready_) {
         player_.SetContactShadows(contactShadows_);
         entities_.SetContactShadows(contactShadows_);
