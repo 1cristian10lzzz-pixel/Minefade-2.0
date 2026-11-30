@@ -2,7 +2,9 @@
 
 Fecha: 30-11-2026  
 Rama: `main`  
-Versión objetivo: 2.4.5 · versionCode 36
+Versión base auditada: 2.4.5 · versionCode 36
+
+La mejora posterior del LOD configurable se registra en el changelog de 2.4.6.
 
 ## Alcance y límites de la revisión
 
