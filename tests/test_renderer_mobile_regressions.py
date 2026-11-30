@@ -54,6 +54,8 @@ def test_unified_dpad_and_minimap_shape_are_connected():
     assert "state.movementPad = true;" in ENGINE
     assert "UpdateTouchMovement();" in ENGINE
     assert 'AttachAction("chat", "chat")' in rml
+    assert 'AttachAction("toggle-lod", "toggle-lod")' in rml
+    assert 'action == "toggle-lod"' in ENGINE
     assert '"minimap_shape"' in home
     assert 'settingChoice("Tipo de controles"' not in home
 
