@@ -1,4 +1,5 @@
 #include "VoxelWorld.h"
+#include "minefade_core.h"
 #include "../mods/ModContentRegistry.h"
 
 #include <algorithm>
@@ -1303,6 +1304,55 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
         result.lod = SelectChunkLod(chunk.x, chunk.z,
             centerChunkX, centerChunkZ, lodEnabled);
 
+        // Rust Render 2.0 owns opaque-cube greedy meshing. The C++ implementation
+        // remains as a safe fallback until Android device regression is complete.
+        bool rustMeshBuilt = false;
+        constexpr int kRustHaloSize = VoxelWorld::kChunkSize + 2;
+        constexpr std::size_t kRustHaloLength = static_cast<std::size_t>(
+            kRustHaloSize * VoxelWorld::kWorldHeight * kRustHaloSize);
+        std::vector<std::uint16_t> rustHalo(kRustHaloLength, 0u);
+        for (int y = 0; y < kWorldHeight; ++y) {
+            for (int z = -1; z <= kChunkSize; ++z) {
+                for (int x = -1; x <= kChunkSize; ++x) {
+                    const std::size_t index = (static_cast<std::size_t>(y) * kRustHaloSize +
+                        static_cast<std::size_t>(z + 1)) * kRustHaloSize +
+                        static_cast<std::size_t>(x + 1);
+                    rustHalo[index] = static_cast<std::uint16_t>(
+                        getMeshBlock(baseX + x, y, baseZ + z));
+                }
+            }
+        }
+        std::set<std::uint16_t> rustBlockIds(rustHalo.begin(), rustHalo.end());
+        std::vector<MfRenderBlockInfo> rustDefinitions;
+        rustDefinitions.reserve(rustBlockIds.size());
+        for (const std::uint16_t rawId : rustBlockIds) {
+            const BlockDefinition* definition = GetBlockDefinition(static_cast<BlockId>(rawId));
+            if (definition == nullptr) continue;
+            const bool opaqueCube = definition->shape == BlockShape::Cube &&
+                (definition->flags & BlockOpaque) != 0u &&
+                (definition->flags & (BlockTransparent | BlockFluid)) == 0u;
+            const bool transparent = (definition->flags & (BlockTransparent | BlockFluid)) != 0u;
+            rustDefinitions.push_back({rawId,
+                static_cast<std::uint16_t>((opaqueCube ? 1u : 0u) | (transparent ? 2u : 0u)),
+                definition->tileTop, definition->tileSide, definition->tileBottom});
+        }
+        MfRenderMeshBuffer rustMesh{};
+        if (minefade_render_build_opaque_mesh(rustHalo.data(), rustHalo.size(),
+                rustDefinitions.data(), rustDefinitions.size(), chunk.x, chunk.z, &rustMesh) != 0u &&
+                (rustMesh.length == 0u || rustMesh.vertices != nullptr)) {
+            static_assert(sizeof(WorldVertex) == sizeof(MfRenderVertex),
+                          "Rust/C++ world vertex layouts must remain identical");
+            if (rustMesh.length > 0u) {
+                const auto* first = reinterpret_cast<const WorldVertex*>(rustMesh.vertices);
+                result.opaque.insert(result.opaque.end(), first, first + rustMesh.length);
+            }
+            minefade_render_free_mesh(&rustMesh);
+            rustMeshBuilt = true;
+        } else {
+            minefade_render_free_mesh(&rustMesh);
+        }
+
+        if (!rustMeshBuilt) {
         struct FaceCell { std::uint16_t tile{0}; bool visible{false}; };
         const auto coordinates = [&](int face,int slice,int u,int v) {
             if (face<=1) return std::array<int,3>{{slice,u,v}};
@@ -1406,6 +1456,8 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                     }
                 }
             }
+        }
+
         }
 
         // Non-cube geometry and transparent cube surfaces retain their original
