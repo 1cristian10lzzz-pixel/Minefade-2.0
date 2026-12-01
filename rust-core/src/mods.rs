@@ -119,7 +119,7 @@ mod tests {
         assert!(!validate_mod_data(b"id=fauna_pack\nname=Fauna\nversion=1\nenabled=false\nspawn.sheep=25\n"));
     }
     #[test] fn accepts_unicode_names_with_java_compatible_length_counting() {
-        let data = "id=fauna_pack\\nname=🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉\\nversion=1\\nenabled=false\\n";
+        let data = "id=fauna_pack\nname=🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉\nversion=1\nenabled=false\n";
         assert!(validate_mod_data(data.as_bytes()));
     }
     #[test] fn compares_semantic_numeric_versions() {
