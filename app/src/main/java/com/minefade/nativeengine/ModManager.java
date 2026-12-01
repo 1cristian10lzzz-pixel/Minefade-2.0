@@ -1174,6 +1174,10 @@ public final class ModManager {
 
     private ModInfo read(File file) {
         if (file == null || !file.isFile() || file.length() <= 0L || file.length() > 32768L) return null;
+        try {
+            Boolean rustValid = RustSubsystemBridge.validateModData(readBoundedFile(file, 32768));
+            if (Boolean.FALSE.equals(rustValid)) return null;
+        } catch (Exception invalid) { return null; }
         Map<String,String> values = new LinkedHashMap<>();
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                 new java.io.FileInputStream(file), StandardCharsets.UTF_8))) {
@@ -1256,8 +1260,10 @@ public final class ModManager {
                 for (ModInfo candidate : listMods()) if (candidate.id.equals(id)) { installed = candidate; break; }
                 if (installed == null || !installed.enabled)
                     return info.name + " necesita el mod " + id + " activo.";
-                if (isSemanticVersion(minimum) && isSemanticVersion(installed.version)
-                        && compareVersions(installed.version, minimum) < 0)
+                int versionOrder = RustSubsystemBridge.compareVersions(installed.version, minimum);
+                if (versionOrder == -2 && isSemanticVersion(minimum) && isSemanticVersion(installed.version))
+                    versionOrder = compareVersions(installed.version, minimum);
+                if (versionOrder != -2 && versionOrder < 0)
                     return info.name + " necesita " + id + " versión " + minimum + " o superior.";
             }
         } catch (Exception error) {
