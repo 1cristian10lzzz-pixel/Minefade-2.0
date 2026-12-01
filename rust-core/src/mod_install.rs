@@ -145,13 +145,13 @@ fn validate_manifest(manifest_bytes: &[u8], entries: &BTreeMap<String, Vec<u8>>,
     if payload_id != id || payload_name != name { return Err(InstallError::InvalidPayload); }
 
     if format == 2 {
-        if object.len() != 8 || entries.len() != 1 { return Err(InstallError::InvalidManifest); }
+        if manifest_bytes.len() > 8192 || object.len() != 8 || entries.len() != 1 { return Err(InstallError::InvalidManifest); }
         let expected = json_string(&manifest, "sha256")?;
         if expected.len() != 64 || expected != sha256_hex(gameplay) {
             return Err(InstallError::InvalidPayload);
         }
     } else {
-        if object.len() != 11 && object.len() != 12 { return Err(InstallError::InvalidManifest); }
+        if object.len() != 11 && object.len() != 12 || json_string(&manifest, "description")?.encode_utf16().count() > 512 { return Err(InstallError::InvalidManifest); }
         let files = manifest.get("files").and_then(Value::as_object).ok_or(InstallError::InvalidManifest)?;
         if files.is_empty() || files.len() > 256 || files.len() != entries.len() {
             return Err(InstallError::InvalidManifest);
