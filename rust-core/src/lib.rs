@@ -11,8 +11,7 @@ pub mod runtime;
 pub mod mods;
 pub mod lan;
 
-use core::ffi::CStr;
-use core::os::raw::c_char;
+use core::ffi::{CStr, c_char};
 
 #[no_mangle]
 pub unsafe extern "C" fn minefade_mod_validate(data: *const u8, length: usize) -> u8 {
