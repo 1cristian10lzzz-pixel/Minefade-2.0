@@ -44,6 +44,19 @@ def test_block_edits_advance_revision_only_when_the_value_changes():
     assert "std::uint64_t revision{1};" in WORLD_H
 
 
+
+def test_dirty_meshes_are_not_drawn_and_failed_gpu_replacements_retire_old_geometry():
+    views = WORLD[WORLD.index("void VoxelWorld::GetChunkMeshViews"):
+                  WORLD.index("std::size_t VoxelWorld::CountNonAirBlocks")]
+    assert "dirtyChunkMeshes_.find(entry.first) != dirtyChunkMeshes_.end()" in views
+    assert "Never expose a cached mesh" in views
+    assert "const auto stale = chunks_.find(key);" in RENDERER
+    assert "Do not keep drawing the previous revision" in RENDERER
+    smoke = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
+    assert "Dirty CPU cache entries must not be exposed to the GPU view" in smoke
+    assert "cleanViews.size() == 8u" in smoke
+    assert "cleanViews.size() == 9u" in smoke
+
 def test_world_and_mesh_memory_metrics_are_saturating_and_runtime_only():
     assert "ChunkStorageBytes() const noexcept" in WORLD_H
     assert "MeshCacheMemoryBytes() const noexcept" in WORLD_H
@@ -145,6 +158,7 @@ if __name__ == "__main__":
     for check in (
         test_meshing_workers_only_read_frozen_chunk_snapshots,
         test_block_edits_advance_revision_only_when_the_value_changes,
+        test_dirty_meshes_are_not_drawn_and_failed_gpu_replacements_retire_old_geometry,
         test_world_and_mesh_memory_metrics_are_saturating_and_runtime_only,
         test_gpu_upload_budget_and_dynamic_vbo_reuse_are_wired,
         test_gpu_byte_limits_and_timing_are_passed_from_android_engine,
