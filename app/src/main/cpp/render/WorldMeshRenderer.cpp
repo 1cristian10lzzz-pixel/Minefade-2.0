@@ -220,6 +220,18 @@ bool WorldMeshRenderer::Sync(const std::vector<ChunkMeshView>& chunkViews,
                         staged.opaqueCapacityBytes, staged.opaqueCount);
             ReleasePass(staged.transparentVao, staged.transparentVbo,
                         staged.transparentCapacityBytes, staged.transparentCount);
+            // Do not keep drawing the previous revision when its replacement
+            // failed. That would make removed blocks reappear as stale GPU faces.
+            // The next Sync call will retry because no resident revision remains.
+            const auto stale = chunks_.find(key);
+            if (stale != chunks_.end()) {
+                GpuChunk& previous = stale->second;
+                ReleasePass(previous.opaqueVao, previous.opaqueVbo,
+                            previous.opaqueCapacityBytes, previous.opaqueCount);
+                ReleasePass(previous.transparentVao, previous.transparentVbo,
+                            previous.transparentCapacityBytes, previous.transparentCount);
+                chunks_.erase(stale);
+            }
             success = false;
             continue;
         }
