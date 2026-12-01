@@ -363,6 +363,151 @@ mod tests {
         assert_eq!(mesh.len(), 30, "opaque neighbor in halo hides the shared chunk-edge face");
     }
 
+
+    fn face_oracle(halo: &[u16], opaque_ids: &[u16]) -> std::collections::HashSet<(u8, i32, i32, i32)> {
+        let mut faces = std::collections::HashSet::new();
+        let is_opaque = |id: u16| opaque_ids.contains(&id);
+        let read = |x: i32, y: i32, z: i32| -> u16 {
+            if y < 0 || y >= MESH_WORLD_HEIGHT as i32 || x < -1 || x > 16 || z < -1 || z > 16 {
+                return 0;
+            }
+            halo[(y as usize * MESH_HALO_SIZE + (z + 1) as usize) * MESH_HALO_SIZE
+                + (x + 1) as usize]
+        };
+        let dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+        for y in 0..MESH_WORLD_HEIGHT as i32 {
+            for z in 0..16 {
+                for x in 0..16 {
+                    let id = read(x, y, z);
+                    if !is_opaque(id) { continue; }
+                    for face in 0..6usize {
+                        let d = dirs[face];
+                        if is_opaque(read(x+d[0], y+d[1], z+d[2])) { continue; }
+                        let key = match face {
+                            0 => (face as u8, x+1, y, z),
+                            1 => (face as u8, x, y, z),
+                            2 => (face as u8, y+1, x, z),
+                            3 => (face as u8, y, x, z),
+                            4 => (face as u8, z+1, x, y),
+                            _ => (face as u8, z, x, y),
+                        };
+                        faces.insert(key);
+                    }
+                }
+            }
+        }
+        faces
+    }
+
+    fn emitted_unit_faces(mesh: &[MfRenderVertex]) -> std::collections::HashSet<(u8, i32, i32, i32)> {
+        use std::collections::HashSet;
+        assert_eq!(mesh.len() % 6, 0, "each emitted quad must contain two triangles");
+        let mut faces = HashSet::new();
+        let mut emitted = 0usize;
+        for quad in mesh.chunks_exact(6) {
+            let p = [
+                [quad[0].x, quad[0].y, quad[0].z],
+                [quad[1].x, quad[1].y, quad[1].z],
+                [quad[2].x, quad[2].y, quad[2].z],
+                [quad[5].x, quad[5].y, quad[5].z],
+            ];
+            let ab = [p[1][0]-p[0][0], p[1][1]-p[0][1], p[1][2]-p[0][2]];
+            let ac = [p[2][0]-p[0][0], p[2][1]-p[0][1], p[2][2]-p[0][2]];
+            let n = [ab[1]*ac[2]-ab[2]*ac[1], ab[2]*ac[0]-ab[0]*ac[2], ab[0]*ac[1]-ab[1]*ac[0]];
+            let axis = if n[0].abs() > 0.5 { 0 } else if n[1].abs() > 0.5 { 1 } else { 2 };
+            let sign = if n[axis] > 0.0 { 1.0 } else { -1.0 };
+            let face = match (axis, sign > 0.0) {
+                (0, true) => 0u8, (0, false) => 1u8,
+                (1, true) => 2u8, (1, false) => 3u8,
+                (2, true) => 4u8, _ => 5u8,
+            };
+            let plane = p.iter().map(|v| v[axis]).sum::<f32>() / 4.0;
+            let plane = plane.round() as i32;
+            let (u_axis, v_axis) = match axis { 0 => (1usize,2usize), 1 => (0usize,2usize), _ => (0usize,1usize) };
+            let min_u = p.iter().map(|v| v[u_axis]).fold(f32::INFINITY, f32::min).round() as i32;
+            let max_u = p.iter().map(|v| v[u_axis]).fold(f32::NEG_INFINITY, f32::max).round() as i32;
+            let min_v = p.iter().map(|v| v[v_axis]).fold(f32::INFINITY, f32::min).round() as i32;
+            let max_v = p.iter().map(|v| v[v_axis]).fold(f32::NEG_INFINITY, f32::max).round() as i32;
+            assert!(max_u > min_u && max_v > min_v, "degenerate greedy quad");
+            for u in min_u..max_u {
+                for v in min_v..max_v {
+                    assert!(faces.insert((face, plane, u, v)), "duplicate emitted face");
+                    emitted += 1;
+                }
+            }
+        }
+        assert_eq!(emitted, faces.len(), "greedy rectangles must not overlap");
+        faces
+    }
+
+    #[test]
+    fn greedy_mesh_matches_face_oracle_for_full_solid_column() {
+        let mut halo = empty_halo();
+        for y in 0..MESH_WORLD_HEIGHT {
+            for z in 0..16 {
+                for x in 0..16 {
+                    set_halo(&mut halo, x, y, z, 1);
+                }
+            }
+        }
+        let defs = [MfRenderBlockInfo { id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9 }];
+        let mesh = build_opaque_chunk_mesh(&halo, &defs, 0, 0);
+        let expected = face_oracle(&halo, &[1]);
+        assert_eq!(emitted_unit_faces(&mesh), expected);
+        assert_eq!(mesh.len(), 36, "a uniform solid column should collapse to six quads");
+    }
+
+    #[test]
+    fn greedy_mesh_matches_face_oracle_for_deterministic_mixed_chunks() {
+        let mut halo = empty_halo();
+        let mut state = 0xC001D00Du32;
+        for y in 0..MESH_WORLD_HEIGHT {
+            for z in 0..16 {
+                for x in 0..16 {
+                    state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+                    if (state >> 28) < 5 {
+                        set_halo(&mut halo, x, y, z, if state & 1 == 0 { 1 } else { 2 });
+                    }
+                }
+            }
+        }
+        // Add occupied voxels to every side of the one-cell halo. They must
+        // hide only the matching boundary faces, never faces deeper in the chunk.
+        for y in [0usize, 1, 47, 95] {
+            for k in 0..16 {
+                set_halo(&mut halo, -1, y, k, 2);
+                set_halo(&mut halo, 16, y, k, 1);
+                set_halo(&mut halo, k, y, -1, 1);
+                set_halo(&mut halo, k, y, 16, 2);
+            }
+        }
+        let defs = [
+            MfRenderBlockInfo { id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9 },
+            MfRenderBlockInfo { id: 2, flags: 1, tile_top: 17, tile_side: 18, tile_bottom: 19 },
+        ];
+        let mesh = build_opaque_chunk_mesh(&halo, &defs, -3, 5);
+        let expected = face_oracle(&halo, &[1, 2]);
+        assert_eq!(emitted_unit_faces(&mesh), expected);
+    }
+
+    #[test]
+    fn greedy_mesh_rebuilds_cavity_faces_without_leaking_internal_surfaces() {
+        let mut halo = empty_halo();
+        for y in 10..13 {
+            for z in 4..7 {
+                for x in 4..7 {
+                    set_halo(&mut halo, x, y, z, 1);
+                }
+            }
+        }
+        set_halo(&mut halo, 5, 11, 5, 0);
+        let defs = [MfRenderBlockInfo { id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9 }];
+        let mesh = build_opaque_chunk_mesh(&halo, &defs, 0, 0);
+        let expected = face_oracle(&halo, &[1]);
+        assert_eq!(emitted_unit_faces(&mesh), expected);
+        assert_eq!(expected.len(), 60, "3x3x3 shell with a one-block cavity exposes 60 unit faces");
+    }
+
     #[test]
     fn accepts_inside_and_intersecting_bounds() {
         let f = cube_frustum();
