@@ -17,6 +17,14 @@ Mover lógica determinista y sensible a validación desde Java al núcleo Rust s
 - Rust realiza la interpolación de posiciones y la ruta angular más corta para el yaw.
 - Java mantiene por ahora las adaptaciones Android necesarias: NSD/mDNS, permisos/multicast lock, ciclo de vida, sockets TCP, callbacks UI y transporte de mensajes.
 
+### Instalación de paquetes MFMod v2/v3 en Rust (validación pendiente)
+- Android SAF lee el archivo seleccionado con un límite de 20 MiB y entrega los bytes a Rust.
+- Rust abre el ZIP, limita entradas y expansión total, rechaza rutas absolutas/traversal, entradas duplicadas y symlinks.
+- Valida manifiestos v2/v3, compatibilidad de versión del motor, SHA-256, lista de archivos, capacidades, dependencias y conflictos.
+- Escribe en un directorio temporal, sincroniza los archivos y publica el paquete mediante renombrado atómico.
+- Java vuelve a validar el contenido MFMod v3 y sus definiciones antes de mostrarlo al jugador.
+- Las implementaciones Java anteriores se conservan como fallback si la biblioteca nativa no está disponible.
+
 ### Grafo de dependencias y conflictos (bloque siguiente)
 - Rust recibe registros acotados de mods, dependencias y conflictos y calcula un orden topológico determinista.
 - Detecta IDs duplicados, dependencias ausentes/desactivadas, versiones mínimas no satisfechas, conflictos declarados y ciclos.
@@ -39,7 +47,7 @@ Mover lógica determinista y sensible a validación desde Java al núcleo Rust s
 
 ## Pendiente para completar este bloque de fase 2
 1. Migrar a Rust el grafo completo de dependencias, conflictos y orden de activación a partir de manifiestos v2/v3.
-2. Mover importación, extracción ZIP segura, hashes SHA-256, instalación transaccional, actualización y eliminación de mods a Rust; Android SAF solo entregará los bytes/descriptor.
+2. Completar la validación CI de la nueva instalación Rust, migrar también actualización/eliminación y cubrir ZIPs corruptos, duplicados, symlinks y bombas de expansión con pruebas automatizadas.
 3. Migrar el transporte TCP, el protocolo de mensajes, la cola de eventos y las sesiones LAN a Rust. Android NSD/mDNS seguirá siendo un adaptador del sistema.
 4. Añadir pruebas instrumentadas Android para dos dispositivos/emuladores, reconexión, desconexión, pérdida de paquetes y modificaciones simultáneas.
 5. Validar compilación y APK ARM64/ARMv7; probar instalación, arranque y sesiones reales antes de marcar el bloque como terminado.
