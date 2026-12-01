@@ -19,12 +19,6 @@ fn supported_key(key: &str) -> bool {
         "mining.speed")
 }
 
-fn valid_id(value: &str) -> bool {
-    let bytes = value.as_bytes();
-    (2..=64).contains(&bytes.len())
-        && bytes[0].is_ascii_lowercase() || false
-}
-
 fn id_is_valid(value: &str) -> bool {
     let bytes = value.as_bytes();
     if !(2..=64).contains(&bytes.len()) || !bytes[0].is_ascii_lowercase() && !bytes[0].is_ascii_digit() {
