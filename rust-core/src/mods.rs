@@ -83,23 +83,24 @@ pub fn validate_mod_data(bytes: &[u8]) -> bool {
 
 /// Numeric dotted versions only; returns None for malformed or oversized input.
 pub fn compare_versions(left: &str, right: &str) -> Option<i32> {
-    fn parse(value: &str) -> Option<Vec<u32>> {
-        if value.is_empty() || value.len() > 48 { return None; }
-        let mut parts = Vec::new();
-        for item in value.split('.') {
-            if item.is_empty() || item.len() > 9 || !item.bytes().all(|b| b.is_ascii_digit()) { return None; }
-            parts.push(item.parse::<u32>().ok()?);
-            if parts.len() > 4 { return None; }
+    fn parse(value: &str) -> Option<[u16; 3]> {
+        let mut parts = value.split('.');
+        let mut result = [0u16; 3];
+        for slot in &mut result {
+            let item = parts.next()?;
+            if item.is_empty() || item.len() > 3 || !item.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            *slot = item.parse::<u16>().ok()?;
         }
-        Some(parts)
+        if parts.next().is_some() { return None; }
+        Some(result)
     }
     let a = parse(left)?;
     let b = parse(right)?;
-    for i in 0..a.len().max(b.len()) {
-        let av = *a.get(i).unwrap_or(&0);
-        let bv = *b.get(i).unwrap_or(&0);
-        if av < bv { return Some(-1); }
-        if av > bv { return Some(1); }
+    for i in 0..3 {
+        if a[i] < b[i] { return Some(-1); }
+        if a[i] > b[i] { return Some(1); }
     }
     Some(0)
 }
@@ -119,7 +120,8 @@ mod tests {
     }
     #[test] fn compares_semantic_numeric_versions() {
         assert_eq!(compare_versions("1.10.0", "1.9.9"), Some(1));
-        assert_eq!(compare_versions("2.0", "2.0.0"), Some(0));
+        assert_eq!(compare_versions("2.0.0", "2.0.0"), Some(0));
+        assert_eq!(compare_versions("2.0", "2.0.0"), None);
         assert_eq!(compare_versions("1.x", "1.0"), None);
     }
 }
