@@ -103,6 +103,211 @@ pub unsafe fn render_aabb_visible_ffi(
     aabb_visible(bounds, &extracted, frustum_valid != 0, margin) as u8
 }
 
+
+const MESH_CHUNK_SIZE: usize = 16;
+const MESH_WORLD_HEIGHT: usize = 96;
+const MESH_HALO_SIZE: usize = 18;
+const MESH_HALO_LEN: usize = MESH_HALO_SIZE * MESH_WORLD_HEIGHT * MESH_HALO_SIZE;
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MfRenderBlockInfo {
+    pub id: u16,
+    // bit 0: complete opaque cube; bit 1: transparent/fluid
+    pub flags: u16,
+    pub tile_top: u16,
+    pub tile_side: u16,
+    pub tile_bottom: u16,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MfRenderVertex {
+    pub x: f32, pub y: f32, pub z: f32,
+    pub nx: f32, pub ny: f32, pub nz: f32,
+    pub r: f32, pub g: f32, pub b: f32,
+    pub u: f32, pub v: f32, pub atlas_tile: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct MfRenderMeshBuffer {
+    pub vertices: *mut MfRenderVertex,
+    pub length: usize,
+    pub capacity: usize,
+}
+
+impl Default for MfRenderMeshBuffer {
+    fn default() -> Self { Self { vertices: core::ptr::null_mut(), length: 0, capacity: 0 } }
+}
+
+fn mesh_face_shade(face: usize) -> [f32; 3] {
+    match face {
+        2 => [1.0, 1.0, 1.0],
+        3 => [0.88, 0.88, 0.88],
+        0 | 1 => [0.94, 0.94, 0.94],
+        _ => [0.97, 0.97, 0.97],
+    }
+}
+
+fn mesh_add_face(out: &mut Vec<MfRenderVertex>, p: [[f32; 3]; 4],
+                 color: [f32; 3], tile: u16, repeat_u: f32, repeat_v: f32) {
+    let ab = [p[1][0]-p[0][0], p[1][1]-p[0][1], p[1][2]-p[0][2]];
+    let ac = [p[2][0]-p[0][0], p[2][1]-p[0][1], p[2][2]-p[0][2]];
+    let cross = [ab[1]*ac[2]-ab[2]*ac[1], ab[2]*ac[0]-ab[0]*ac[2], ab[0]*ac[1]-ab[1]*ac[0]];
+    let length = (cross[0]*cross[0]+cross[1]*cross[1]+cross[2]*cross[2]).max(0.0001).sqrt();
+    let normal = [cross[0]/length, cross[1]/length, cross[2]/length];
+    let uv = [[0.0,0.0],[repeat_u,0.0],[repeat_u,repeat_v],[0.0,repeat_v]];
+    for index in [0usize,1,2,0,2,3] {
+        let v = p[index];
+        out.push(MfRenderVertex {
+            x:v[0],y:v[1],z:v[2], nx:normal[0],ny:normal[1],nz:normal[2],
+            r:color[0],g:color[1],b:color[2],u:uv[index][0],v:uv[index][1],
+            atlas_tile:tile as f32,
+        });
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct MeshFaceCell { tile: u16, visible: bool }
+
+fn build_opaque_chunk_mesh(halo: &[u16], definitions: &[MfRenderBlockInfo],
+                           chunk_x: i32, chunk_z: i32) -> Vec<MfRenderVertex> {
+    use std::collections::HashMap;
+    let mut lookup = HashMap::<u16, MfRenderBlockInfo>::with_capacity(definitions.len());
+    for definition in definitions { lookup.insert(definition.id, *definition); }
+    let block_at = |x: i32, y: i32, z: i32| -> u16 {
+        if y < 0 || y >= MESH_WORLD_HEIGHT as i32
+            || x < -1 || x > MESH_CHUNK_SIZE as i32
+            || z < -1 || z > MESH_CHUNK_SIZE as i32 { return 0; }
+        let index = (y as usize * MESH_HALO_SIZE + (z + 1) as usize) * MESH_HALO_SIZE
+            + (x + 1) as usize;
+        halo[index]
+    };
+    let opaque_cube = |id: u16| -> bool {
+        lookup.get(&id).map(|v| v.flags & 1 != 0).unwrap_or(false)
+    };
+    let tile_for = |id: u16, face: usize| -> u16 {
+        lookup.get(&id).map(|v| match face {
+            2 => v.tile_top, 3 => v.tile_bottom, _ => v.tile_side,
+        }).unwrap_or(0)
+    };
+    let mut output = Vec::with_capacity(4096);
+    let base_x = chunk_x * MESH_CHUNK_SIZE as i32;
+    let base_z = chunk_z * MESH_CHUNK_SIZE as i32;
+    let offsets = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+
+    for face in 0..6usize {
+        let (slice_count, mask_u, mask_v) = match face {
+            0 | 1 => (MESH_CHUNK_SIZE, MESH_WORLD_HEIGHT, MESH_CHUNK_SIZE),
+            2 | 3 => (MESH_WORLD_HEIGHT, MESH_CHUNK_SIZE, MESH_CHUNK_SIZE),
+            _ => (MESH_CHUNK_SIZE, MESH_WORLD_HEIGHT, MESH_CHUNK_SIZE),
+        };
+        let mut mask = vec![MeshFaceCell::default(); mask_u * mask_v];
+        for slice in 0..slice_count {
+            mask.fill(MeshFaceCell::default());
+            for u in 0..mask_u {
+                for v in 0..mask_v {
+                    let (x,y,z) = match face {
+                        0 | 1 => (slice as i32, u as i32, v as i32),
+                        2 | 3 => (u as i32, slice as i32, v as i32),
+                        _ => (v as i32, u as i32, slice as i32),
+                    };
+                    let block = block_at(x,y,z);
+                    if block == 0 || !opaque_cube(block) { continue; }
+                    let neighbor = block_at(x + offsets[face][0], y + offsets[face][1], z + offsets[face][2]);
+                    if opaque_cube(neighbor) { continue; }
+                    mask[u * mask_v + v] = MeshFaceCell { tile: tile_for(block, face), visible: true };
+                }
+            }
+            for u in 0..mask_u {
+                for v in 0..mask_v {
+                    let index = u * mask_v + v;
+                    if !mask[index].visible { continue; }
+                    let tile = mask[index].tile;
+                    let mut width = 1usize;
+                    while u + width < mask_u {
+                        let next = mask[(u + width) * mask_v + v];
+                        if !next.visible || next.tile != tile { break; }
+                        width += 1;
+                    }
+                    let mut height = 1usize;
+                    'grow: while v + height < mask_v {
+                        for du in 0..width {
+                            let next = mask[(u + du) * mask_v + v + height];
+                            if !next.visible || next.tile != tile { break 'grow; }
+                        }
+                        height += 1;
+                    }
+                    let (x,y,z) = match face {
+                        0 | 1 => (slice as i32, u as i32, v as i32),
+                        2 | 3 => (u as i32, slice as i32, v as i32),
+                        _ => (v as i32, u as i32, slice as i32),
+                    };
+                    let (p0, axis_u, axis_v) = match face {
+                        0 => ([base_x+x+1,y,base_z+z], [0,1,0], [0,0,1]),
+                        1 => ([base_x+x,y,base_z+z+1], [0,1,0], [0,0,-1]),
+                        2 => ([base_x+x,y+1,base_z+z+1], [1,0,0], [0,0,-1]),
+                        3 => ([base_x+x,y,base_z+z], [1,0,0], [0,0,1]),
+                        4 => ([base_x+x+1,y,base_z+z+1], [0,1,0], [-1,0,0]),
+                        _ => ([base_x+x,y,base_z+z], [0,1,0], [1,0,0]),
+                    };
+                    let p0 = [p0[0] as f32,p0[1] as f32,p0[2] as f32];
+                    let p1 = [p0[0]+axis_u[0] as f32*width as f32,
+                              p0[1]+axis_u[1] as f32*width as f32,
+                              p0[2]+axis_u[2] as f32*width as f32];
+                    let p3 = [p0[0]+axis_v[0] as f32*height as f32,
+                              p0[1]+axis_v[1] as f32*height as f32,
+                              p0[2]+axis_v[2] as f32*height as f32];
+                    let p2 = [p1[0]+axis_v[0] as f32*height as f32,
+                              p1[1]+axis_v[1] as f32*height as f32,
+                              p1[2]+axis_v[2] as f32*height as f32];
+                    mesh_add_face(&mut output, [p0,p1,p2,p3], mesh_face_shade(face),
+                                  tile, width as f32, height as f32);
+                    for du in 0..width {
+                        for dv in 0..height {
+                            mask[(u+du)*mask_v+v+dv].visible = false;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    output
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn minefade_render_build_opaque_mesh(
+    halo: *const u16, halo_length: usize,
+    definitions: *const MfRenderBlockInfo, definition_count: usize,
+    chunk_x: i32, chunk_z: i32, output: *mut MfRenderMeshBuffer,
+) -> u8 {
+    if halo.is_null() || output.is_null() || halo_length != MESH_HALO_LEN
+        || definition_count > 65536 || (definition_count > 0 && definitions.is_null()) {
+        return 0;
+    }
+    let halo = core::slice::from_raw_parts(halo, halo_length);
+    let definitions = if definition_count == 0 { &[] } else {
+        core::slice::from_raw_parts(definitions, definition_count)
+    };
+    let mut vertices = build_opaque_chunk_mesh(halo, definitions, chunk_x, chunk_z);
+    let buffer = output.as_mut().unwrap();
+    buffer.vertices = vertices.as_mut_ptr();
+    buffer.length = vertices.len();
+    buffer.capacity = vertices.capacity();
+    core::mem::forget(vertices);
+    1
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn minefade_render_free_mesh(output: *mut MfRenderMeshBuffer) {
+    let Some(buffer) = output.as_mut() else { return; };
+    if !buffer.vertices.is_null() && buffer.capacity >= buffer.length {
+        drop(Vec::from_raw_parts(buffer.vertices, buffer.length, buffer.capacity));
+    }
+    *buffer = MfRenderMeshBuffer::default();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
