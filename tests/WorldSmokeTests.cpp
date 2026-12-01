@@ -317,6 +317,16 @@ int main() {
     assert(budgetRanges.size() == 9u);
     assert(!budgetWorld.HasPendingMeshBuild(8, 8, 1));
 
+    // Moving the camera replaces the generation request window. In-flight
+    // workers from the old window may finish, but their obsolete chunks must
+    // not be inserted into the active world after the player has moved away.
+    VoxelWorld generationEpochWorld(0x45504f43u);
+    generationEpochWorld.RequestGenerateAround(8, 8, 2);
+    assert(generationEpochWorld.PendingChunkCount() > 0u);
+    generationEpochWorld.RequestGenerateAround(1000, 1000, 0);
+    generationEpochWorld.WaitForChunkGeneration();
+    assert(generationEpochWorld.ChunkCount() == 1u);
+
     VoxelWorld revisionWorld(0x52455631u);
     revisionWorld.GenerateAround(8, 8, 1);
     std::vector<WorldVertex> revisionOpaque;
