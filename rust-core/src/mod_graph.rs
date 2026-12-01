@@ -230,7 +230,7 @@ pub unsafe fn resolve_records_ffi(
     }
     let bytes = core::slice::from_raw_parts(input, length);
     let Some(result) = resolve_records(bytes) else { return -1; };
-    if order_capacity as usize < result.issues.len() || issues_capacity as usize < result.issues.len() {
+    if (order_capacity as usize) < result.issues.len() || (issues_capacity as usize) < result.issues.len() {
         return -2;
     }
     let order = core::slice::from_raw_parts_mut(order_out, order_capacity as usize);
@@ -271,6 +271,13 @@ mod tests {
         assert_ne!(result.issues[0] & ISSUE_CONFLICT, 0);
         assert_ne!(result.issues[1] & ISSUE_DUPLICATE_ID, 0);
         assert_ne!(result.issues[2] & ISSUE_DUPLICATE_ID, 0);
+    }
+
+    #[test]
+    fn rejects_dependency_version_below_minimum() {
+        let input = b"mod|base|1.2.0|true\\nmod|addon|1.0.0|true\\ndep|addon|base|1.3.0\\n";
+        let result = resolve_records(input).unwrap();
+        assert_ne!(result.issues[1] & ISSUE_VERSION_TOO_OLD, 0);
     }
 
     #[test]
