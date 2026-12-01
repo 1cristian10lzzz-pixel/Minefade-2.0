@@ -742,6 +742,17 @@ mod tests {
     }
 
     #[test]
+    fn c_abi_struct_layouts_match_the_cpp_header_contract() {
+        assert_eq!(core::mem::size_of::<MfPlayerState>(), 44);
+        assert_eq!(core::mem::size_of::<MfPlayerPose>(), 40);
+        assert_eq!(core::mem::size_of::<MfEntityState>(), 24);
+        assert_eq!(core::mem::size_of::<MfEntityPose>(), 44);
+        assert_eq!(core::mem::size_of::<MfEnvironmentState>(), 8);
+        assert_eq!(core::mem::size_of::<MfDroppedItemState>(), 28);
+        assert_eq!(minefade_core_abi_version(), 2);
+    }
+
+    #[test]
     fn dropped_item_physics_advances_age_and_bounces_on_ground() {
         let mut item = MfDroppedItemState {
             x: 0.5, y: 1.25, z: 0.5,
