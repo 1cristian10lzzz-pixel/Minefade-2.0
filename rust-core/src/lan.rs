@@ -6,7 +6,7 @@ pub struct PlayerState {
 }
 
 pub fn validate_player_state(id: i32, state: PlayerState) -> bool {
-    id >= 0 && id < 8
+    id >= 0 && id <= 1_000_000
         && state.x.is_finite() && state.y.is_finite() && state.z.is_finite()
         && state.yaw.is_finite() && state.move_x.is_finite() && state.move_y.is_finite()
         && state.x.abs() <= 1_000_000.0 && state.z.abs() <= 1_000_000.0
@@ -42,7 +42,7 @@ mod tests {
     #[test] fn validates_player_bounds_and_finite_values() {
         let valid = PlayerState { x: 10.0, y: 64.0, z: -4.0, yaw: 3.0, move_x: 1.0, move_y: 0.0 };
         assert!(validate_player_state(1, valid));
-        assert!(!validate_player_state(8, valid));
+        assert!(!validate_player_state(-1, valid));
         assert!(!validate_player_state(1, PlayerState { x: f32::NAN, ..valid }));
         assert!(!validate_player_state(1, PlayerState { y: 2048.0, ..valid }));
     }
