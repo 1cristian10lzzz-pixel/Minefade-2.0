@@ -203,9 +203,6 @@ private:
     // Results from an older camera request must not populate chunks that are
     // no longer wanted after the player has crossed into a new streaming window.
     std::uint64_t generationRequestEpoch_{1};
-    int generationCenterX_{0};
-    int generationCenterZ_{0};
-    int generationRadius_{-1};
     mutable std::future<AsyncMeshBuildResult> pendingMeshBuild_;
     mutable bool asyncMeshBuildDisabled_{false};
     bool asyncGenerationDisabled_{false};
