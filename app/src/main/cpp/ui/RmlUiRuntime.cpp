@@ -454,6 +454,76 @@ button:active { background: #a77b48; }
 #world-map-grid { width: 180dp; height: 180dp; display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 1dp; overflow: hidden; background: #c4b08e; border: 1dp #92744f; border-radius: 7dp; }
 #world-map-grid .map-tile { width: 22dp; height: 22dp; }
 #world-map-coords { color: #4b3827; font-size: 10dp; margin: 8dp 0dp; }
+
+/* Minefade 2.5 vivid blue / cyan / gold UI system.
+   This is a presentation-only layer: element IDs, hit targets and actions stay unchanged. */
+body { color: #f2f8ff; }
+button, #inventory, #pause, #perspective, #chat {
+  color: #f4f9ff; background: #153c5deF; border: 1dp #67b8d8;
+}
+button:hover { background: #24648a; border-color: #a4e8f5; }
+button:active { background: #3285a8; }
+#stats { color: #f2f8ff; background: #102d48ed; border-color: #64b9d8; }
+#minimap { background: #102d48f5; border-color: #74c9e4; }
+#minimap-grid { background: #173e5b; border-color: #9ad9ed; }
+#minimap-north { background: #16415e; color: #f4fbff; }
+#minimap-title, #minimap-coords { color: #d5efff; }
+#quickbar .slot {
+  color: #f4f9ff; background: #17344eeF; border-color: #73b6d0;
+}
+#quickbar .slot.inventory-cursor, #quickbar .slot:focus {
+  color: #ffffff; background: #38536a; border: 2dp #ffd477;
+}
+#vitals .vital-track { background: #10253a; border-color: #76aeca; }
+#vitals-health-fill { background: #ff657b; }
+#vitals-hunger-fill { background: #ffb64e; }
+#vitals-xp-fill { background: #a6ed67; }
+#inventory-panel, #crafting-panel {
+  background: #102b45f8; border: 2dp #75c7e4; border-radius: 12dp;
+}
+.inventory-left, .inventory-right {
+  background: #163b59; border-color: #4f91b5; border-radius: 9dp;
+}
+.inventory-heading, #crafting-panel .recipe-title {
+  color: #f2f8ff; border-bottom-color: #6fb6d4;
+}
+.equipment-slot, .inventory-row {
+  color: #f3f8ff; background: #244d6b; border-color: #77b7d2;
+}
+.inventory-row.inventory-cursor {
+  color: #ffffff; background: #345e79; border: 2dp #ffd477;
+}
+.material-row { color: #e7f5ff; }
+#crafting-panel button {
+  color: #f5fbff; background: #205274; border-color: #78c5df;
+}
+.recipe-category { color: #ffe09a; border-bottom-color: #d7ad5e; }
+.crafting-workbench { background: #19415f; border-color: #6cb2d0; }
+.workbench-title { color: #eaf8ff; }
+.crafting-note, .inventory-hint { color: #bdd9e8; }
+.panel {
+  color: #f2f8ff; background: #102b45f5; border: 1dp #73c7e5;
+  border-radius: 13dp;
+}
+.panel h1 { color: #ffffff; }
+.panel p { color: #c8e0ef; }
+#starter-chest-panel {
+  background: #12334ff7; border-color: #78c8e3;
+}
+#starter-chest-panel .container-title { color: #f1f9ff; border-bottom-color: #75bcd6; }
+#starter-chest-panel .container-slot { background: #204e6d; border-color: #80c3dc; }
+#chat-message { color: #f5fbff; background: #102b45f0; border-color: #72c7e4; }
+#movement-pad .pad-arrow {
+  color: #f7fcff; background: #164668eF; border-color: #7bc9e2;
+}
+#movement-pad #crouch { color: #f7fcff; background: #205574; border-color: #9bd9e9; }
+#jump {
+  color: #ffffff; background: #79c94d; border-color: #e5ffd0;
+}
+#attack {
+  color: #fff8f5; background: #9b4d48; border-color: #ffd0b4;
+}
+#selected-item { color: #ffffff; background: #12344ff2; border-color: #83cce3; }
 </style>
 </head>
 <body>
