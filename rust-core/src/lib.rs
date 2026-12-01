@@ -10,6 +10,12 @@ use core::f32::consts::PI;
 pub mod runtime;
 pub mod mods;
 pub mod mod_graph;
+pub mod mod_install;
+
+#[no_mangle]
+pub unsafe extern "C" fn minefade_mod_install_archive(data: *const u8, length: usize, destination_root: *const c_char, engine_version: *const c_char, output_id: *mut c_char, output_capacity: usize) -> i32 {
+    mod_install::install_archive_ffi(data, length, destination_root, engine_version, output_id, output_capacity)
+}
 
 #[no_mangle]
 pub unsafe extern "C" fn minefade_mod_resolve_graph(input: *const u8, length: usize, order_out: *mut i32, order_capacity: u32, issues_out: *mut u32, issues_capacity: u32) -> i32 {
