@@ -17,6 +17,13 @@ Mover lógica determinista y sensible a validación desde Java al núcleo Rust s
 - Rust realiza la interpolación de posiciones y la ruta angular más corta para el yaw.
 - Java mantiene por ahora las adaptaciones Android necesarias: NSD/mDNS, permisos/multicast lock, ciclo de vida, sockets TCP, callbacks UI y transporte de mensajes.
 
+### Grafo de dependencias y conflictos (bloque siguiente)
+- Rust recibe registros acotados de mods, dependencias y conflictos y calcula un orden topológico determinista.
+- Detecta IDs duplicados, dependencias ausentes/desactivadas, versiones mínimas no satisfechas, conflictos declarados y ciclos.
+- El administrador Android consulta el grafo Rust antes de activar o desactivar paquetes; si el núcleo nativo no está disponible conserva el control Java anterior.
+- MFMod v3 admite ahora el campo opcional `conflicts` (lista de IDs), manteniendo compatibles los manifiestos existentes que no lo incluyen.
+- El orden y los indicadores de error se devuelven a través de JNI; no se eliminan las comprobaciones de seguridad del lector actual.
+
 ## ABI y compatibilidad
 - Las funciones nuevas se exponen mediante la ABI C existente, sin cambiar MINEFADE_CORE_ABI_VERSION.
 - Se conserva el protocolo LAN versión 4 y los mensajes HELLO, WELCOME, PLAYER, STATE, BLOCK, CHAT y LEAVE.
