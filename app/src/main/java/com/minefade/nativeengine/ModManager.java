@@ -108,8 +108,11 @@ public final class ModManager {
         if (uri == null) return null;
         String raw = new File(uri.getLastPathSegment() == null ? "paquete.mfmod"
                 : uri.getLastPathSegment()).getName();
-        if (raw.toLowerCase(Locale.ROOT).endsWith(".mfmod3")) return importMod3(uri);
-        if (raw.toLowerCase(Locale.ROOT).endsWith(".mfmod2")) return importMod2(uri);
+        String lowerRaw = raw.toLowerCase(Locale.ROOT);
+        if (lowerRaw.endsWith(".mfmod3") || lowerRaw.endsWith(".mfmod2")) {
+            if (RustSubsystemBridge.isAvailable()) return importModArchiveRust(uri);
+            return lowerRaw.endsWith(".mfmod3") ? importMod3(uri) : importMod2(uri);
+        }
         String safe = raw.replaceAll("[^a-zA-Z0-9._-]", "_");
         String lowerName = safe.toLowerCase(Locale.ROOT);
         if (!lowerName.endsWith(".mfmod")) safe += ".mfmod";
@@ -263,6 +266,82 @@ public final class ModManager {
             writeAtomically(info.file, previousGameplay);
             return false;
         }
+    }
+
+    /**
+     * Android SAF supplies bounded archive bytes; Rust validates hashes, rejects
+     * unsafe ZIP entries and performs the staged atomic installation.
+     */
+    private ModInfo importModArchiveRust(Uri uri) {
+        byte[] archiveBytes;
+        try (InputStream raw = context.getContentResolver().openInputStream(uri);
+             BoundedInputStream input = raw == null ? null : new BoundedInputStream(raw, 20L * 1024L * 1024L);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            if (input == null) return null;
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (output.size() + count > 20 * 1024 * 1024) return null;
+                output.write(buffer, 0, count);
+            }
+            archiveBytes = output.toByteArray();
+        } catch (Exception error) {
+            recordDiagnostic("No se pudo leer el paquete MFMod desde Android SAF.");
+            return null;
+        }
+
+        String installResult = RustSubsystemBridge.installModArchive(
+                archiveBytes, modsDirectory.getAbsolutePath(), currentEngineVersion());
+        if (installResult == null || installResult.isEmpty()) {
+            recordDiagnostic("Rust rechazó el paquete MFMod o no pudo instalarlo.");
+            return null;
+        }
+        boolean newlyInstalled = !installResult.startsWith("=");
+        String id = newlyInstalled ? installResult : installResult.substring(1);
+        if (!id.matches("[a-z0-9][a-z0-9_.-]{1,63}")) {
+            recordDiagnostic("El instalador Rust devolvió un identificador de paquete inválido.");
+            return null;
+        }
+
+        File root = new File(modsDirectory, id);
+        File gameplay = new File(new File(root, "data"), "gameplay.mfmod");
+        ModInfo info = read(gameplay);
+        if (info == null || !id.equals(info.id) || info.enabled) {
+            if (newlyInstalled) deleteTree(root);
+            recordDiagnostic("El paquete instalado no superó la validación posterior del motor.");
+            return null;
+        }
+
+        File manifestFile = new File(root, "manifest.json");
+        try {
+            JSONObject manifest = new JSONObject(new String(
+                    readBoundedFile(manifestFile, 65536), StandardCharsets.UTF_8));
+            if (manifest.optInt("format", -1) == 3) {
+                JSONObject fileIndex = manifest.getJSONObject("files");
+                if (fileIndex.length() > 256) throw new IOException("Demasiados recursos.");
+                Map<String, byte[]> entries = new LinkedHashMap<>();
+                Iterator<String> keys = fileIndex.keys();
+                while (keys.hasNext()) {
+                    String relative = keys.next();
+                    if (!isSafeMod3Entry(relative)) throw new IOException("Ruta no permitida.");
+                    entries.put(relative, readBoundedFile(
+                            new File(root, relative.replace("/", File.separator)),
+                            maxMod3EntryBytes(relative)));
+                }
+                JSONArray capabilities = manifest.getJSONArray("capabilities");
+                Set<String> declared = new HashSet<>();
+                for (int i = 0; i < capabilities.length(); ++i)
+                    declared.add(capabilities.getString(i));
+                if (!validateMod3Definitions(entries, id, declared))
+                    throw new IOException("Definiciones MFMod v3 no válidas.");
+            }
+        } catch (Exception error) {
+            if (newlyInstalled) deleteTree(root);
+            recordDiagnostic("El contenido MFMod no superó la validación de definiciones.");
+            return null;
+        }
+        recordDiagnostic((newlyInstalled ? "Paquete instalado por Rust: " : "Paquete ya instalado: ") + id);
+        return info;
     }
 
     /**
