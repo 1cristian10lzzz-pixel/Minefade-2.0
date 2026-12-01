@@ -555,68 +555,31 @@ bool Inventory::ConsumeItem(std::uint16_t itemId, std::uint16_t amount) {
 bool Inventory::MoveOrMergeSlot(std::size_t source, std::size_t destination) {
     if (source >= counts.size() || destination >= counts.size() || source == destination)
         return false;
-    const std::uint32_t sourceEncoded = counts[source];
-    const std::uint32_t destinationEncoded = counts[destination];
-    const std::uint16_t sourceId = static_cast<std::uint16_t>(sourceEncoded / 1000u);
-    const std::uint16_t sourceAmount = static_cast<std::uint16_t>(sourceEncoded % 1000u);
-    const std::uint16_t destinationId = static_cast<std::uint16_t>(destinationEncoded / 1000u);
-    const std::uint16_t destinationAmount = static_cast<std::uint16_t>(destinationEncoded % 1000u);
-
-    if (sourceId == 0u || sourceAmount == 0u) {
-        if (destinationId == 0u || destinationAmount == 0u) return false;
-        std::swap(counts[source], counts[destination]);
-        std::swap(toolDurability[source], toolDurability[destination]);
-        return true;
-    }
-    const BlockDefinition* sourceDefinition =
-        GetBlockDefinition(static_cast<BlockId>(sourceId));
-    if (sourceDefinition == nullptr) return false;
-
-    if (destinationId == sourceId && destinationAmount > 0u) {
-        const std::uint16_t maximum = sourceDefinition->stackLimit > 0u
-            ? sourceDefinition->stackLimit : 64u;
-        // Durable tools and equipment must never be merged: their individual
-        // wear state cannot be represented by a single stack counter.
-        if (SlotItemMaxDurability(source) > 0u ||
-            SlotItemMaxDurability(destination) > 0u ||
-            destinationAmount >= maximum) return false;
-        const std::uint16_t moved = std::min<std::uint16_t>(
-            sourceAmount, static_cast<std::uint16_t>(maximum - destinationAmount));
-        if (moved == 0u) return false;
-        const std::uint16_t remaining = static_cast<std::uint16_t>(sourceAmount - moved);
-        counts[destination] = static_cast<std::uint32_t>(sourceId) * 1000u +
-                              static_cast<std::uint32_t>(destinationAmount + moved);
-        counts[source] = remaining == 0u ? 0u :
-            static_cast<std::uint32_t>(sourceId) * 1000u + remaining;
-        if (remaining == 0u) toolDurability[source] = 0u;
-        return true;
-    }
-
-    std::swap(counts[source], counts[destination]);
-    std::swap(toolDurability[source], toolDurability[destination]);
-    return true;
+    const std::uint16_t sourceId = static_cast<std::uint16_t>(counts[source] / 1000u);
+    const BlockDefinition* definition = sourceId == 0u
+        ? nullptr : GetBlockDefinition(static_cast<BlockId>(sourceId));
+    if (sourceId != 0u && definition == nullptr) return false;
+    const std::uint16_t stackLimit = definition != nullptr && definition->stackLimit > 0u
+        ? definition->stackLimit : 64u;
+    return minefade_inventory_move_or_merge(
+        counts.data(), toolDurability.data(), static_cast<std::uint32_t>(counts.size()),
+        static_cast<std::uint32_t>(source), static_cast<std::uint32_t>(destination),
+        stackLimit, SlotItemMaxDurability(source) > 0u ? 1u : 0u,
+        SlotItemMaxDurability(destination) > 0u ? 1u : 0u) != 0u;
 }
 
 bool Inventory::SplitStack(std::size_t source, std::size_t destination) {
-    if (source >= counts.size() || destination >= counts.size() || source == destination ||
-        counts[destination] != 0u) return false;
-    const std::uint32_t encoded = counts[source];
-    const std::uint16_t itemId = static_cast<std::uint16_t>(encoded / 1000u);
-    const std::uint16_t amount = static_cast<std::uint16_t>(encoded % 1000u);
-    if (itemId == 0u || amount < 2u || SlotItemMaxDurability(source) > 0u) return false;
+    if (source >= counts.size() || destination >= counts.size() || source == destination)
+        return false;
+    const std::uint16_t itemId = static_cast<std::uint16_t>(counts[source] / 1000u);
     const BlockDefinition* definition = GetBlockDefinition(static_cast<BlockId>(itemId));
     if (definition == nullptr) return false;
     const std::uint16_t stackLimit = definition->stackLimit > 0u
         ? definition->stackLimit : 64u;
-    if (stackLimit <= 1u) return false;
-    const std::uint16_t moved = static_cast<std::uint16_t>(amount / 2u);
-    if (moved == 0u) return false;
-    counts[source] = static_cast<std::uint32_t>(itemId) * 1000u +
-                     static_cast<std::uint32_t>(amount - moved);
-    counts[destination] = static_cast<std::uint32_t>(itemId) * 1000u +
-                          static_cast<std::uint32_t>(moved);
-    toolDurability[destination] = 0u;
-    return true;
+    return minefade_inventory_split_stack(
+        counts.data(), toolDurability.data(), static_cast<std::uint32_t>(counts.size()),
+        static_cast<std::uint32_t>(source), static_cast<std::uint32_t>(destination),
+        stackLimit, SlotItemMaxDurability(source) > 0u ? 1u : 0u) != 0u;
 }
 
 bool Inventory::RemoveFromSlot(std::size_t slot, std::uint16_t amount,
