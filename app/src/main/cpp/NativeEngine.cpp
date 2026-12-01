@@ -1,4 +1,5 @@
 #include "engine/Engine.h"
+#include "minefade_core.h"
 
 #include <jni.h>
 #include <android/log.h>
@@ -425,4 +426,64 @@ Java_com_minefade_nativeengine_NativeBridge_nativeApplyRemoteBlockEdits(JNIEnv* 
     env->GetIntArrayRegion(values, 0, length, edits.data());
     if (env->ExceptionCheck()) { env->ExceptionClear(); return; }
     minefade::GetEngine().ApplyRemoteBlockEdits(reinterpret_cast<const int*>(edits.data()), edits.size());
+}
+
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_minefade_nativeengine_RustSubsystemBridge_nativeValidateModData(
+        JNIEnv* env, jclass, jbyteArray data) {
+    if (data == nullptr) return JNI_FALSE;
+    const jsize length = env->GetArrayLength(data);
+    if (length <= 0 || length > 32 * 1024) return JNI_FALSE;
+    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(length));
+    env->GetByteArrayRegion(data, 0, length, reinterpret_cast<jbyte*>(bytes.data()));
+    if (env->ExceptionCheck()) { env->ExceptionClear(); return JNI_FALSE; }
+    return minefade_mod_validate(bytes.data(), bytes.size()) != 0 ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_minefade_nativeengine_RustSubsystemBridge_nativeCompareVersions(
+        JNIEnv* env, jclass, jstring left, jstring right) {
+    if (left == nullptr || right == nullptr) return -2;
+    const char* a = env->GetStringUTFChars(left, nullptr);
+    const char* b = env->GetStringUTFChars(right, nullptr);
+    if (a == nullptr || b == nullptr) {
+        if (a != nullptr) env->ReleaseStringUTFChars(left, a);
+        if (b != nullptr) env->ReleaseStringUTFChars(right, b);
+        return -2;
+    }
+    const jint result = static_cast<jint>(minefade_mod_compare_versions(a, b));
+    env->ReleaseStringUTFChars(left, a);
+    env->ReleaseStringUTFChars(right, b);
+    return result;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_minefade_nativeengine_RustSubsystemBridge_nativeValidateLanState(
+        JNIEnv*, jclass, jint id, jfloat x, jfloat y, jfloat z, jfloat yaw,
+        jfloat moveX, jfloat moveY) {
+    return minefade_lan_validate_state(id, x, y, z, yaw, moveX, moveY) != 0 ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_minefade_nativeengine_RustSubsystemBridge_nativeValidateLanBlock(
+        JNIEnv*, jclass, jint x, jint y, jint z, jint blockId) {
+    return minefade_lan_validate_block(x, y, z, blockId) != 0 ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_com_minefade_nativeengine_RustSubsystemBridge_nativeInterpolateLanState(
+        JNIEnv* env, jclass, jfloatArray first, jfloatArray second, jfloat alpha) {
+    if (first == nullptr || second == nullptr ||
+        env->GetArrayLength(first) < 6 || env->GetArrayLength(second) < 6) return nullptr;
+    jfloat a[6]{}, b[6]{}, output[6]{};
+    env->GetFloatArrayRegion(first, 0, 6, a);
+    env->GetFloatArrayRegion(second, 0, 6, b);
+    if (env->ExceptionCheck()) { env->ExceptionClear(); return nullptr; }
+    minefade_lan_interpolate(a, b, alpha, output);
+    jfloatArray result = env->NewFloatArray(6);
+    if (result == nullptr) return nullptr;
+    env->SetFloatArrayRegion(result, 0, 6, output);
+    if (env->ExceptionCheck()) { env->ExceptionClear(); return nullptr; }
+    return result;
 }
