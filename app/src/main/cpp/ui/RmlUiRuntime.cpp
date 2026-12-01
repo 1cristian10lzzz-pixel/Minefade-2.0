@@ -454,6 +454,91 @@ button:active { background: #a77b48; }
 #world-map-grid { width: 180dp; height: 180dp; display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 1dp; overflow: hidden; background: #c4b08e; border: 1dp #92744f; border-radius: 7dp; }
 #world-map-grid .map-tile { width: 22dp; height: 22dp; }
 #world-map-coords { color: #4b3827; font-size: 10dp; margin: 8dp 0dp; }
+
+/* Pause menu redesign: Minecraft Java-inspired layout, keeping the existing action IDs. */
+#pause-panel {
+  position: absolute; left: 0dp; top: 0dp; width: 100%; height: 100%;
+  margin: 0dp; padding: 0dp; border: 0dp transparent; border-radius: 0dp;
+  background: transparent; overflow: hidden; z-index: 30;
+}
+#pause-panel .pause-dim {
+  position: absolute; left: 0dp; top: 0dp; width: 100%; height: 100%;
+  background: rgba(5, 9, 15, 0.76);
+}
+#pause-panel .pause-shell {
+  position: absolute; left: 50%; top: 7%; bottom: 7%; width: 92%;
+  max-width: 560dp; margin-left: -46%; padding: 15dp;
+  background: #202b38f5; border: 2dp #9aabb8; border-radius: 8dp;
+  overflow-y: auto;
+}
+#pause-panel .pause-heading {
+  padding: 4dp 5dp 13dp 5dp; border-bottom: 2dp #718596;
+}
+#pause-panel .pause-kicker {
+  color: #c3d4df; font-size: 8dp; letter-spacing: 1dp; font-weight: bold;
+}
+#pause-panel .pause-title {
+  color: #ffffff; font-size: 23dp; font-weight: bold; margin-top: 4dp;
+  text-shadow: 0dp 2dp 2dp #000000;
+}
+#pause-panel .pause-subtitle {
+  color: #c5d1da; font-size: 10dp; margin-top: 4dp;
+}
+#pause-panel .pause-columns {
+  display: flex; flex-direction: row; gap: 12dp; padding-top: 12dp;
+}
+#pause-panel .pause-main-actions {
+  width: 58%; display: flex; flex-direction: column; gap: 8dp;
+}
+#pause-panel .pause-main-actions button {
+  width: 100%; min-height: 49dp; margin: 0dp; padding: 7dp 10dp;
+  display: flex; flex-direction: column; align-items: flex-start;
+  justify-content: center; text-align: left;
+  background: #3a4b5c; border: 2dp #879aaa; border-radius: 4dp;
+  color: #ffffff;
+}
+#pause-panel .pause-main-actions button:hover {
+  background: #536a7e; border-color: #d5e0e7;
+}
+#pause-panel .pause-main-actions button:active {
+  background: #71879a;
+}
+#pause-panel .pause-main-actions .pause-primary {
+  background: #456b48; border-color: #a7c5a0;
+}
+#pause-panel .pause-main-actions .pause-exit {
+  background: #65433d; border-color: #c69a8e;
+}
+#pause-panel .pause-button-title {
+  color: #ffffff; font-size: 12dp; font-weight: bold;
+}
+#pause-panel .pause-button-note {
+  color: #d3dce3; font-size: 8dp; margin-top: 2dp;
+}
+#pause-panel .pause-side {
+  width: 42%; display: flex; flex-direction: column; gap: 8dp;
+}
+#pause-panel .pause-side-title {
+  color: #d5e2eb; font-size: 9dp; font-weight: bold;
+  padding: 3dp 2dp; border-bottom: 1dp #718596;
+}
+#pause-panel .pause-info-card {
+  background: #172330; border: 1dp #526778; border-radius: 4dp;
+  padding: 8dp;
+}
+#pause-panel .pause-info-label {
+  color: #9fb5c5; font-size: 7dp; font-weight: bold;
+}
+#pause-panel .pause-info-value {
+  color: #f0f5f8; font-size: 10dp; font-weight: bold; margin-top: 4dp;
+}
+#pause-panel .pause-info-note {
+  color: #b8c6d0; font-size: 8dp; margin-top: 3dp;
+}
+#pause-panel .pause-footer {
+  color: #93a7b6; font-size: 7dp; margin-top: auto; padding-top: 8dp;
+}
+
 </style>
 </head>
 <body>
@@ -529,11 +614,27 @@ button:active { background: #a77b48; }
   <div class="inventory-actions"><button id="crafting-close">Volver al inventario</button></div>
 </div>
 <div id="pause-panel" class="panel">
-  <div class="actions">
-    <button id="resume">Continuar</button>
-    <button id="pause-settings">Ajustes</button>
-    <button id="mod-ui-open">Interfaces de mods</button>
-    <button id="save-exit">Guardar y salir</button>
+  <div class="pause-dim"></div>
+  <div class="pause-shell">
+    <div class="pause-heading">
+      <div class="pause-kicker">MINEFADE · MENÚ DEL JUEGO</div>
+      <div class="pause-title">Partida en pausa</div>
+      <div class="pause-subtitle">El mundo está detenido. ¿Qué quieres hacer?</div>
+    </div>
+    <div class="pause-columns">
+      <div class="pause-main-actions">
+        <button id="resume" class="pause-primary"><span class="pause-button-title">Volver al juego</span><span class="pause-button-note">Continuar tu aventura</span></button>
+        <button id="pause-settings"><span class="pause-button-title">Ajustes</span><span class="pause-button-note">Gráficos y opciones rápidas</span></button>
+        <button id="mod-ui-open"><span class="pause-button-title">Interfaces de mods</span><span class="pause-button-note">Abrir paneles disponibles</span></button>
+        <button id="save-exit" class="pause-exit"><span class="pause-button-title">Guardar y salir</span><span class="pause-button-note">Guardar el mundo y volver al inicio</span></button>
+      </div>
+      <div class="pause-side">
+        <div class="pause-side-title">EN ESTA PARTIDA</div>
+        <div class="pause-info-card"><div class="pause-info-label">PROGRESO</div><div class="pause-info-value">Tu mundo está a salvo</div><div class="pause-info-note">Guarda antes de salir para conservar los últimos cambios</div></div>
+        <div class="pause-info-card"><div class="pause-info-label">CONTROLES</div><div class="pause-info-value">Toca para elegir</div><div class="pause-info-note">Pulsa “Volver al juego” para cerrar este menú</div></div>
+        <div class="pause-footer">MINEFADE · AVENTURA A TU RITMO</div>
+      </div>
+    </div>
   </div>
 </div>
 <div id="mod-ui-panel" class="panel">
