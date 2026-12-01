@@ -41,11 +41,14 @@ fn valid_id(value: &str) -> bool {
         && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(*c, b'_' | b'.' | b'-'))
 }
 
-fn valid_version(value: &str) -> bool {
+fn normalize_version(value: &str) -> Option<String> {
     let parts: Vec<_> = value.split('.').collect();
-    parts.len() == 3 && parts.iter().all(|p| {
-        !p.is_empty() && p.len() <= 3 && p.bytes().all(|b| b.is_ascii_digit())
-    })
+    if parts.is_empty() || parts.len() > 3 || parts.iter().any(|p| {
+        p.is_empty() || p.len() > 3 || !p.bytes().all(|b| b.is_ascii_digit())
+    }) { return None; }
+    let mut normalized = parts.iter().map(|p| (*p).to_owned()).collect::<Vec<_>>();
+    while normalized.len() < 3 { normalized.push("0".to_owned()); }
+    Some(normalized.join("."))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -71,7 +74,7 @@ pub fn resolve_records(input: &[u8]) -> Option<GraphResult> {
         let fields: Vec<&str> = line.split('|').collect();
         match fields.as_slice() {
             ["mod", id, version, enabled] => {
-                if nodes.len() >= MAX_MODS || !valid_id(id) || !valid_version(version)
+                if nodes.len() >= MAX_MODS || !valid_id(id) || normalize_version(version).is_none()
                     || !matches!(*enabled, "true" | "false") { return None; }
                 let node_index = nodes.len();
                 if let Some(previous) = index.get(*id).copied() {
@@ -79,12 +82,12 @@ pub fn resolve_records(input: &[u8]) -> Option<GraphResult> {
                 } else {
                     index.insert((*id).to_owned(), node_index);
                 }
-                nodes.push(Node::new((*id).to_owned(), (*version).to_owned(), *enabled == "true"));
+                nodes.push(Node::new((*id).to_owned(), normalize_version(version)?, *enabled == "true"));
             }
             ["dep", source, target, minimum] => {
-                if !valid_id(source) || !valid_id(target) || !valid_version(minimum)
+                if !valid_id(source) || !valid_id(target) || normalize_version(minimum).is_none()
                     || pending_dependencies.len() >= MAX_EDGES { return None; }
-                pending_dependencies.push(((*source).to_owned(), (*target).to_owned(), (*minimum).to_owned()));
+                pending_dependencies.push(((*source).to_owned(), (*target).to_owned(), normalize_version(minimum)?));
             }
             ["conflict", source, target] => {
                 if !valid_id(source) || !valid_id(target) || pending_conflicts.len() >= MAX_EDGES {
@@ -253,6 +256,14 @@ mod tests {
         let input = b"mod|app|1.0.0|true\nmod|base|2.0.0|true\ndep|app|base|1.5.0\n";
         let result = resolve_records(input).unwrap();
         assert_eq!(result.order, vec![1, 0]);
+        assert_eq!(result.issues, vec![0, 0]);
+    }
+
+    #[test]
+    fn normalizes_legacy_mod_versions() {
+        let input = b"mod|legacy|1|true\\nmod|addon|1.0|true\\ndep|addon|legacy|1.0.0\\n";
+        let result = resolve_records(input).unwrap();
+        assert_eq!(result.order, vec![0, 1]);
         assert_eq!(result.issues, vec![0, 0]);
     }
 
