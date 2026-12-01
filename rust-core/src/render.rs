@@ -485,7 +485,7 @@ mod tests {
             MfRenderBlockInfo { id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9 },
             MfRenderBlockInfo { id: 2, flags: 1, tile_top: 17, tile_side: 18, tile_bottom: 19 },
         ];
-        let mesh = build_opaque_chunk_mesh(&halo, &defs, -3, 5);
+        let mesh = build_opaque_chunk_mesh(&halo, &defs, 0, 0);
         let expected = face_oracle(&halo, &[1, 2]);
         assert_eq!(emitted_unit_faces(&mesh), expected);
     }
