@@ -84,6 +84,15 @@ void minefade_dropped_item_update(
     MfIsSolidCallback is_solid,
     void* user_data);
 
+uint8_t minefade_inventory_move_or_merge(
+    uint32_t* counts, uint16_t* durability, uint32_t slot_count,
+    uint32_t source, uint32_t destination, uint16_t stack_limit,
+    uint8_t source_durable, uint8_t destination_durable);
+uint8_t minefade_inventory_split_stack(
+    uint32_t* counts, uint16_t* durability, uint32_t slot_count,
+    uint32_t source, uint32_t destination, uint16_t stack_limit,
+    uint8_t source_durable);
+
 uint16_t minefade_inventory_selected_item_id(
     const uint32_t* counts, uint32_t slot_count, uint32_t selected_slot);
 uint8_t minefade_inventory_consume_selected(
