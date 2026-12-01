@@ -29,6 +29,12 @@ final class RustSubsystemBridge {
         catch (LinkageError error) { return null; }
     }
 
+    static int[] resolveModGraph(String records, int nodeCount) {
+        if (!AVAILABLE || records == null || nodeCount < 0 || nodeCount > 256) return null;
+        try { return nativeResolveModGraph(records, nodeCount); }
+        catch (LinkageError error) { return null; }
+    }
+
     static int compareVersions(String left, String right) {
         if (!AVAILABLE) return -2;
         try { return nativeCompareVersions(left, right); }
@@ -56,6 +62,7 @@ final class RustSubsystemBridge {
 
     private static native boolean nativeValidateModData(byte[] data);
     private static native int nativeCompareVersions(String left, String right);
+    private static native int[] nativeResolveModGraph(String records, int nodeCount);
     private static native boolean nativeValidateLanState(int id, float x, float y, float z,
                                                          float yaw, float moveX, float moveY);
     private static native boolean nativeValidateLanBlock(int x, int y, int z, int blockId);
