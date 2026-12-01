@@ -446,7 +446,7 @@ mod tests {
         for y in 0..MESH_WORLD_HEIGHT {
             for z in 0..16 {
                 for x in 0..16 {
-                    set_halo(&mut halo, x, y, z, 1);
+                    set_halo(&mut halo, x as i32, y, z as i32, 1);
                 }
             }
         }
@@ -466,7 +466,7 @@ mod tests {
                 for x in 0..16 {
                     state = state.wrapping_mul(1664525).wrapping_add(1013904223);
                     if (state >> 28) < 5 {
-                        set_halo(&mut halo, x, y, z, if state & 1 == 0 { 1 } else { 2 });
+                        set_halo(&mut halo, x as i32, y, z as i32, if state & 1 == 0 { 1 } else { 2 });
                     }
                 }
             }
@@ -477,8 +477,8 @@ mod tests {
             for k in 0..16 {
                 set_halo(&mut halo, -1, y, k, 2);
                 set_halo(&mut halo, 16, y, k, 1);
-                set_halo(&mut halo, k, y, -1, 1);
-                set_halo(&mut halo, k, y, 16, 2);
+                set_halo(&mut halo, k as i32, y, -1, 1);
+                set_halo(&mut halo, k as i32, y, 16, 2);
             }
         }
         let defs = [
