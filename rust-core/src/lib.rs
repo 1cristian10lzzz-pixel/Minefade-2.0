@@ -9,6 +9,12 @@ use core::f32::consts::PI;
 
 pub mod runtime;
 pub mod mods;
+pub mod mod_graph;
+
+#[no_mangle]
+pub unsafe extern "C" fn minefade_mod_resolve_graph(input: *const u8, length: usize, order_out: *mut i32, order_capacity: u32, issues_out: *mut u32, issues_capacity: u32) -> i32 {
+    mod_graph::resolve_records_ffi(input, length, order_out, order_capacity, issues_out, issues_capacity)
+}
 pub mod lan;
 pub mod render;
 
