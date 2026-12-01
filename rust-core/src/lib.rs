@@ -14,7 +14,7 @@ pub mod render;
 
 #[no_mangle]
 pub unsafe extern "C" fn minefade_render_aabb_visible(bounds: *const f32, planes: *const f32, frustum_valid: u8, margin: f32) -> u8 {
-    render::minefade_render_aabb_visible(bounds, planes, frustum_valid, margin)
+    render::render_aabb_visible_ffi(bounds, planes, frustum_valid, margin)
 }
 
 use core::ffi::{CStr, c_char};
