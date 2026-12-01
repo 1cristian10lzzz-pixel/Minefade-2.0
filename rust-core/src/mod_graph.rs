@@ -261,7 +261,7 @@ mod tests {
 
     #[test]
     fn normalizes_legacy_mod_versions() {
-        let input = b"mod|legacy|1|true\\nmod|addon|1.0|true\\ndep|addon|legacy|1.0.0\\n";
+        let input = b"mod|legacy|1|true\nmod|addon|1.0|true\ndep|addon|legacy|1.0.0\n";
         let result = resolve_records(input).unwrap();
         assert_eq!(result.order, vec![0, 1]);
         assert_eq!(result.issues, vec![0, 0]);
@@ -286,7 +286,7 @@ mod tests {
 
     #[test]
     fn rejects_dependency_version_below_minimum() {
-        let input = b"mod|base|1.2.0|true\\nmod|addon|1.0.0|true\\ndep|addon|base|1.3.0\\n";
+        let input = b"mod|base|1.2.0|true\nmod|addon|1.0.0|true\ndep|addon|base|1.3.0\n";
         let result = resolve_records(input).unwrap();
         assert_ne!(result.issues[1] & ISSUE_VERSION_TOO_OLD, 0);
     }
