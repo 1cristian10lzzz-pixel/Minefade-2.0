@@ -24,24 +24,34 @@ final class RustSubsystemBridge {
     static boolean isAvailable() { return AVAILABLE; }
 
     static Boolean validateModData(byte[] bytes) {
-        return AVAILABLE ? nativeValidateModData(bytes) : null;
+        if (!AVAILABLE) return null;
+        try { return nativeValidateModData(bytes); }
+        catch (LinkageError error) { return null; }
     }
 
     static int compareVersions(String left, String right) {
-        return AVAILABLE ? nativeCompareVersions(left, right) : -2;
+        if (!AVAILABLE) return -2;
+        try { return nativeCompareVersions(left, right); }
+        catch (LinkageError error) { return -2; }
     }
 
     static boolean validateLanState(int id, float x, float y, float z,
                                     float yaw, float moveX, float moveY) {
-        return !AVAILABLE || nativeValidateLanState(id, x, y, z, yaw, moveX, moveY);
+        if (!AVAILABLE) return true;
+        try { return nativeValidateLanState(id, x, y, z, yaw, moveX, moveY); }
+        catch (LinkageError error) { return true; }
     }
 
     static boolean validateLanBlock(int x, int y, int z, int blockId) {
-        return !AVAILABLE || nativeValidateLanBlock(x, y, z, blockId);
+        if (!AVAILABLE) return true;
+        try { return nativeValidateLanBlock(x, y, z, blockId); }
+        catch (LinkageError error) { return true; }
     }
 
     static float[] interpolateLanState(float[] a, float[] b, float alpha) {
-        return AVAILABLE ? nativeInterpolateLanState(a, b, alpha) : null;
+        if (!AVAILABLE) return null;
+        try { return nativeInterpolateLanState(a, b, alpha); }
+        catch (LinkageError error) { return null; }
     }
 
     private static native boolean nativeValidateModData(byte[] data);
