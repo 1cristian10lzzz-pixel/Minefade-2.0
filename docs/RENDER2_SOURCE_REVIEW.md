@@ -127,3 +127,66 @@ No se puede marcar la fase 1 como completamente cerrada todavía:
 - Mantener NSD/mDNS, permisos y ciclo de vida Android como adaptadores de plataforma.
 - Añadir pruebas de dos clientes, reconexión, desconexión, paquetes malformados y cambios simultáneos.
 - No retirar Java hasta que todas las rutas sustitutas superen regresión y pruebas reales.
+
+## Investigación de estabilidad — diagnóstico de los fallos observados
+
+### Revisión del renderer de Minefade
+
+El pipeline actual mantiene un único mesh por columna de chunk de 16×96×16. La edición de un bloque marca el mesh afectado (y vecinos horizontales cuando se toca el borde) como dirty, pero antes de este parche `GetChunkMeshViews` seguía publicando la malla cacheada aunque estuviera dirty. El adaptador GLES, por tanto, continuaba dibujando el VBO de la revisión anterior mientras se esperaba el rebuild. Si una subida nueva fallaba, `WorldMeshRenderer::Sync` también conservaba la geometría GPU anterior. Esto explica directamente caras fantasma persistentes o que reaparecen tras romper bloques.
+
+### Corrección ya aplicada en esta revisión
+
+- `GetChunkMeshViews` ya no expone cachés dirty. Cuando cambia un bloque, el renderer deja de recibir esa revisión antigua y retira el VBO obsoleto en el siguiente Sync.
+- Si falla la subida de una revisión nueva, `WorldMeshRenderer::Sync` retira también el VBO de la revisión anterior; no la deja dibujándose como si siguiera siendo válida.
+- Se añadieron pruebas de regresión: 9 chunks limpios → edición en el chunk central → solo 8 chunks publicables → reconstrucción → vuelven los 9.
+- El fallback de geometría C++ se conserva mientras se valida el mesher Rust.
+
+Este comportamiento prioriza la corrección visual: puede aparecer un hueco muy breve mientras se reconstruye un chunk, pero ya no se permite que una malla obsoleta muestre bloques que el mundo ha eliminado. El paso siguiente será dar prioridad inmediata al chunk editado para minimizar ese hueco.
+
+### Lecciones concretas de Minecraft 1.12.2
+
+Se inspeccionaron `RenderChunk.java`, `ChunkCompileTaskGenerator.java`, `ChunkRenderWorker.java`, `ChunkRenderDispatcher.java` y `VisGraph.java` del código descompilado 1.12.2:
+- RenderChunk reconstruye una sección de 16×16×16, no toda la altura de la columna. Minefade debe dividir sus 96 bloques en seis secciones verticales.
+- La tarea tiene estados explícitos PENDING → COMPILING → UPLOADING → DONE y puede cancelarse al mover/reasignar un RenderChunk.
+- El trabajo CPU se ejecuta en workers persistentes y las tareas se priorizan por distancia; la subida GLES/GL se procesa por separado.
+- La captura de datos de render usa un borde de un bloque alrededor de la sección (`ChunkCache`) para que el culling de caras no suponga que fuera de la sección hay aire.
+- La geometría publicada solo sustituye la compilada anterior al completar correctamente la etapa de subida.
+
+### Lecciones de Sodium
+
+Se revisaron `RenderSectionManager`, `RenderSection`, `ChunkBuilderMeshingTask` y `LevelSlice`:
+- La sección se invalida en la caché de snapshots cuando recibe una actualización.
+- La tarea trabaja sobre una copia estable del mundo y tiene puntos de cancelación.
+- Resultados de compilación se aceptan solo si son más recientes que lo ya subido o lo que espera subida.
+- El manager limita tareas importantes/diferidas y usa presupuestos de tiempo/tamaño de upload; no lanza trabajo ilimitado por frame.
+- El renderer mantiene separadas la compilación CPU y la publicación de buffers GPU.
+
+No se copia el código Sodium (Polyform Shield); se adoptan patrones de arquitectura.
+
+### Lecciones de los otros proyectos incluidos en el ZIP
+
+- Minerust: resultados de malla versionados por subchunk, cola de trabajos acotada, deduplicación de solicitudes y snapshots protegidos por lock solo durante la copia.
+- voxel-engine: binary greedy meshing con máscaras, halo de vecinos, scratch por hilo, pool de workers persistentes y una arena de mallas que publica una nueva asignación solo después de copiar los datos; las regiones liberadas esperan varios frames antes de reutilizarse.
+- OpenGL ES: reescribir un buffer que aún está siendo leído por la GPU puede forzar sincronización; la subida debe usar doble/triple buffer, orphaning o regiones separadas con fences, no escrituras ciegas sobre el mismo rango.
+
+### Causas adicionales de tirones e inestabilidad identificadas
+
+- Las mallas se construyen para 16×96×16; una edición reconstruye seis veces el volumen de una sección de Minecraft 16³.
+- La ruta de meshing usa `std::async(std::launch::async)` por lote, creando y destruyendo workers repetidamente durante la exploración.
+- La generación de chunks tiene su propio límite de dos trabajos, mientras el meshing crea hasta dos workers adicionales; la competencia de CPU no está coordinada.
+- La carga GPU crea VAO/VBO por chunk y sube cada reemplazo como recursos nuevos; es segura como publicación transaccional, pero provoca asignaciones frecuentes y picos de memoria.
+- Los chunks CPU antiguos no se descargan al alejarse; la memoria del mundo crece durante la exploración. La descarga requiere primero persistencia por regiones para no perder bloques modificados.
+
+### Diseño obligatorio para cerrar Render 2.0
+
+1. Cambiar la unidad de render a sección 16×16×16, seis por columna actual de 96 bloques.
+2. Capturar snapshot padded de sección y vecinos, junto con revisión propia y revisiones de vecinos.
+3. Scheduler persistente y acotado compartido por generación/meshing, con prioridad por distancia y edición inmediata; cancelar trabajos que ya no son necesarios.
+4. Cada resultado llevará `section_key + input_revision + task_generation`; descartar resultados si cualquiera no coincide antes de subir y antes de publicar.
+5. Estados de tarea explícitos y publicación atómica CPU→GPU; no conservar geometría obsoleta si el reemplazo falla.
+6. Culling por máscara de cara y forma de oclusión, con pases separados opaco/cutout/transparente/fluidos; no inferir que cualquier bloque sólido oculta una cara completa.
+7. Arena GPU o buffers por región con doble/triple buffering y fences GLES 3; conservar fallback si una extensión no está disponible.
+8. Descarga de chunks lejanos con guardado por regiones, límites de memoria CPU/GPU y cola de carga por cercanía.
+9. Pruebas geométricas automatizadas para seis caras, slabs/escaleras/panes/hojas/agua, bordes de chunk/sección, romper/colocar en ráfaga, carga de vecinos en distinto orden y resultados async fuera de orden.
+10. Medir en Mali/Android: p50/p95/p99 frame time, CPU mesh ms, upload ms/bytes, cola pendiente, memoria residente y número de chunks/sections.
+
