@@ -57,6 +57,21 @@ def test_dirty_meshes_are_not_drawn_and_failed_gpu_replacements_retire_old_geome
     assert "cleanViews.size() == 8u" in smoke
     assert "cleanViews.size() == 9u" in smoke
 
+
+def test_chunk_generation_discards_results_from_old_camera_windows():
+    assert "std::uint64_t requestEpoch{0};" in WORLD_H
+    assert "generationRequestEpoch_" in WORLD_H
+    request = WORLD[WORLD.index("void VoxelWorld::RequestGenerateAround"):
+                    WORLD.index("bool VoxelWorld::PumpChunkGeneration")]
+    assert "++generationRequestEpoch_" in request
+    assert "job.requestEpoch = generationRequestEpoch_" in request
+    pump = WORLD[WORLD.index("bool VoxelWorld::PumpChunkGeneration"):
+                 WORLD.index("void VoxelWorld::WaitForChunkGeneration")]
+    assert "const bool stillRequested = job.requestEpoch == generationRequestEpoch_;" in pump
+    assert "if (stillRequested && chunks_.find(completedKey)" in pump
+    smoke = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
+    assert "generationEpochWorld.ChunkCount() == 1u" in smoke
+
 def test_world_and_mesh_memory_metrics_are_saturating_and_runtime_only():
     assert "ChunkStorageBytes() const noexcept" in WORLD_H
     assert "MeshCacheMemoryBytes() const noexcept" in WORLD_H
@@ -159,6 +174,7 @@ if __name__ == "__main__":
         test_meshing_workers_only_read_frozen_chunk_snapshots,
         test_block_edits_advance_revision_only_when_the_value_changes,
         test_dirty_meshes_are_not_drawn_and_failed_gpu_replacements_retire_old_geometry,
+        test_chunk_generation_discards_results_from_old_camera_windows,
         test_world_and_mesh_memory_metrics_are_saturating_and_runtime_only,
         test_gpu_upload_budget_and_dynamic_vbo_reuse_are_wired,
         test_gpu_byte_limits_and_timing_are_passed_from_android_engine,
