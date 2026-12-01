@@ -430,8 +430,8 @@ public final class ModManager {
             JSONObject manifest = new JSONObject(new String(manifestBytes, StandardCharsets.UTF_8));
             Set<String> allowedKeys = new HashSet<>();
             Collections.addAll(allowedKeys, "format", "id", "name", "version", "engine_min",
-                    "engine_max", "entry", "description", "capabilities", "dependencies", "files");
-            if (manifest.length() != allowedKeys.size()) return null;
+                    "engine_max", "entry", "description", "capabilities", "dependencies", "files", "conflicts");
+            if (manifest.length() != allowedKeys.size() && manifest.length() != allowedKeys.size() - 1) return null;
             Iterator<String> keyIterator = manifest.keys();
             while (keyIterator.hasNext()) if (!allowedKeys.contains(keyIterator.next())) return null;
             if (manifest.getInt("format") != 3 ||
@@ -460,6 +460,18 @@ public final class ModManager {
                 JSONObject record = files.getJSONObject(relative);
                 if (record.length() != 2 || record.getInt("size") != bytes.length ||
                         !sha256(bytes).equals(record.getString("sha256"))) return null;
+            }
+
+            JSONArray conflicts = manifest.optJSONArray("conflicts");
+            if (manifest.has("conflicts") && conflicts == null) return null;
+            if (conflicts != null) {
+                if (conflicts.length() > 64) return null;
+                Set<String> uniqueConflicts = new HashSet<>();
+                for (int i = 0; i < conflicts.length(); ++i) {
+                    String conflict = conflicts.getString(i);
+                    if (!conflict.matches("[a-z0-9][a-z0-9_.-]{1,63}") ||
+                            conflict.equals(id) || !uniqueConflicts.add(conflict)) return null;
+                }
             }
 
             JSONObject dependencies = manifest.getJSONObject("dependencies");
@@ -842,14 +854,25 @@ public final class ModManager {
             JSONObject manifest = new JSONObject(new String(manifestBytes, StandardCharsets.UTF_8));
             Set<String> required = new HashSet<>();
             Collections.addAll(required, "format", "id", "name", "version", "engine_min",
-                    "engine_max", "entry", "description", "capabilities", "dependencies", "files");
-            if (manifest.length() != required.size()) return false;
+                    "engine_max", "entry", "description", "capabilities", "dependencies", "files", "conflicts");
+            if (manifest.length() != required.size() && manifest.length() != required.size() - 1) return false;
             Iterator<String> keys = manifest.keys();
             while (keys.hasNext()) if (!required.contains(keys.next())) return false;
             if (manifest.getInt("format") != 3 ||
                     !"data/gameplay.mfmod".equals(manifest.getString("entry")) ||
                     !gameplayValues.get("id").equals(manifest.getString("id")) ||
                     !gameplayValues.get("name").equals(manifest.getString("name"))) return false;
+            JSONArray conflicts = manifest.optJSONArray("conflicts");
+            if (manifest.has("conflicts") && conflicts == null) return false;
+            if (conflicts != null) {
+                if (conflicts.length() > 64) return false;
+                Set<String> uniqueConflicts = new HashSet<>();
+                for (int i = 0; i < conflicts.length(); ++i) {
+                    String conflict = conflicts.getString(i);
+                    if (!conflict.matches("[a-z0-9][a-z0-9_.-]{1,63}") ||
+                            conflict.equals(gameplayValues.get("id")) || !uniqueConflicts.add(conflict)) return false;
+                }
+            }
             String version = manifest.getString("version");
             String minimum = manifest.getString("engine_min");
             String maximum = manifest.getString("engine_max");
