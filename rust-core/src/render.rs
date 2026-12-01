@@ -323,6 +323,46 @@ mod tests {
         ]
     }
 
+    fn empty_halo() -> Vec<u16> { vec![0; MESH_HALO_LEN] }
+    fn set_halo(halo: &mut [u16], x: usize, y: usize, z: usize, id: u16) {
+        let index = (y * MESH_HALO_SIZE + (z + 1)) * MESH_HALO_SIZE + (x + 1);
+        halo[index] = id;
+    }
+
+    #[test]
+    fn rust_mesher_emits_six_faces_for_one_opaque_cube() {
+        let mut halo = empty_halo();
+        set_halo(&mut halo, 0, 0, 0, 1);
+        let defs = [MfRenderBlockInfo { id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9 }];
+        let mesh = build_opaque_chunk_mesh(&halo, &defs, 0, 0);
+        assert_eq!(mesh.len(), 36);
+        assert!(mesh.iter().all(|vertex| vertex.atlas_tile == 7.0
+            || vertex.atlas_tile == 8.0 || vertex.atlas_tile == 9.0));
+    }
+
+    #[test]
+    fn rust_mesher_merges_adjacent_cubes_and_hides_shared_faces() {
+        let mut halo = empty_halo();
+        set_halo(&mut halo, 0, 0, 0, 1);
+        set_halo(&mut halo, 1, 0, 0, 1);
+        let defs = [MfRenderBlockInfo { id: 1, flags: 1, tile_top: 7, tile_side: 8, tile_bottom: 9 }];
+        let mesh = build_opaque_chunk_mesh(&halo, &defs, 0, 0);
+        assert_eq!(mesh.len(), 36, "two adjacent cubes should collapse to six greedy quads");
+    }
+
+    #[test]
+    fn rust_mesher_respects_neighbor_halo_at_chunk_edge() {
+        let mut halo = empty_halo();
+        set_halo(&mut halo, 0, 0, 0, 1);
+        set_halo(&mut halo, -1, 0, 0, 2);
+        let defs = [
+            MfRenderBlockInfo { id: 1, flags: 1, tile_top: 1, tile_side: 1, tile_bottom: 1 },
+            MfRenderBlockInfo { id: 2, flags: 1, tile_top: 2, tile_side: 2, tile_bottom: 2 },
+        ];
+        let mesh = build_opaque_chunk_mesh(&halo, &defs, 0, 0);
+        assert_eq!(mesh.len(), 30, "opaque neighbor in halo hides the shared chunk-edge face");
+    }
+
     #[test]
     fn accepts_inside_and_intersecting_bounds() {
         let f = cube_frustum();
