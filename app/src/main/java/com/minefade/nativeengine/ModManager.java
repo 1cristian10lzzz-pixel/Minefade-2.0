@@ -162,11 +162,28 @@ public final class ModManager {
 
     public synchronized boolean setEnabled(ModInfo info, boolean enabled) {
         if (info == null || info.file == null || !info.file.isFile()) return false;
-        if (enabled) {
+        List<ModInfo> installedForGraph = listMods();
+        int[] graph = resolveModGraph(installedForGraph, info.id, enabled);
+        if (graph != null) {
+            int count = installedForGraph.size();
+            if (graph.length != 1 + count * 2 || graph[0] < 0) {
+                recordDiagnostic("Rust rechazó el grafo de dependencias; no se cambió el estado del mod.");
+                return false;
+            }
+            for (int i = 0; i < count; ++i) {
+                ModInfo candidate = installedForGraph.get(i);
+                boolean willBeEnabled = candidate.id.equals(info.id) ? enabled : candidate.enabled;
+                int flags = graph[1 + count + i];
+                if (willBeEnabled && flags != 0) {
+                    recordDiagnostic("Activación bloqueada para " + candidate.name + ": " + graphIssueMessage(flags));
+                    return false;
+                }
+            }
+        } else if (enabled) {
             String dependencyError = dependencyError(info);
             if (!dependencyError.isEmpty()) { recordDiagnostic(dependencyError); return false; }
         } else {
-            for (ModInfo candidate : listMods()) {
+            for (ModInfo candidate : installedForGraph) {
                 if (!candidate.enabled || candidate.id.equals(info.id)) continue;
                 if (dependsOn(candidate, info.id)) {
                     recordDiagnostic("No se puede desactivar " + info.name + ": " + candidate.name + " depende de él.");
@@ -1243,6 +1260,61 @@ public final class ModManager {
         }
     }
 
+
+    /**
+     * Sends validated manifest relationships to Rust. Java only adapts the
+     * installed files/JSON representation; graph validation and activation
+     * ordering are owned by the native core.
+     */
+    private int[] resolveModGraph(List<ModInfo> installed, String overrideId, boolean overrideEnabled) {
+        StringBuilder records = new StringBuilder();
+        for (ModInfo mod : installed) {
+            boolean active = mod.id.equals(overrideId) ? overrideEnabled : mod.enabled;
+            records.append("mod|").append(mod.id).append('|').append(mod.version)
+                    .append('|').append(active ? "true" : "false").append('\n');
+        }
+        for (ModInfo mod : installed) {
+            File manifestFile = packageManifestFor(mod.file);
+            if (manifestFile == null || !manifestFile.isFile()) continue;
+            try {
+                JSONObject manifest = new JSONObject(new String(
+                        readBoundedFile(manifestFile, 65536), StandardCharsets.UTF_8));
+                JSONObject dependencies = manifest.optJSONObject("dependencies");
+                if (dependencies != null) {
+                    Iterator<String> keys = dependencies.keys();
+                    while (keys.hasNext()) {
+                        String dependency = keys.next();
+                        String minimum = dependencies.optString(dependency, "");
+                        records.append("dep|").append(mod.id).append('|').append(dependency)
+                                .append('|').append(minimum).append('\n');
+                    }
+                }
+                JSONArray conflicts = manifest.optJSONArray("conflicts");
+                if (conflicts != null) {
+                    for (int i = 0; i < conflicts.length(); ++i) {
+                        records.append("conflict|").append(mod.id).append('|')
+                                .append(conflicts.getString(i)).append('\n');
+                    }
+                }
+            } catch (Exception error) {
+                recordDiagnostic("Manifiesto ilegible al resolver dependencias: " + mod.id);
+                return new int[]{-1};
+            }
+        }
+        return RustSubsystemBridge.resolveModGraph(records.toString(), installed.size());
+    }
+
+    private static String graphIssueMessage(int flags) {
+        ArrayList<String> reasons = new ArrayList<>();
+        if ((flags & 1) != 0) reasons.add("ID duplicado");
+        if ((flags & 2) != 0) reasons.add("dependencia ausente");
+        if ((flags & 4) != 0) reasons.add("dependencia desactivada");
+        if ((flags & 8) != 0) reasons.add("versión mínima no satisfecha");
+        if ((flags & 16) != 0) reasons.add("conflicto con otro mod activo");
+        if ((flags & 32) != 0) reasons.add("ciclo de dependencias");
+        if ((flags & 64) != 0) reasons.add("dependencia inválida");
+        return reasons.isEmpty() ? "sin errores" : android.text.TextUtils.join(", ", reasons);
+    }
 
     /** Returns a stable human-readable dependency error; v3 values are minimum versions. */
     private String dependencyError(ModInfo info) {
