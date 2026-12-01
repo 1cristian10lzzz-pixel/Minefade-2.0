@@ -193,12 +193,19 @@ private:
     std::set<std::pair<int, int>> queuedChunks_;
     struct ChunkJob {
         std::pair<int, int> key;
+        std::uint64_t requestEpoch{0};
         std::future<Chunk> future;
     };
     // Reserve CPU for the renderer and the background mesher on mobile devices.
     static constexpr std::size_t kChunkWorkerCount = 2;
     static constexpr std::size_t kMeshWorkerCount = 2;
     std::vector<ChunkJob> pendingChunkJobs_;
+    // Results from an older camera request must not populate chunks that are
+    // no longer wanted after the player has crossed into a new streaming window.
+    std::uint64_t generationRequestEpoch_{1};
+    int generationCenterX_{0};
+    int generationCenterZ_{0};
+    int generationRadius_{-1};
     mutable std::future<AsyncMeshBuildResult> pendingMeshBuild_;
     mutable bool asyncMeshBuildDisabled_{false};
     bool asyncGenerationDisabled_{false};
