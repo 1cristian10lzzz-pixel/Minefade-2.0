@@ -77,8 +77,7 @@ pub fn select_lod(distance_squared: f32, medium_distance: f32, far_distance: f32
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn minefade_render_aabb_visible(
+pub unsafe fn render_aabb_visible_ffi(
     bounds: *const f32,
     planes: *const f32,
     frustum_valid: u8,
