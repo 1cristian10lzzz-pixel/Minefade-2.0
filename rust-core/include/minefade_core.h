@@ -2,6 +2,7 @@
 #define MINEFADE_CORE_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -69,6 +70,43 @@ typedef uint8_t (*MfIsSolidCallback)(int32_t x, int32_t y, int32_t z, void* user
 typedef int32_t (*MfSurfaceHeightCallback)(int32_t x, int32_t z, void* user_data);
 
 uint32_t minefade_core_abi_version(void);
+
+/* Rust-owned Render 2.0 visibility service. */
+uint8_t minefade_render_aabb_visible(const float* bounds_minmax, const float* frustum_planes_6x4, uint8_t frustum_valid, float margin);
+typedef struct MfRenderBlockInfo {
+    uint16_t id;
+    uint16_t flags;
+    uint16_t tile_top;
+    uint16_t tile_side;
+    uint16_t tile_bottom;
+} MfRenderBlockInfo;
+
+typedef struct MfRenderVertex {
+    float x, y, z;
+    float nx, ny, nz;
+    float r, g, b;
+    float u, v, atlas_tile;
+} MfRenderVertex;
+
+typedef struct MfRenderMeshBuffer {
+    MfRenderVertex* vertices;
+    size_t length;
+    size_t capacity;
+} MfRenderMeshBuffer;
+
+uint8_t minefade_render_build_opaque_mesh(const uint16_t* halo, size_t halo_length,
+    const MfRenderBlockInfo* definitions, size_t definition_count,
+    int32_t chunk_x, int32_t chunk_z, MfRenderMeshBuffer* output);
+void minefade_render_free_mesh(MfRenderMeshBuffer* output);
+
+/* Rust-owned data-mod and LAN validation services. */
+uint8_t minefade_mod_validate(const uint8_t* data, size_t length);
+int32_t minefade_mod_install_archive(const uint8_t* archive, size_t archive_length, const char* destination_root, const char* engine_version, char* output_id, size_t output_capacity);
+int32_t minefade_mod_resolve_graph(const uint8_t* records, size_t length, int32_t* order_out, uint32_t order_capacity, uint32_t* issues_out, uint32_t issues_capacity);
+int32_t minefade_mod_compare_versions(const char* left, const char* right);
+uint8_t minefade_lan_validate_state(int32_t id, float x, float y, float z, float yaw, float move_x, float move_y);
+uint8_t minefade_lan_validate_block(int32_t x, int32_t y, int32_t z, int32_t block_id);
+void minefade_lan_interpolate(const float* a, const float* b, float alpha, float* output);
 
 #define MINEFADE_INVENTORY_SLOT_COUNT 36u
 

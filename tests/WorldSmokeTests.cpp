@@ -317,6 +317,16 @@ int main() {
     assert(budgetRanges.size() == 9u);
     assert(!budgetWorld.HasPendingMeshBuild(8, 8, 1));
 
+    // Moving the camera replaces the generation request window. In-flight
+    // workers from the old window may finish, but their obsolete chunks must
+    // not be inserted into the active world after the player has moved away.
+    VoxelWorld generationEpochWorld(0x45504f43u);
+    generationEpochWorld.RequestGenerateAround(8, 8, 2);
+    assert(generationEpochWorld.PendingChunkCount() > 0u);
+    generationEpochWorld.RequestGenerateAround(1000, 1000, 0);
+    generationEpochWorld.WaitForChunkGeneration();
+    assert(generationEpochWorld.ChunkCount() == 1u);
+
     VoxelWorld revisionWorld(0x52455631u);
     revisionWorld.GenerateAround(8, 8, 1);
     std::vector<WorldVertex> revisionOpaque;
@@ -351,6 +361,24 @@ int main() {
         }
     }
     assert(centreRevisionAdvanced);
+
+    // Dirty CPU cache entries must not be exposed to the GPU view. Otherwise
+    // the previous VBO remains visible after a block edit and shows ghost faces.
+    std::vector<ChunkMeshView> cleanViews;
+    revisionWorld.GetChunkMeshViews(8, 8, 1, cleanViews);
+    assert(cleanViews.size() == 9u);
+    assert(revisionWorld.SetBlock(8, VoxelWorld::kWorldHeight - 1, 8, BlockId::Air));
+    revisionWorld.GetChunkMeshViews(8, 8, 1, cleanViews);
+    assert(cleanViews.size() == 8u);
+    assert(std::none_of(cleanViews.begin(), cleanViews.end(), [](const ChunkMeshView& view) {
+        return view.chunkX == 0 && view.chunkZ == 0;
+    }));
+    revisionWorld.BuildMesh(revisionOpaque, 8, 8, 1, &revisionTransparent, &revisionRanges);
+    revisionWorld.GetChunkMeshViews(8, 8, 1, cleanViews);
+    assert(cleanViews.size() == 9u);
+    assert(std::any_of(cleanViews.begin(), cleanViews.end(), [](const ChunkMeshView& view) {
+        return view.chunkX == 0 && view.chunkZ == 0;
+    }));
 
     // Every emitted terrain triangle must contain finite attributes, a unit
     // normal, non-degenerate winding consistent with that normal, and a valid

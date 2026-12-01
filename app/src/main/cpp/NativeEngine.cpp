@@ -1,4 +1,5 @@
 #include "engine/Engine.h"
+#include "minefade_core.h"
 
 #include <jni.h>
 #include <android/log.h>
@@ -425,4 +426,146 @@ Java_com_minefade_nativeengine_NativeBridge_nativeApplyRemoteBlockEdits(JNIEnv* 
     env->GetIntArrayRegion(values, 0, length, edits.data());
     if (env->ExceptionCheck()) { env->ExceptionClear(); return; }
     minefade::GetEngine().ApplyRemoteBlockEdits(reinterpret_cast<const int*>(edits.data()), edits.size());
+}
+
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_minefade_nativeengine_RustSubsystemBridge_nativeValidateModData(
+        JNIEnv* env, jclass, jbyteArray data) {
+    if (data == nullptr) return JNI_FALSE;
+    const jsize length = env->GetArrayLength(data);
+    if (length <= 0 || length > 32 * 1024) return JNI_FALSE;
+    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(length));
+    env->GetByteArrayRegion(data, 0, length, reinterpret_cast<jbyte*>(bytes.data()));
+    if (env->ExceptionCheck()) { env->ExceptionClear(); return JNI_FALSE; }
+    return minefade_mod_validate(bytes.data(), bytes.size()) != 0 ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_minefade_nativeengine_RustSubsystemBridge_nativeCompareVersions(
+        JNIEnv* env, jclass, jstring left, jstring right) {
+    if (left == nullptr || right == nullptr) return -2;
+    const char* a = env->GetStringUTFChars(left, nullptr);
+    const char* b = env->GetStringUTFChars(right, nullptr);
+    if (a == nullptr || b == nullptr) {
+        if (a != nullptr) env->ReleaseStringUTFChars(left, a);
+        if (b != nullptr) env->ReleaseStringUTFChars(right, b);
+        return -2;
+    }
+    const jint result = static_cast<jint>(minefade_mod_compare_versions(a, b));
+    env->ReleaseStringUTFChars(left, a);
+    env->ReleaseStringUTFChars(right, b);
+    return result;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_minefade_nativeengine_RustSubsystemBridge_nativeValidateLanState(
+        JNIEnv*, jclass, jint id, jfloat x, jfloat y, jfloat z, jfloat yaw,
+        jfloat moveX, jfloat moveY) {
+    return minefade_lan_validate_state(id, x, y, z, yaw, moveX, moveY) != 0 ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_minefade_nativeengine_RustSubsystemBridge_nativeValidateLanBlock(
+        JNIEnv*, jclass, jint x, jint y, jint z, jint blockId) {
+    return minefade_lan_validate_block(x, y, z, blockId) != 0 ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_com_minefade_nativeengine_RustSubsystemBridge_nativeInterpolateLanState(
+        JNIEnv* env, jclass, jfloatArray first, jfloatArray second, jfloat alpha) {
+    if (first == nullptr || second == nullptr ||
+        env->GetArrayLength(first) < 6 || env->GetArrayLength(second) < 6) return nullptr;
+    jfloat a[6]{}, b[6]{}, output[6]{};
+    env->GetFloatArrayRegion(first, 0, 6, a);
+    env->GetFloatArrayRegion(second, 0, 6, b);
+    if (env->ExceptionCheck()) { env->ExceptionClear(); return nullptr; }
+    minefade_lan_interpolate(a, b, alpha, output);
+    jfloatArray result = env->NewFloatArray(6);
+    if (result == nullptr) return nullptr;
+    env->SetFloatArrayRegion(result, 0, 6, output);
+    if (env->ExceptionCheck()) { env->ExceptionClear(); return nullptr; }
+    return result;
+}
+
+
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_minefade_nativeengine_RustSubsystemBridge_nativeResolveModGraph(
+        JNIEnv* env, jclass, jstring records, jint nodeCount) {
+    if (records == nullptr || nodeCount < 0 || nodeCount > 256) return nullptr;
+    const jsize inputLength = env->GetStringUTFLength(records);
+    if (inputLength < 0 || inputLength > 128 * 1024) return nullptr;
+    const char* input = env->GetStringUTFChars(records, nullptr);
+    if (input == nullptr) return nullptr;
+
+    std::vector<jint> result(static_cast<std::size_t>(1 + nodeCount * 2), 0);
+    if (nodeCount == 0) {
+        env->ReleaseStringUTFChars(records, input);
+        jintArray empty = env->NewIntArray(1);
+        if (empty != nullptr) env->SetIntArrayRegion(empty, 0, 1, result.data());
+        return empty;
+    }
+
+    try {
+        std::vector<std::int32_t> order(static_cast<std::size_t>(nodeCount), -1);
+        std::vector<std::uint32_t> issues(static_cast<std::size_t>(nodeCount), 0u);
+        const std::int32_t count = minefade_mod_resolve_graph(
+            reinterpret_cast<const std::uint8_t*>(input),
+            static_cast<std::size_t>(inputLength),
+            order.data(), static_cast<std::uint32_t>(order.size()),
+            issues.data(), static_cast<std::uint32_t>(issues.size()));
+        result[0] = static_cast<jint>(count);
+        if (count >= 0) {
+            for (jint i = 0; i < count && i < nodeCount; ++i)
+                result[static_cast<std::size_t>(1 + i)] = static_cast<jint>(order[static_cast<std::size_t>(i)]);
+            for (jint i = 0; i < nodeCount; ++i)
+                result[static_cast<std::size_t>(1 + nodeCount + i)] = static_cast<jint>(issues[static_cast<std::size_t>(i)]);
+        }
+    } catch (...) {
+        result[0] = -1;
+    }
+    env->ReleaseStringUTFChars(records, input);
+    jintArray output = env->NewIntArray(static_cast<jsize>(result.size()));
+    if (output == nullptr) return nullptr;
+    env->SetIntArrayRegion(output, 0, static_cast<jsize>(result.size()), result.data());
+    if (env->ExceptionCheck()) { env->ExceptionClear(); return nullptr; }
+    return output;
+}
+
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_minefade_nativeengine_RustSubsystemBridge_nativeInstallModArchive(
+        JNIEnv* env, jclass, jbyteArray archive, jstring destinationRoot, jstring engineVersion) {
+    if (archive == nullptr || destinationRoot == nullptr || engineVersion == nullptr) return nullptr;
+    const jsize length = env->GetArrayLength(archive);
+    if (length <= 0 || length > 20 * 1024 * 1024) return nullptr;
+    const char* root = env->GetStringUTFChars(destinationRoot, nullptr);
+    const char* version = env->GetStringUTFChars(engineVersion, nullptr);
+    if (root == nullptr || version == nullptr) {
+        if (root != nullptr) env->ReleaseStringUTFChars(destinationRoot, root);
+        if (version != nullptr) env->ReleaseStringUTFChars(engineVersion, version);
+        return nullptr;
+    }
+    try {
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(length));
+        env->GetByteArrayRegion(archive, 0, length, reinterpret_cast<jbyte*>(bytes.data()));
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            env->ReleaseStringUTFChars(destinationRoot, root);
+            env->ReleaseStringUTFChars(engineVersion, version);
+            return nullptr;
+        }
+        char id[66]{};
+        const std::int32_t status = minefade_mod_install_archive(
+            bytes.data(), bytes.size(), root, version, id, sizeof(id));
+        env->ReleaseStringUTFChars(destinationRoot, root);
+        env->ReleaseStringUTFChars(engineVersion, version);
+        if (status < 0 || id[0] == '\0') return nullptr;
+        const std::string result = (status == 1 ? "=" : "") + std::string(id);
+        return env->NewStringUTF(result.c_str());
+    } catch (...) {
+        env->ReleaseStringUTFChars(destinationRoot, root);
+        env->ReleaseStringUTFChars(engineVersion, version);
+        return nullptr;
+    }
 }

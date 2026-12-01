@@ -108,8 +108,11 @@ public final class ModManager {
         if (uri == null) return null;
         String raw = new File(uri.getLastPathSegment() == null ? "paquete.mfmod"
                 : uri.getLastPathSegment()).getName();
-        if (raw.toLowerCase(Locale.ROOT).endsWith(".mfmod3")) return importMod3(uri);
-        if (raw.toLowerCase(Locale.ROOT).endsWith(".mfmod2")) return importMod2(uri);
+        String lowerRaw = raw.toLowerCase(Locale.ROOT);
+        if (lowerRaw.endsWith(".mfmod3") || lowerRaw.endsWith(".mfmod2")) {
+            if (RustSubsystemBridge.isAvailable()) return importModArchiveRust(uri);
+            return lowerRaw.endsWith(".mfmod3") ? importMod3(uri) : importMod2(uri);
+        }
         String safe = raw.replaceAll("[^a-zA-Z0-9._-]", "_");
         String lowerName = safe.toLowerCase(Locale.ROOT);
         if (!lowerName.endsWith(".mfmod")) safe += ".mfmod";
@@ -162,11 +165,28 @@ public final class ModManager {
 
     public synchronized boolean setEnabled(ModInfo info, boolean enabled) {
         if (info == null || info.file == null || !info.file.isFile()) return false;
-        if (enabled) {
+        List<ModInfo> installedForGraph = listMods();
+        int[] graph = resolveModGraph(installedForGraph, info.id, enabled);
+        if (graph != null) {
+            int count = installedForGraph.size();
+            if (graph.length != 1 + count * 2 || graph[0] < 0) {
+                recordDiagnostic("Rust rechazó el grafo de dependencias; no se cambió el estado del mod.");
+                return false;
+            }
+            for (int i = 0; i < count; ++i) {
+                ModInfo candidate = installedForGraph.get(i);
+                boolean willBeEnabled = candidate.id.equals(info.id) ? enabled : candidate.enabled;
+                int flags = graph[1 + count + i];
+                if (willBeEnabled && flags != 0) {
+                    recordDiagnostic("Activación bloqueada para " + candidate.name + ": " + graphIssueMessage(flags));
+                    return false;
+                }
+            }
+        } else if (enabled) {
             String dependencyError = dependencyError(info);
             if (!dependencyError.isEmpty()) { recordDiagnostic(dependencyError); return false; }
         } else {
-            for (ModInfo candidate : listMods()) {
+            for (ModInfo candidate : installedForGraph) {
                 if (!candidate.enabled || candidate.id.equals(info.id)) continue;
                 if (dependsOn(candidate, info.id)) {
                     recordDiagnostic("No se puede desactivar " + info.name + ": " + candidate.name + " depende de él.");
@@ -246,6 +266,82 @@ public final class ModManager {
             writeAtomically(info.file, previousGameplay);
             return false;
         }
+    }
+
+    /**
+     * Android SAF supplies bounded archive bytes; Rust validates hashes, rejects
+     * unsafe ZIP entries and performs the staged atomic installation.
+     */
+    private ModInfo importModArchiveRust(Uri uri) {
+        byte[] archiveBytes;
+        try (InputStream raw = context.getContentResolver().openInputStream(uri);
+             BoundedInputStream input = raw == null ? null : new BoundedInputStream(raw, 20L * 1024L * 1024L);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            if (input == null) return null;
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (output.size() + count > 20 * 1024 * 1024) return null;
+                output.write(buffer, 0, count);
+            }
+            archiveBytes = output.toByteArray();
+        } catch (Exception error) {
+            recordDiagnostic("No se pudo leer el paquete MFMod desde Android SAF.");
+            return null;
+        }
+
+        String installResult = RustSubsystemBridge.installModArchive(
+                archiveBytes, modsDirectory.getAbsolutePath(), currentEngineVersion());
+        if (installResult == null || installResult.isEmpty()) {
+            recordDiagnostic("Rust rechazó el paquete MFMod o no pudo instalarlo.");
+            return null;
+        }
+        boolean newlyInstalled = !installResult.startsWith("=");
+        String id = newlyInstalled ? installResult : installResult.substring(1);
+        if (!id.matches("[a-z0-9][a-z0-9_.-]{1,63}")) {
+            recordDiagnostic("El instalador Rust devolvió un identificador de paquete inválido.");
+            return null;
+        }
+
+        File root = new File(modsDirectory, id);
+        File gameplay = new File(new File(root, "data"), "gameplay.mfmod");
+        ModInfo info = read(gameplay);
+        if (info == null || !id.equals(info.id) || info.enabled) {
+            if (newlyInstalled) deleteTree(root);
+            recordDiagnostic("El paquete instalado no superó la validación posterior del motor.");
+            return null;
+        }
+
+        File manifestFile = new File(root, "manifest.json");
+        try {
+            JSONObject manifest = new JSONObject(new String(
+                    readBoundedFile(manifestFile, 65536), StandardCharsets.UTF_8));
+            if (manifest.optInt("format", -1) == 3) {
+                JSONObject fileIndex = manifest.getJSONObject("files");
+                if (fileIndex.length() > 256) throw new IOException("Demasiados recursos.");
+                Map<String, byte[]> entries = new LinkedHashMap<>();
+                Iterator<String> keys = fileIndex.keys();
+                while (keys.hasNext()) {
+                    String relative = keys.next();
+                    if (!isSafeMod3Entry(relative)) throw new IOException("Ruta no permitida.");
+                    entries.put(relative, readBoundedFile(
+                            new File(root, relative.replace("/", File.separator)),
+                            maxMod3EntryBytes(relative)));
+                }
+                JSONArray capabilities = manifest.getJSONArray("capabilities");
+                Set<String> declared = new HashSet<>();
+                for (int i = 0; i < capabilities.length(); ++i)
+                    declared.add(capabilities.getString(i));
+                if (!validateMod3Definitions(entries, id, declared))
+                    throw new IOException("Definiciones MFMod v3 no válidas.");
+            }
+        } catch (Exception error) {
+            if (newlyInstalled) deleteTree(root);
+            recordDiagnostic("El contenido MFMod no superó la validación de definiciones.");
+            return null;
+        }
+        recordDiagnostic((newlyInstalled ? "Paquete instalado por Rust: " : "Paquete ya instalado: ") + id);
+        return info;
     }
 
     /**
@@ -413,8 +509,8 @@ public final class ModManager {
             JSONObject manifest = new JSONObject(new String(manifestBytes, StandardCharsets.UTF_8));
             Set<String> allowedKeys = new HashSet<>();
             Collections.addAll(allowedKeys, "format", "id", "name", "version", "engine_min",
-                    "engine_max", "entry", "description", "capabilities", "dependencies", "files");
-            if (manifest.length() != allowedKeys.size()) return null;
+                    "engine_max", "entry", "description", "capabilities", "dependencies", "files", "conflicts");
+            if (manifest.length() != allowedKeys.size() && manifest.length() != allowedKeys.size() - 1) return null;
             Iterator<String> keyIterator = manifest.keys();
             while (keyIterator.hasNext()) if (!allowedKeys.contains(keyIterator.next())) return null;
             if (manifest.getInt("format") != 3 ||
@@ -445,13 +541,25 @@ public final class ModManager {
                         !sha256(bytes).equals(record.getString("sha256"))) return null;
             }
 
+            JSONArray conflicts = manifest.optJSONArray("conflicts");
+            if (manifest.has("conflicts") && conflicts == null) return null;
+            if (conflicts != null) {
+                if (conflicts.length() > 64) return null;
+                Set<String> uniqueConflicts = new HashSet<>();
+                for (int i = 0; i < conflicts.length(); ++i) {
+                    String conflict = conflicts.getString(i);
+                    if (!conflict.matches("[a-z0-9][a-z0-9_.-]{1,63}") ||
+                            conflict.equals(id) || !uniqueConflicts.add(conflict)) return null;
+                }
+            }
+
             JSONObject dependencies = manifest.getJSONObject("dependencies");
             if (dependencies.length() > 64) return null;
             Iterator<String> dependencyIterator = dependencies.keys();
             while (dependencyIterator.hasNext()) {
                 String dependency = dependencyIterator.next();
                 if (!dependency.matches("[a-z0-9][a-z0-9_.-]{1,63}") ||
-                        dependencies.getString(dependency).length() > 64) return null;
+                        !isSemanticVersion(dependencies.getString(dependency))) return null;
             }
             JSONArray capabilities = manifest.getJSONArray("capabilities");
             Set<String> allowedCapabilities = new HashSet<>();
@@ -825,14 +933,25 @@ public final class ModManager {
             JSONObject manifest = new JSONObject(new String(manifestBytes, StandardCharsets.UTF_8));
             Set<String> required = new HashSet<>();
             Collections.addAll(required, "format", "id", "name", "version", "engine_min",
-                    "engine_max", "entry", "description", "capabilities", "dependencies", "files");
-            if (manifest.length() != required.size()) return false;
+                    "engine_max", "entry", "description", "capabilities", "dependencies", "files", "conflicts");
+            if (manifest.length() != required.size() && manifest.length() != required.size() - 1) return false;
             Iterator<String> keys = manifest.keys();
             while (keys.hasNext()) if (!required.contains(keys.next())) return false;
             if (manifest.getInt("format") != 3 ||
                     !"data/gameplay.mfmod".equals(manifest.getString("entry")) ||
                     !gameplayValues.get("id").equals(manifest.getString("id")) ||
                     !gameplayValues.get("name").equals(manifest.getString("name"))) return false;
+            JSONArray conflicts = manifest.optJSONArray("conflicts");
+            if (manifest.has("conflicts") && conflicts == null) return false;
+            if (conflicts != null) {
+                if (conflicts.length() > 64) return false;
+                Set<String> uniqueConflicts = new HashSet<>();
+                for (int i = 0; i < conflicts.length(); ++i) {
+                    String conflict = conflicts.getString(i);
+                    if (!conflict.matches("[a-z0-9][a-z0-9_.-]{1,63}") ||
+                            conflict.equals(gameplayValues.get("id")) || !uniqueConflicts.add(conflict)) return false;
+                }
+            }
             String version = manifest.getString("version");
             String minimum = manifest.getString("engine_min");
             String maximum = manifest.getString("engine_max");
@@ -1174,6 +1293,10 @@ public final class ModManager {
 
     private ModInfo read(File file) {
         if (file == null || !file.isFile() || file.length() <= 0L || file.length() > 32768L) return null;
+        try {
+            Boolean rustValid = RustSubsystemBridge.validateModData(readBoundedFile(file, 32768));
+            if (Boolean.FALSE.equals(rustValid)) return null;
+        } catch (Exception invalid) { return null; }
         Map<String,String> values = new LinkedHashMap<>();
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                 new java.io.FileInputStream(file), StandardCharsets.UTF_8))) {
@@ -1240,6 +1363,61 @@ public final class ModManager {
     }
 
 
+    /**
+     * Sends validated manifest relationships to Rust. Java only adapts the
+     * installed files/JSON representation; graph validation and activation
+     * ordering are owned by the native core.
+     */
+    private int[] resolveModGraph(List<ModInfo> installed, String overrideId, boolean overrideEnabled) {
+        StringBuilder records = new StringBuilder();
+        for (ModInfo mod : installed) {
+            boolean active = mod.id.equals(overrideId) ? overrideEnabled : mod.enabled;
+            records.append("mod|").append(mod.id).append('|').append(mod.version)
+                    .append('|').append(active ? "true" : "false").append('\n');
+        }
+        for (ModInfo mod : installed) {
+            File manifestFile = packageManifestFor(mod.file);
+            if (manifestFile == null || !manifestFile.isFile()) continue;
+            try {
+                JSONObject manifest = new JSONObject(new String(
+                        readBoundedFile(manifestFile, 65536), StandardCharsets.UTF_8));
+                JSONObject dependencies = manifest.optJSONObject("dependencies");
+                if (dependencies != null) {
+                    Iterator<String> keys = dependencies.keys();
+                    while (keys.hasNext()) {
+                        String dependency = keys.next();
+                        String minimum = dependencies.optString(dependency, "");
+                        records.append("dep|").append(mod.id).append('|').append(dependency)
+                                .append('|').append(minimum).append('\n');
+                    }
+                }
+                JSONArray conflicts = manifest.optJSONArray("conflicts");
+                if (conflicts != null) {
+                    for (int i = 0; i < conflicts.length(); ++i) {
+                        records.append("conflict|").append(mod.id).append('|')
+                                .append(conflicts.getString(i)).append('\n');
+                    }
+                }
+            } catch (Exception error) {
+                recordDiagnostic("Manifiesto ilegible al resolver dependencias: " + mod.id);
+                return new int[]{-1};
+            }
+        }
+        return RustSubsystemBridge.resolveModGraph(records.toString(), installed.size());
+    }
+
+    private static String graphIssueMessage(int flags) {
+        ArrayList<String> reasons = new ArrayList<>();
+        if ((flags & 1) != 0) reasons.add("ID duplicado");
+        if ((flags & 2) != 0) reasons.add("dependencia ausente");
+        if ((flags & 4) != 0) reasons.add("dependencia desactivada");
+        if ((flags & 8) != 0) reasons.add("versión mínima no satisfecha");
+        if ((flags & 16) != 0) reasons.add("conflicto con otro mod activo");
+        if ((flags & 32) != 0) reasons.add("ciclo de dependencias");
+        if ((flags & 64) != 0) reasons.add("dependencia inválida");
+        return reasons.isEmpty() ? "sin errores" : android.text.TextUtils.join(", ", reasons);
+    }
+
     /** Returns a stable human-readable dependency error; v3 values are minimum versions. */
     private String dependencyError(ModInfo info) {
         File manifestFile = packageManifestFor(info.file);
@@ -1256,8 +1434,10 @@ public final class ModManager {
                 for (ModInfo candidate : listMods()) if (candidate.id.equals(id)) { installed = candidate; break; }
                 if (installed == null || !installed.enabled)
                     return info.name + " necesita el mod " + id + " activo.";
-                if (isSemanticVersion(minimum) && isSemanticVersion(installed.version)
-                        && compareVersions(installed.version, minimum) < 0)
+                int versionOrder = RustSubsystemBridge.compareVersions(installed.version, minimum);
+                if (versionOrder == -2 && isSemanticVersion(minimum) && isSemanticVersion(installed.version))
+                    versionOrder = compareVersions(installed.version, minimum);
+                if (versionOrder != -2 && versionOrder < 0)
                     return info.name + " necesita " + id + " versión " + minimum + " o superior.";
             }
         } catch (Exception error) {

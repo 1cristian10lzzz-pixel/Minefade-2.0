@@ -1,4 +1,5 @@
 #include "VoxelWorld.h"
+#include "minefade_core.h"
 #include "../mods/ModContentRegistry.h"
 
 #include <algorithm>
@@ -760,6 +761,7 @@ void VoxelWorld::StartNextChunkJob() {
         const int chunkZ = key.second;
         ChunkJob job;
         job.key = key;
+        job.requestEpoch = generationRequestEpoch_;
         try {
             job.future = std::async(std::launch::async, [this, chunkX, chunkZ]() {
                 return MakeChunk(chunkX, chunkZ);
@@ -777,6 +779,15 @@ void VoxelWorld::RequestGenerateAround(int worldX, int worldZ, int radiusInChunk
     const int centerX = FloorDiv(worldX, kChunkSize);
     const int centerZ = FloorDiv(worldZ, kChunkSize);
     radiusInChunks = std::clamp(radiusInChunks, 0, 8);
+    if (++generationRequestEpoch_ == 0u) generationRequestEpoch_ = 1u;
+    // Keep in-flight jobs if the new camera window still needs them; mark
+    // out-of-window jobs obsolete so their eventual results are discarded.
+    for (ChunkJob& job : pendingChunkJobs_) {
+        if (std::abs(job.key.first - centerX) <= radiusInChunks &&
+            std::abs(job.key.second - centerZ) <= radiusInChunks) {
+            job.requestEpoch = generationRequestEpoch_;
+        }
+    }
     generationQueue_.clear();
     queuedChunks_.clear();
 
@@ -811,24 +822,29 @@ bool VoxelWorld::PumpChunkGeneration() {
         if (job.future.valid() &&
             job.future.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
             const auto key = job.key;
+            const bool stillRequested = job.requestEpoch == generationRequestEpoch_;
             try {
                 Chunk chunk = job.future.get();
                 queuedChunks_.erase(key);
                 const auto completedKey = std::make_pair(chunk.x, chunk.z);
-                if (chunks_.find(completedKey) == chunks_.end()) {
+                if (stillRequested && chunks_.find(completedKey) == chunks_.end()) {
                     chunks_.emplace(completedKey, std::move(chunk));
                     InvalidateChunkAndNeighbors(completedKey.first, completedKey.second);
                     addedChunk = true;
                 }
             } catch (...) {
-                // A worker failure should not permanently stop terrain streaming.
-                asyncGenerationDisabled_ = true;
+                // Obsolete work is discarded silently. A failure in a current
+                // request falls back to one synchronous chunk rather than
+                // disabling streaming because an abandoned distant task failed.
                 queuedChunks_.erase(key);
-                if (chunks_.find(key) == chunks_.end()) {
-                    Chunk chunk = MakeChunk(key.first, key.second);
-                    chunks_.emplace(key, std::move(chunk));
-                    InvalidateChunkAndNeighbors(key.first, key.second);
-                    addedChunk = true;
+                if (stillRequested) {
+                    asyncGenerationDisabled_ = true;
+                    if (chunks_.find(key) == chunks_.end()) {
+                        Chunk chunk = MakeChunk(key.first, key.second);
+                        chunks_.emplace(key, std::move(chunk));
+                        InvalidateChunkAndNeighbors(key.first, key.second);
+                        addedChunk = true;
+                    }
                 }
             }
             pendingChunkJobs_.erase(pendingChunkJobs_.begin() + static_cast<std::ptrdiff_t>(i));
@@ -869,21 +885,24 @@ void VoxelWorld::WaitForChunkGeneration() {
         ChunkJob job = std::move(pendingChunkJobs_.front());
         pendingChunkJobs_.erase(pendingChunkJobs_.begin());
         if (job.future.valid()) {
+            const bool stillRequested = job.requestEpoch == generationRequestEpoch_;
             try {
                 Chunk chunk = job.future.get();
                 queuedChunks_.erase(job.key);
                 const auto key = std::make_pair(chunk.x, chunk.z);
-                if (chunks_.find(key) == chunks_.end()) {
+                if (stillRequested && chunks_.find(key) == chunks_.end()) {
                     chunks_.emplace(key, std::move(chunk));
                     InvalidateChunkAndNeighbors(key.first, key.second);
                 }
             } catch (...) {
-                asyncGenerationDisabled_ = true;
                 queuedChunks_.erase(job.key);
-                if (chunks_.find(job.key) == chunks_.end()) {
-                    Chunk chunk = MakeChunk(job.key.first, job.key.second);
-                    chunks_.emplace(job.key, std::move(chunk));
-                    InvalidateChunkAndNeighbors(job.key.first, job.key.second);
+                if (stillRequested) {
+                    asyncGenerationDisabled_ = true;
+                    if (chunks_.find(job.key) == chunks_.end()) {
+                        Chunk chunk = MakeChunk(job.key.first, job.key.second);
+                        chunks_.emplace(job.key, std::move(chunk));
+                        InvalidateChunkAndNeighbors(job.key.first, job.key.second);
+                    }
                 }
             }
         }
@@ -1303,6 +1322,55 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
         result.lod = SelectChunkLod(chunk.x, chunk.z,
             centerChunkX, centerChunkZ, lodEnabled);
 
+        // Rust Render 2.0 owns opaque-cube greedy meshing. The C++ implementation
+        // remains as a safe fallback until Android device regression is complete.
+        bool rustMeshBuilt = false;
+        constexpr int kRustHaloSize = VoxelWorld::kChunkSize + 2;
+        constexpr std::size_t kRustHaloLength = static_cast<std::size_t>(
+            kRustHaloSize * VoxelWorld::kWorldHeight * kRustHaloSize);
+        std::vector<std::uint16_t> rustHalo(kRustHaloLength, 0u);
+        for (int y = 0; y < kWorldHeight; ++y) {
+            for (int z = -1; z <= kChunkSize; ++z) {
+                for (int x = -1; x <= kChunkSize; ++x) {
+                    const std::size_t index = (static_cast<std::size_t>(y) * kRustHaloSize +
+                        static_cast<std::size_t>(z + 1)) * kRustHaloSize +
+                        static_cast<std::size_t>(x + 1);
+                    rustHalo[index] = static_cast<std::uint16_t>(
+                        getMeshBlock(baseX + x, y, baseZ + z));
+                }
+            }
+        }
+        std::set<std::uint16_t> rustBlockIds(rustHalo.begin(), rustHalo.end());
+        std::vector<MfRenderBlockInfo> rustDefinitions;
+        rustDefinitions.reserve(rustBlockIds.size());
+        for (const std::uint16_t rawId : rustBlockIds) {
+            const BlockDefinition* definition = GetBlockDefinition(static_cast<BlockId>(rawId));
+            if (definition == nullptr) continue;
+            const bool opaqueCube = definition->shape == BlockShape::Cube &&
+                (definition->flags & BlockOpaque) != 0u &&
+                (definition->flags & (BlockTransparent | BlockFluid)) == 0u;
+            const bool transparent = (definition->flags & (BlockTransparent | BlockFluid)) != 0u;
+            rustDefinitions.push_back({rawId,
+                static_cast<std::uint16_t>((opaqueCube ? 1u : 0u) | (transparent ? 2u : 0u)),
+                definition->tileTop, definition->tileSide, definition->tileBottom});
+        }
+        MfRenderMeshBuffer rustMesh{};
+        if (minefade_render_build_opaque_mesh(rustHalo.data(), rustHalo.size(),
+                rustDefinitions.data(), rustDefinitions.size(), chunk.x, chunk.z, &rustMesh) != 0u &&
+                (rustMesh.length == 0u || rustMesh.vertices != nullptr)) {
+            static_assert(sizeof(WorldVertex) == sizeof(MfRenderVertex),
+                          "Rust/C++ world vertex layouts must remain identical");
+            if (rustMesh.length > 0u) {
+                const auto* first = reinterpret_cast<const WorldVertex*>(rustMesh.vertices);
+                result.opaque.insert(result.opaque.end(), first, first + rustMesh.length);
+            }
+            minefade_render_free_mesh(&rustMesh);
+            rustMeshBuilt = true;
+        } else {
+            minefade_render_free_mesh(&rustMesh);
+        }
+
+        if (!rustMeshBuilt) {
         struct FaceCell { std::uint16_t tile{0}; bool visible{false}; };
         const auto coordinates = [&](int face,int slice,int u,int v) {
             if (face<=1) return std::array<int,3>{{slice,u,v}};
@@ -1406,6 +1474,8 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                     }
                 }
             }
+        }
+
         }
 
         // Non-cube geometry and transparent cube surfaces retain their original
@@ -1573,6 +1643,12 @@ void VoxelWorld::GetChunkMeshViews(int centerWorldX, int centerWorldZ, int radiu
         if (radiusInChunks >= 0 &&
             (std::abs(chunkX - centerChunkX) > radiusInChunks ||
              std::abs(chunkZ - centerChunkZ) > radiusInChunks)) continue;
+        // Never expose a cached mesh after its source chunk or one of its
+        // face-culling neighbours has changed. The old GPU mesh is retired by
+        // WorldMeshRenderer::Sync when this key disappears from the active view.
+        // Keeping a dirty cache entry drawable is the source of persistent
+        // "ghost faces" after block edits and chunk arrival.
+        if (dirtyChunkMeshes_.find(entry.first) != dirtyChunkMeshes_.end()) continue;
         const ChunkMeshCache& mesh = entry.second;
         output.push_back({chunkX, chunkZ, mesh.lod, mesh.revision,
                           mesh.minY, mesh.maxY, &mesh.opaque, &mesh.transparent});

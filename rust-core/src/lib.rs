@@ -7,6 +7,70 @@
 use core::ffi::c_void;
 use core::f32::consts::PI;
 
+pub mod runtime;
+pub mod mods;
+pub mod mod_graph;
+pub mod mod_install;
+
+#[no_mangle]
+pub unsafe extern "C" fn minefade_mod_install_archive(data: *const u8, length: usize, destination_root: *const c_char, engine_version: *const c_char, output_id: *mut c_char, output_capacity: usize) -> i32 {
+    mod_install::install_archive_ffi(data, length, destination_root, engine_version, output_id, output_capacity)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn minefade_mod_resolve_graph(input: *const u8, length: usize, order_out: *mut i32, order_capacity: u32, issues_out: *mut u32, issues_capacity: u32) -> i32 {
+    mod_graph::resolve_records_ffi(input, length, order_out, order_capacity, issues_out, issues_capacity)
+}
+pub mod lan;
+pub mod render;
+
+#[no_mangle]
+pub unsafe extern "C" fn minefade_render_aabb_visible(bounds: *const f32, planes: *const f32, frustum_valid: u8, margin: f32) -> u8 {
+    render::render_aabb_visible_ffi(bounds, planes, frustum_valid, margin)
+}
+
+use core::ffi::{CStr, c_char};
+
+#[no_mangle]
+pub unsafe extern "C" fn minefade_mod_validate(data: *const u8, length: usize) -> u8 {
+    if data.is_null() || length == 0 || length > 32 * 1024 { return 0; }
+    let bytes = core::slice::from_raw_parts(data, length);
+    mods::validate_mod_data(bytes) as u8
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn minefade_mod_compare_versions(left: *const c_char, right: *const c_char) -> i32 {
+    if left.is_null() || right.is_null() { return -2; }
+    let Ok(a) = CStr::from_ptr(left).to_str() else { return -2; };
+    let Ok(b) = CStr::from_ptr(right).to_str() else { return -2; };
+    mods::compare_versions(a, b).unwrap_or(-2)
+}
+
+#[no_mangle]
+pub extern "C" fn minefade_lan_validate_state(id: i32, x: f32, y: f32, z: f32, yaw: f32, move_x: f32, move_y: f32) -> u8 {
+    lan::validate_player_state(id, lan::PlayerState { x, y, z, yaw, move_x, move_y }) as u8
+}
+
+#[no_mangle]
+pub extern "C" fn minefade_lan_validate_block(x: i32, y: i32, z: i32, block_id: i32) -> u8 {
+    lan::validate_block_edit(x, y, z, block_id) as u8
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn minefade_lan_interpolate(a: *const f32, b: *const f32, alpha: f32, output: *mut f32) {
+    if a.is_null() || b.is_null() || output.is_null() { return; }
+    let av = core::slice::from_raw_parts(a, 6);
+    let bv = core::slice::from_raw_parts(b, 6);
+    let result = lan::interpolate(
+        lan::PlayerState { x: av[0], y: av[1], z: av[2], yaw: av[3], move_x: av[4], move_y: av[5] },
+        lan::PlayerState { x: bv[0], y: bv[1], z: bv[2], yaw: bv[3], move_x: bv[4], move_y: bv[5] },
+        alpha,
+    );
+    let out = core::slice::from_raw_parts_mut(output, 6);
+    out.copy_from_slice(&[result.x, result.y, result.z, result.yaw, result.move_x, result.move_y]);
+}
+
+
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MfPlayerState {
@@ -481,6 +545,11 @@ pub unsafe extern "C" fn minefade_entity_update(
     user_data: *mut c_void,
 ) {
     let Some(state) = (unsafe { state.as_mut() }) else { return };
+    // Sanitize state before using it in coordinate conversion or collision callbacks.
+    // A malformed entity must not propagate NaN/Infinity into the world grid.
+    state.x = finite_or(state.x, 0.0);
+    state.y = finite_or(state.y, 1.0).clamp(0.0, 4096.0);
+    state.z = finite_or(state.z, 0.0);
     let dt = finite_or(delta_seconds, 0.0).clamp(0.0, 0.05);
     if dt <= 0.0 {
         return;
@@ -491,7 +560,10 @@ pub unsafe extern "C" fn minefade_entity_update(
     let target_x = state.x + state.phase.sin() * dt * 0.5;
     let target_z = state.z + (state.phase * 0.7).cos() * dt * 0.5;
     let y_cell = floor_i32(state.y - 0.05);
-    if unsafe { cell_is_solid(is_solid, user_data, floor_i32(target_x), y_cell, floor_i32(target_z)) } {
+    // Move only into an empty cell. The previous condition was inverted and
+    // made entities advance when the destination was solid, while freezing
+    // them in open space.
+    if !unsafe { cell_is_solid(is_solid, user_data, floor_i32(target_x), y_cell, floor_i32(target_z)) } {
         state.x = target_x;
         state.z = target_z;
     }
@@ -732,6 +804,17 @@ mod tests {
     }
 
     #[test]
+    fn c_abi_struct_layouts_match_the_cpp_header_contract() {
+        assert_eq!(core::mem::size_of::<MfPlayerState>(), 44);
+        assert_eq!(core::mem::size_of::<MfPlayerPose>(), 40);
+        assert_eq!(core::mem::size_of::<MfEntityState>(), 24);
+        assert_eq!(core::mem::size_of::<MfEntityPose>(), 44);
+        assert_eq!(core::mem::size_of::<MfEnvironmentState>(), 8);
+        assert_eq!(core::mem::size_of::<MfDroppedItemState>(), 28);
+        assert_eq!(minefade_core_abi_version(), 2);
+    }
+
+    #[test]
     fn dropped_item_physics_advances_age_and_bounces_on_ground() {
         let mut item = MfDroppedItemState {
             x: 0.5, y: 1.25, z: 0.5,
@@ -827,6 +910,45 @@ mod tests {
         assert!(flee.front_left_leg_pitch.is_finite());
         assert!(pursuit.front_right_leg_pitch.is_finite());
         assert!(flee.body_bob.is_finite() && pursuit.body_bob.is_finite());
+    }
+
+    extern "C" fn always_solid(_x: i32, _y: i32, _z: i32, _user: *mut c_void) -> u8 {
+        1
+    }
+
+    extern "C" fn always_clear(_x: i32, _y: i32, _z: i32, _user: *mut c_void) -> u8 {
+        0
+    }
+
+    #[test]
+    fn entities_move_into_open_cells_and_stop_at_solid_cells() {
+        let initial = MfEntityState {
+            x: 0.5, y: 2.0, z: 0.5, phase: 0.0, speed: 1.0, kind: 0,
+        };
+        let mut open = initial;
+        let mut blocked = initial;
+        unsafe {
+            minefade_entity_update(&mut open, 0.05, Some(always_clear), None, core::ptr::null_mut());
+            minefade_entity_update(&mut blocked, 0.05, Some(always_solid), None, core::ptr::null_mut());
+        }
+        assert!(open.x != initial.x || open.z != initial.z,
+            "entity should move when the destination is clear");
+        assert_eq!(blocked.x, initial.x,
+            "entity must not move into a solid destination");
+        assert_eq!(blocked.z, initial.z,
+            "entity must not move into a solid destination");
+    }
+
+    #[test]
+    fn entities_sanitize_non_finite_positions_before_collision_queries() {
+        let mut entity = MfEntityState {
+            x: f32::NAN, y: f32::INFINITY, z: f32::NEG_INFINITY,
+            phase: 0.0, speed: 1.0, kind: 0,
+        };
+        unsafe {
+            minefade_entity_update(&mut entity, 0.05, Some(always_clear), None, core::ptr::null_mut());
+        }
+        assert!(entity.x.is_finite() && entity.y.is_finite() && entity.z.is_finite());
     }
 
     #[test]
