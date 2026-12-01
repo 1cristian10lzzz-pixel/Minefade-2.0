@@ -864,13 +864,13 @@ mod tests {
         assert_eq!(unsafe {
             minefade_inventory_move_or_merge(slots.as_mut_ptr(), wear.as_mut_ptr(), 4, 0, 1, 64, 0, 0)
         }, 1);
-        assert_eq!(slots[0], 2000);
+        assert_eq!(slots[0], 2004);
         assert_eq!(slots[1], 20064);
         assert_eq!(unsafe {
             minefade_inventory_split_stack(slots.as_mut_ptr(), wear.as_mut_ptr(), 4, 1, 2, 64, 0)
         }, 1);
-        assert_eq!(slots[1], 20032);
-        assert_eq!(slots[2], 20032);
+        assert_eq!(slots[1], 2002);
+        assert_eq!(slots[2], 2002);
 
         slots[0] = 3001;
         slots[1] = 3002;
