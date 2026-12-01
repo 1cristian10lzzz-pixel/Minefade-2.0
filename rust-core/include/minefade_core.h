@@ -76,6 +76,7 @@ uint8_t minefade_render_aabb_visible(const float* bounds_minmax, const float* fr
 
 /* Rust-owned data-mod and LAN validation services. */
 uint8_t minefade_mod_validate(const uint8_t* data, size_t length);
+int32_t minefade_mod_install_archive(const uint8_t* archive, size_t archive_length, const char* destination_root, const char* engine_version, char* output_id, size_t output_capacity);
 int32_t minefade_mod_resolve_graph(const uint8_t* records, size_t length, int32_t* order_out, uint32_t order_capacity, uint32_t* issues_out, uint32_t issues_capacity);
 int32_t minefade_mod_compare_versions(const char* left, const char* right);
 uint8_t minefade_lan_validate_state(int32_t id, float x, float y, float z, float yaw, float move_x, float move_y);
