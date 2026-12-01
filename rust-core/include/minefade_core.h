@@ -2,6 +2,7 @@
 #define MINEFADE_CORE_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -69,6 +70,13 @@ typedef uint8_t (*MfIsSolidCallback)(int32_t x, int32_t y, int32_t z, void* user
 typedef int32_t (*MfSurfaceHeightCallback)(int32_t x, int32_t z, void* user_data);
 
 uint32_t minefade_core_abi_version(void);
+
+/* Rust-owned data-mod and LAN validation services. */
+uint8_t minefade_mod_validate(const uint8_t* data, size_t length);
+int32_t minefade_mod_compare_versions(const char* left, const char* right);
+uint8_t minefade_lan_validate_state(int32_t id, float x, float y, float z, float yaw, float move_x, float move_y);
+uint8_t minefade_lan_validate_block(int32_t x, int32_t y, int32_t z, int32_t block_id);
+void minefade_lan_interpolate(const float* a, const float* b, float alpha, float* output);
 
 #define MINEFADE_INVENTORY_SLOT_COUNT 36u
 
