@@ -531,3 +531,41 @@ Java_com_minefade_nativeengine_RustSubsystemBridge_nativeResolveModGraph(
     if (env->ExceptionCheck()) { env->ExceptionClear(); return nullptr; }
     return output;
 }
+
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_minefade_nativeengine_RustSubsystemBridge_nativeInstallModArchive(
+        JNIEnv* env, jclass, jbyteArray archive, jstring destinationRoot, jstring engineVersion) {
+    if (archive == nullptr || destinationRoot == nullptr || engineVersion == nullptr) return nullptr;
+    const jsize length = env->GetArrayLength(archive);
+    if (length <= 0 || length > 20 * 1024 * 1024) return nullptr;
+    const char* root = env->GetStringUTFChars(destinationRoot, nullptr);
+    const char* version = env->GetStringUTFChars(engineVersion, nullptr);
+    if (root == nullptr || version == nullptr) {
+        if (root != nullptr) env->ReleaseStringUTFChars(destinationRoot, root);
+        if (version != nullptr) env->ReleaseStringUTFChars(engineVersion, version);
+        return nullptr;
+    }
+    try {
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(length));
+        env->GetByteArrayRegion(archive, 0, length, reinterpret_cast<jbyte*>(bytes.data()));
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            env->ReleaseStringUTFChars(destinationRoot, root);
+            env->ReleaseStringUTFChars(engineVersion, version);
+            return nullptr;
+        }
+        char id[66]{};
+        const std::int32_t status = minefade_mod_install_archive(
+            bytes.data(), bytes.size(), root, version, id, sizeof(id));
+        env->ReleaseStringUTFChars(destinationRoot, root);
+        env->ReleaseStringUTFChars(engineVersion, version);
+        if (status < 0 || id[0] == '\0') return nullptr;
+        const std::string result = (status == 1 ? "=" : "") + std::string(id);
+        return env->NewStringUTF(result.c_str());
+    } catch (...) {
+        env->ReleaseStringUTFChars(destinationRoot, root);
+        env->ReleaseStringUTFChars(engineVersion, version);
+        return nullptr;
+    }
+}
