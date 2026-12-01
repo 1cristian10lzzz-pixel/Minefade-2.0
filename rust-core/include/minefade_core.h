@@ -71,6 +71,9 @@ typedef int32_t (*MfSurfaceHeightCallback)(int32_t x, int32_t z, void* user_data
 
 uint32_t minefade_core_abi_version(void);
 
+/* Rust-owned Render 2.0 visibility service. */
+uint8_t minefade_render_aabb_visible(const float* bounds_minmax, const float* frustum_planes_6x4, uint8_t frustum_valid, float margin);
+
 /* Rust-owned data-mod and LAN validation services. */
 uint8_t minefade_mod_validate(const uint8_t* data, size_t length);
 int32_t minefade_mod_compare_versions(const char* left, const char* right);
