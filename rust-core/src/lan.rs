@@ -16,7 +16,7 @@ pub fn validate_player_state(id: i32, state: PlayerState) -> bool {
 }
 
 pub fn validate_block_edit(x: i32, y: i32, z: i32, block_id: i32) -> bool {
-    x.abs() <= 1_000_000 && z.abs() <= 1_000_000
+    x >= -1_000_000 && x <= 1_000_000 && z >= -1_000_000 && z <= 1_000_000
         && (0..96).contains(&y) && (0..=65_535).contains(&block_id)
 }
 
