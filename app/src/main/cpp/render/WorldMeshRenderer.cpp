@@ -1,4 +1,5 @@
 #include "WorldMeshRenderer.h"
+#include "minefade_core.h"
 
 #include <algorithm>
 #include <chrono>
@@ -9,6 +10,24 @@
 #include <vector>
 
 namespace minefade {
+namespace {
+bool RustIntersectsAabb(const CameraFrustum& frustum,
+                        float minX, float minY, float minZ,
+                        float maxX, float maxY, float maxZ) noexcept {
+    const float bounds[6] = {minX, minY, minZ, maxX, maxY, maxZ};
+    float planes[24]{};
+    for (std::size_t i = 0; i < frustum.planes.size(); ++i) {
+        const FrustumPlane& plane = frustum.planes[i];
+        planes[i * 4u] = plane.x;
+        planes[i * 4u + 1u] = plane.y;
+        planes[i * 4u + 2u] = plane.z;
+        planes[i * 4u + 3u] = plane.d;
+    }
+    return minefade_render_aabb_visible(bounds, planes,
+        frustum.valid ? 1u : 0u, 1.0f) != 0u;
+}
+} // namespace
+
 
 WorldMeshRenderer::~WorldMeshRenderer() {
     Shutdown();
@@ -263,7 +282,7 @@ bool WorldMeshRenderer::IsVisible(const ChunkMeshRange& range,
     const float minY = std::max(0.0f, range.minY - 1.0f);
     const float maxY = std::min(static_cast<float>(VoxelWorld::kWorldHeight),
                                 range.maxY + 1.0f);
-    return frustum.IntersectsAabb(minX, minY, minZ,
+    return RustIntersectsAabb(frustum, minX, minY, minZ,
         minX + static_cast<float>(VoxelWorld::kChunkSize), maxY,
         minZ + static_cast<float>(VoxelWorld::kChunkSize));
 }
@@ -278,7 +297,7 @@ void WorldMeshRenderer::DrawOpaque(const CameraFrustum& frustum) const {
         const float minY = std::max(0.0f, gpu.minY - 1.0f);
         const float maxY = std::min(static_cast<float>(VoxelWorld::kWorldHeight),
                                     gpu.maxY + 1.0f);
-        if (!frustum.IntersectsAabb(minX, minY, minZ,
+        if (!RustIntersectsAabb(frustum, minX, minY, minZ,
                 minX + static_cast<float>(VoxelWorld::kChunkSize), maxY,
                 minZ + static_cast<float>(VoxelWorld::kChunkSize))) continue;
         glBindVertexArray(gpu.opaqueVao);
@@ -312,7 +331,7 @@ void WorldMeshRenderer::DrawTransparent(
         const float minY = std::max(0.0f, view.minY - 1.0f);
         const float maxY = std::min(static_cast<float>(VoxelWorld::kWorldHeight),
                                     view.maxY + 1.0f);
-        if (!frustum.IntersectsAabb(minX, minY, minZ,
+        if (!RustIntersectsAabb(frustum, minX, minY, minZ,
                 minX + static_cast<float>(VoxelWorld::kChunkSize), maxY,
                 minZ + static_cast<float>(VoxelWorld::kChunkSize))) continue;
 
@@ -422,7 +441,7 @@ void WorldMeshRenderer::DrawTransparent(
         const float minY = std::max(0.0f, gpu.minY - 1.0f);
         const float maxY = std::min(static_cast<float>(VoxelWorld::kWorldHeight),
                                     gpu.maxY + 1.0f);
-        if (!frustum.IntersectsAabb(minX, minY, minZ,
+        if (!RustIntersectsAabb(frustum, minX, minY, minZ,
                 minX + static_cast<float>(VoxelWorld::kChunkSize), maxY,
                 minZ + static_cast<float>(VoxelWorld::kChunkSize))) continue;
         const float dx = minX + VoxelWorld::kChunkSize * 0.5f - cameraPosition.x;
