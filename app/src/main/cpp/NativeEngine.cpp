@@ -487,3 +487,47 @@ Java_com_minefade_nativeengine_RustSubsystemBridge_nativeInterpolateLanState(
     if (env->ExceptionCheck()) { env->ExceptionClear(); return nullptr; }
     return result;
 }
+
+
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_minefade_nativeengine_RustSubsystemBridge_nativeResolveModGraph(
+        JNIEnv* env, jclass, jstring records, jint nodeCount) {
+    if (records == nullptr || nodeCount < 0 || nodeCount > 256) return nullptr;
+    const jsize inputLength = env->GetStringUTFLength(records);
+    if (inputLength < 0 || inputLength > 128 * 1024) return nullptr;
+    const char* input = env->GetStringUTFChars(records, nullptr);
+    if (input == nullptr) return nullptr;
+
+    std::vector<jint> result(static_cast<std::size_t>(1 + nodeCount * 2), 0);
+    if (nodeCount == 0) {
+        env->ReleaseStringUTFChars(records, input);
+        jintArray empty = env->NewIntArray(1);
+        if (empty != nullptr) env->SetIntArrayRegion(empty, 0, 1, result.data());
+        return empty;
+    }
+
+    try {
+        std::vector<std::int32_t> order(static_cast<std::size_t>(nodeCount), -1);
+        std::vector<std::uint32_t> issues(static_cast<std::size_t>(nodeCount), 0u);
+        const std::int32_t count = minefade_mod_resolve_graph(
+            reinterpret_cast<const std::uint8_t*>(input),
+            static_cast<std::size_t>(inputLength),
+            order.data(), static_cast<std::uint32_t>(order.size()),
+            issues.data(), static_cast<std::uint32_t>(issues.size()));
+        result[0] = static_cast<jint>(count);
+        if (count >= 0) {
+            for (jint i = 0; i < count && i < nodeCount; ++i)
+                result[static_cast<std::size_t>(1 + i)] = static_cast<jint>(order[static_cast<std::size_t>(i)]);
+            for (jint i = 0; i < nodeCount; ++i)
+                result[static_cast<std::size_t>(1 + nodeCount + i)] = static_cast<jint>(issues[static_cast<std::size_t>(i)]);
+        }
+    } catch (...) {
+        result[0] = -1;
+    }
+    env->ReleaseStringUTFChars(records, input);
+    jintArray output = env->NewIntArray(static_cast<jsize>(result.size()));
+    if (output == nullptr) return nullptr;
+    env->SetIntArrayRegion(output, 0, static_cast<jsize>(result.size()), result.data());
+    if (env->ExceptionCheck()) { env->ExceptionClear(); return nullptr; }
+    return output;
+}
