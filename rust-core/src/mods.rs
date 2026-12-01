@@ -47,7 +47,7 @@ pub fn validate_mod_data(bytes: &[u8]) -> bool {
         let Some((key, value)) = line.split_once('=') else { return false; };
         let key = key.trim();
         let value = value.trim();
-        if key.is_empty() || key.len() > 64 || value.len() > MAX_VALUE_BYTES
+        if key.is_empty() || key.len() > 64 || value.encode_utf16().count() > MAX_VALUE_BYTES
             || !key.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-'))
             || !supported_key(key) || values.contains_key(key) {
             return false;
@@ -56,10 +56,10 @@ pub fn validate_mod_data(bytes: &[u8]) -> bool {
     }
     let Some(id) = values.get("id") else { return false; };
     let Some(name) = values.get("name") else { return false; };
-    if !id_is_valid(id) || name.trim().is_empty() || name.len() > 96
+    if !id_is_valid(id) || name.trim().is_empty() || name.encode_utf16().count() > 96
         || !matches!(values.get("version").map(String::as_str), Some("1" | "1.0"))
         || !matches!(values.get("enabled").map(String::as_str), Some("true" | "false"))
-        || values.get("description").map_or(false, |v| v.len() > 512) {
+        || values.get("description").map_or(false, |v| v.encode_utf16().count() > 512) {
         return false;
     }
     for key in ["spawn.sheep", "spawn.cow", "spawn.bird", "spawn.pig", "spawn.rabbit", "spawn.zombie", "spawn.skeleton"] {
@@ -117,6 +117,10 @@ mod tests {
     #[test] fn rejects_out_of_range_and_non_finite_values() {
         assert!(!validate_mod_data(b"id=fauna_pack\nname=Fauna\nversion=1\nenabled=false\nplayer.speed=NaN\n"));
         assert!(!validate_mod_data(b"id=fauna_pack\nname=Fauna\nversion=1\nenabled=false\nspawn.sheep=25\n"));
+    }
+    #[test] fn accepts_unicode_names_with_java_compatible_length_counting() {
+        let data = "id=fauna_pack\\nname=🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉\\nversion=1\\nenabled=false\\n";
+        assert!(validate_mod_data(data.as_bytes()));
     }
     #[test] fn compares_semantic_numeric_versions() {
         assert_eq!(compare_versions("1.10.0", "1.9.9"), Some(1));
