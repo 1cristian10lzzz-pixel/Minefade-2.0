@@ -145,7 +145,8 @@ mod tests {
         f[0].distance = 40.0;
         let outside = Aabb { min: [12.0, 0.0, 0.0], max: [14.0, 1.0, 1.0] };
         assert!(!aabb_visible(outside, &f, true, -5.0));
-        assert!(aabb_visible(outside, &f, true, f32::INFINITY));
+        assert!(!aabb_visible(outside, &f, true, f32::INFINITY));
+        assert!(aabb_visible(outside, &f, true, 8.0));
     }
 
     #[test]
