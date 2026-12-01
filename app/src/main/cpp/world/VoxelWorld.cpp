@@ -1625,6 +1625,12 @@ void VoxelWorld::GetChunkMeshViews(int centerWorldX, int centerWorldZ, int radiu
         if (radiusInChunks >= 0 &&
             (std::abs(chunkX - centerChunkX) > radiusInChunks ||
              std::abs(chunkZ - centerChunkZ) > radiusInChunks)) continue;
+        // Never expose a cached mesh after its source chunk or one of its
+        // face-culling neighbours has changed. The old GPU mesh is retired by
+        // WorldMeshRenderer::Sync when this key disappears from the active view.
+        // Keeping a dirty cache entry drawable is the source of persistent
+        // "ghost faces" after block edits and chunk arrival.
+        if (dirtyChunkMeshes_.find(entry.first) != dirtyChunkMeshes_.end()) continue;
         const ChunkMeshCache& mesh = entry.second;
         output.push_back({chunkX, chunkZ, mesh.lod, mesh.revision,
                           mesh.minY, mesh.maxY, &mesh.opaque, &mesh.transparent});
