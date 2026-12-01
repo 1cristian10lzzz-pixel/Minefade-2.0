@@ -122,7 +122,7 @@ No se puede marcar la fase 1 como completamente cerrada todavía:
 ## Fase 2 — trabajo que sigue pendiente
 
 - Migrar a Rust el grafo de dependencias, ciclos, versiones mínimas y conflictos de recursos.
-- Mover extracción ZIP segura, SHA-256 e instalación transaccional a Rust; SAF seguirá entregando el contenido desde Android.
+- Verificar el instalador ZIP Rust con CI y ampliar pruebas adversariales; migrar también actualización/eliminación de paquetes.
 - Migrar framing TCP, mensajes, colas y ciclo de sesión a Rust.
 - Mantener NSD/mDNS, permisos y ciclo de vida Android como adaptadores de plataforma.
 - Añadir pruebas de dos clientes, reconexión, desconexión, paquetes malformados y cambios simultáneos.
