@@ -1250,56 +1250,88 @@ public final class MinefadeHomeScreen extends FrameLayout {
                     || mod.description.toLowerCase(java.util.Locale.ROOT).contains(needle)) filtered.add(mod);
         }
         if (filtered.isEmpty()) {
-            TextView empty = text(mods.isEmpty() ? "No hay mods instalados. Importa un paquete .mfmod." : "No hay resultados para esa búsqueda.",
-                    10, muted, false);
+            TextView empty = text(mods.isEmpty()
+                    ? "No hay modificaciones instaladas. Importa un paquete para comenzar."
+                    : "No hay resultados para esa búsqueda.", 11, 0xffc5d8e8, false);
             empty.setGravity(Gravity.CENTER);
-            empty.setPadding(dp(16), dp(22), dp(16), dp(22));
+            empty.setPadding(dp(18), dp(28), dp(18), dp(28));
+            empty.setBackground(shape(new int[]{0xff142d46, 0xff10243a}, 12, 0xff3c779c));
             list.addView(empty, new LinearLayout.LayoutParams(-1, -2));
             return;
         }
-        for (int index = 0; index < filtered.size(); index += 2) {
-            LinearLayout pair = row();
-            pair.setGravity(Gravity.TOP);
-            LinearLayout.LayoutParams pairParams = new LinearLayout.LayoutParams(-1, -2);
-            pairParams.bottomMargin = dp(6);
-            list.addView(pair, pairParams);
-            addModCard(pair, filtered.get(index), true);
-            if (index + 1 < filtered.size()) addModCard(pair, filtered.get(index + 1), false);
-            else pair.addView(new View(getContext()), new LinearLayout.LayoutParams(0, dp(1), 1f));
+
+        // Use a two-column grid on phones and three columns on wide screens.
+        // The grid adapts to the actual available display width, not a fixed tablet assumption.
+        int columns = getResources().getDisplayMetrics().widthPixels >= dp(760) ? 3 : 2;
+        for (int index = 0; index < filtered.size(); index += columns) {
+            LinearLayout gridRow = row();
+            gridRow.setGravity(Gravity.TOP);
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
+            rowParams.bottomMargin = dp(8);
+            list.addView(gridRow, rowParams);
+            for (int column = 0; column < columns; column++) {
+                int itemIndex = index + column;
+                if (itemIndex < filtered.size()) {
+                    addModCard(gridRow, filtered.get(itemIndex), column, columns);
+                } else {
+                    gridRow.addView(new View(getContext()),
+                            new LinearLayout.LayoutParams(0, dp(1), 1f));
+                }
+            }
         }
     }
 
-    private void addModCard(LinearLayout parentRow, ModManager.ModInfo mod, boolean first) {
+    private void addModCard(LinearLayout parentRow, ModManager.ModInfo mod,
+                            int column, int columns) {
+        final int accentGold = 0xffffc96b;
+        final int brightText = 0xfff3f8ff;
+        final int secondaryText = 0xffb9cee0;
         LinearLayout card = column();
-        card.setPadding(dp(9), dp(8), dp(9), dp(8));
-        card.setBackground(shape(new int[]{0xee243e53, 0xee14283a}, 13, 0x665e7e94));
-        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(0, dp(142), 1f);
-        if (first) cardParams.rightMargin = dp(4); else cardParams.leftMargin = dp(4);
+        card.setPadding(dp(9), dp(9), dp(9), dp(8));
+        card.setBackground(shape(new int[]{0xff1b4568, 0xff102b47}, 12, 0xff4c91ba));
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(0, dp(174), 1f);
+        if (column > 0) cardParams.leftMargin = dp(4);
+        if (column < columns - 1) cardParams.rightMargin = dp(4);
         parentRow.addView(card, cardParams);
+
         LinearLayout top = row();
-        card.addView(top, new LinearLayout.LayoutParams(-1, 0, 1f));
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        card.addView(top, new LinearLayout.LayoutParams(-1, dp(48)));
         FrameLayout thumb = new FrameLayout(getContext());
-        thumb.setBackground(shape(new int[]{0xff3b6b58, 0xff1b3548}, 9, 0x6696c99b));
-        TextView initials = text(mod.name.length() > 1 ? mod.name.substring(0, 2).toUpperCase(java.util.Locale.ROOT) : "MF",
-                15, 0xffe5f4cf, true);
+        thumb.setBackground(shape(new int[]{0xff247b91, 0xff174a73}, 9, 0xff8ed9e8));
+        TextView initials = text(mod.name.length() > 1
+                        ? mod.name.substring(0, 2).toUpperCase(java.util.Locale.ROOT) : "MF",
+                16, 0xfff5fbff, true);
         initials.setGravity(Gravity.CENTER);
         thumb.addView(initials, new FrameLayout.LayoutParams(-1, -1));
-        top.addView(thumb, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        top.addView(thumb, new LinearLayout.LayoutParams(dp(42), dp(42)));
+
         LinearLayout labels = column();
         labels.setPadding(dp(7), 0, 0, 0);
         labels.setGravity(Gravity.CENTER_VERTICAL);
-        TextView name = text(mod.name, 9, white, true);
+        TextView name = text(mod.name, 10, brightText, true);
         name.setMaxLines(2);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         labels.addView(name);
-        labels.addView(text("v" + mod.version, 8, muted, false));
+        labels.addView(text("VERSIÓN " + mod.version, 8, 0xff9fd9ed, true));
         top.addView(labels, new LinearLayout.LayoutParams(0, -1, 1f));
+
+        TextView description = text(mod.description, 8, secondaryText, false);
+        description.setMaxLines(3);
+        description.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        description.setGravity(Gravity.TOP);
+        description.setPadding(0, dp(5), 0, dp(3));
+        card.addView(description, new LinearLayout.LayoutParams(-1, 0, 1f));
+
         LinearLayout bottom = row();
+        bottom.setGravity(Gravity.CENTER_VERTICAL);
         card.addView(bottom, new LinearLayout.LayoutParams(-1, dp(25)));
-        TextView state = text(mod.enabled ? "ACTIVO" : "INACTIVO", 7, mod.enabled ? 0xffffc66e : muted, true);
+        TextView state = text(mod.enabled ? "● ACTIVADO" : "○ DESACTIVADO", 8,
+                mod.enabled ? 0xff83e6a5 : secondaryText, true);
         bottom.addView(state, new LinearLayout.LayoutParams(0, -2, 1f));
         Switch enabled = new Switch(getContext());
         enabled.setChecked(mod.enabled);
-        enabled.setButtonTintList(ColorStateList.valueOf(0xffffc66e));
+        enabled.setButtonTintList(ColorStateList.valueOf(accentGold));
         enabled.setScaleX(0.78f);
         enabled.setScaleY(0.78f);
         enabled.setOnCheckedChangeListener((button, checked) -> {
@@ -1307,28 +1339,34 @@ public final class MinefadeHomeScreen extends FrameLayout {
             showModsPage();
         });
         bottom.addView(enabled);
+
         LinearLayout actions = row();
         actions.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(-1, dp(24));
-        actionParams.topMargin = dp(3);
+        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(-1, dp(26));
+        actionParams.topMargin = dp(4);
         card.addView(actions, actionParams);
-        TextView edit = text("EDITAR", 7, 0xffffc66e, true);
+        TextView edit = text("CONFIGURAR", 8, accentGold, true);
         edit.setGravity(Gravity.CENTER);
-        edit.setBackground(shape(new int[]{0xff4a3828, 0xff34281f}, 6, 0x88c49a62));
+        edit.setBackground(shape(new int[]{0xff365c79, 0xff24445f}, 6, 0xffd6b46d));
         actions.addView(edit, new LinearLayout.LayoutParams(0, -1, 1f));
         edit.setOnClickListener(v -> { haptic(v); showModEditor(mod); });
-        TextView remove = text("QUITAR", 7, 0xffffc0a0, true);
+
+        TextView remove = text("ELIMINAR", 8, 0xffffb3a5, true);
         remove.setGravity(Gravity.CENTER);
+        remove.setBackground(shape(new int[]{0xff633d46, 0xff432b37}, 6, 0xffd58b83));
         LinearLayout.LayoutParams removeParams = new LinearLayout.LayoutParams(0, -1, 1f);
-        removeParams.leftMargin = dp(4);
+        removeParams.leftMargin = dp(5);
         actions.addView(remove, removeParams);
         remove.setOnClickListener(v -> new AlertDialog.Builder(getContext())
                 .setTitle("Eliminar mod")
-                .setMessage("¿Quieres eliminar " + mod.name + "? Los mundos que dependan de este paquete pueden dejar de ser compatibles.")
+                .setMessage("¿Quieres eliminar " + mod.name
+                        + "? Los mundos que dependan de este paquete pueden dejar de ser compatibles.")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Eliminar", (dialog, which) -> {
                     if (modManager.removeMod(mod)) showModsPage();
-                    else Toast.makeText(getContext(), "No se puede eliminar: otro mod depende de este paquete o el archivo está ocupado.", Toast.LENGTH_LONG).show();
+                    else Toast.makeText(getContext(),
+                            "No se puede eliminar: otro mod depende de este paquete o el archivo está ocupado.",
+                            Toast.LENGTH_LONG).show();
                 }).show());
     }
 
