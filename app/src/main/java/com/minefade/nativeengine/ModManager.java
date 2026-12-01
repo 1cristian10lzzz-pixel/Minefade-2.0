@@ -559,7 +559,7 @@ public final class ModManager {
             while (dependencyIterator.hasNext()) {
                 String dependency = dependencyIterator.next();
                 if (!dependency.matches("[a-z0-9][a-z0-9_.-]{1,63}") ||
-                        dependencies.getString(dependency).length() > 64) return null;
+                        !isSemanticVersion(dependencies.getString(dependency))) return null;
             }
             JSONArray capabilities = manifest.getJSONArray("capabilities");
             Set<String> allowedCapabilities = new HashSet<>();
