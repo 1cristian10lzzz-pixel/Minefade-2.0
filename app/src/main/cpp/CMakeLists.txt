@@ -61,6 +61,7 @@ add_custom_command(
         "${MINEFADE_RUST_MANIFEST}"
         "${MINEFADE_NATIVE_ROOT}/rust-core/src/lib.rs"
         "${MINEFADE_NATIVE_ROOT}/rust-core/src/render.rs"
+        "${MINEFADE_NATIVE_ROOT}/rust-core/src/mod_graph.rs"
         "${MINEFADE_NATIVE_ROOT}/rust-core/include/minefade_core.h"
     WORKING_DIRECTORY "${MINEFADE_NATIVE_ROOT}"
     COMMENT "Building Minefade Rust gameplay/animation core for ${ANDROID_ABI}"
