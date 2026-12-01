@@ -352,6 +352,24 @@ int main() {
     }
     assert(centreRevisionAdvanced);
 
+    // Dirty CPU cache entries must not be exposed to the GPU view. Otherwise
+    // the previous VBO remains visible after a block edit and shows ghost faces.
+    std::vector<ChunkMeshView> cleanViews;
+    revisionWorld.GetChunkMeshViews(8, 8, 1, cleanViews);
+    assert(cleanViews.size() == 9u);
+    assert(revisionWorld.SetBlock(8, VoxelWorld::kWorldHeight - 1, 8, BlockId::Air));
+    revisionWorld.GetChunkMeshViews(8, 8, 1, cleanViews);
+    assert(cleanViews.size() == 8u);
+    assert(std::none_of(cleanViews.begin(), cleanViews.end(), [](const ChunkMeshView& view) {
+        return view.chunkX == 0 && view.chunkZ == 0;
+    }));
+    revisionWorld.BuildMesh(revisionOpaque, 8, 8, 1, &revisionTransparent, &revisionRanges);
+    revisionWorld.GetChunkMeshViews(8, 8, 1, cleanViews);
+    assert(cleanViews.size() == 9u);
+    assert(std::any_of(cleanViews.begin(), cleanViews.end(), [](const ChunkMeshView& view) {
+        return view.chunkX == 0 && view.chunkZ == 0;
+    }));
+
     // Every emitted terrain triangle must contain finite attributes, a unit
     // normal, non-degenerate winding consistent with that normal, and a valid
     // catalog tile. This catches broken face order and atlas references.
