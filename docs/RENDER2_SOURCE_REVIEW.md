@@ -173,7 +173,7 @@ No se copia el código Sodium (Polyform Shield); se adoptan patrones de arquitec
 
 - Las mallas se construyen para 16×96×16; una edición reconstruye seis veces el volumen de una sección de Minecraft 16³.
 - La ruta de meshing usa `std::async(std::launch::async)` por lote, creando y destruyendo workers repetidamente durante la exploración.
-- La generación de chunks tiene su propio límite de dos trabajos, mientras el meshing crea hasta dos workers adicionales; la competencia de CPU no está coordinada.
+- La generación de chunks tiene su propio límite de dos trabajos, mientras el meshing crea hasta dos workers adicionales; la competencia de CPU no está coordinada.\n- Antes de esta revisión, los trabajos de generación iniciados antes de mover la cámara podían insertarse al terminar aunque ya quedaran fuera de la nueva ventana. Ahora se descartan por época; esto reduce generación inútil, aunque todavía no descarga chunks antiguos ya residentes.
 - La carga GPU crea VAO/VBO por chunk y sube cada reemplazo como recursos nuevos; es segura como publicación transaccional, pero provoca asignaciones frecuentes y picos de memoria.
 - Los chunks CPU antiguos no se descargan al alejarse; la memoria del mundo crece durante la exploración. La descarga requiere primero persistencia por regiones para no perder bloques modificados.
 
