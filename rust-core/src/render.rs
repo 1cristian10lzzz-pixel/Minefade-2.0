@@ -324,8 +324,8 @@ mod tests {
     }
 
     fn empty_halo() -> Vec<u16> { vec![0; MESH_HALO_LEN] }
-    fn set_halo(halo: &mut [u16], x: usize, y: usize, z: usize, id: u16) {
-        let index = (y * MESH_HALO_SIZE + (z + 1)) * MESH_HALO_SIZE + (x + 1);
+    fn set_halo(halo: &mut [u16], x: i32, y: usize, z: i32, id: u16) {
+        let index = (y * MESH_HALO_SIZE + (z + 1) as usize) * MESH_HALO_SIZE + (x + 1) as usize;
         halo[index] = id;
     }
 
