@@ -964,4 +964,34 @@ mod tests {
         assert!(blocks.iter().all(|block| *block == 0));
     }
 
+
+    #[test]
+    fn structure_stage_never_places_blocks_across_chunk_boundaries() {
+        let mut columns = [MfTerrainColumn::default(); COLUMN_COUNT];
+        let mut blocks = vec![0u16; BLOCK_COUNT];
+        for column in &mut columns {
+            column.biome = PLAINS;
+            column.height = 40;
+        }
+        let definitions = [MfTerrainStructureDefinition {
+            structure_hash: 0,
+            chance: 1.0,
+            first_block: 0,
+            block_count: 1,
+            replace_existing: 1,
+            reserved: [0; 3],
+        }];
+        let crossing_block = [MfTerrainStructureBlock {
+            x: 8, y: 2, z: 0, block_id: 500,
+        }];
+        assert_eq!(unsafe {
+            minefade_terrain_place_structures(
+                1, 0, 0, columns.as_ptr(), COLUMN_COUNT as u32,
+                definitions.as_ptr(), 1, crossing_block.as_ptr(), 1,
+                blocks.as_mut_ptr(), BLOCK_COUNT as u32, 1,
+            )
+        }, 1);
+        assert!(blocks.iter().all(|block| *block == 0));
+    }
+
 }
