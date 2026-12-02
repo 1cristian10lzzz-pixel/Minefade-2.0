@@ -49,8 +49,8 @@ def test_prerelease_downloads_the_exact_artifact_uploaded_by_build_job():
     uploaded = WORKFLOW.split("      - name: Upload APK artifact", 1)[1].split("  draft-prerelease:", 1)[0]
     downloaded = WORKFLOW.split("      - name: Download validated APK artifact", 1)[1].split("      - name: Create draft prerelease", 1)[0]
     import re
-    upload_name = re.search(r"name: (Minefade-[^\\s]+)", uploaded).group(1)
-    download_name = re.search(r"name: (Minefade-[^\\s]+)", downloaded).group(1)
+    upload_name = re.search(r"name: (Minefade-[^\s]+)", uploaded).group(1)
+    download_name = re.search(r"name: (Minefade-[^\s]+)", downloaded).group(1)
     assert upload_name == download_name
 
 
