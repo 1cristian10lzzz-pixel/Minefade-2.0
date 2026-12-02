@@ -505,7 +505,8 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
     std::array<MfTerrainColumn, MINEFADE_TERRAIN_COLUMN_COUNT> terrainColumns{};
     // Reuse per-worker scratch storage: chunk generation is parallel, so each
     // worker owns its buffers without allocating ~450 KB for every chunk.
-    thread_local std::array<MfTerrainNoiseColumn, MINEFADE_TERRAIN_COLUMN_COUNT> terrainNoiseScratch{};
+    thread_local std::vector<MfTerrainNoiseColumn> terrainNoiseScratch;
+    terrainNoiseScratch.resize(MINEFADE_TERRAIN_COLUMN_COUNT);
     auto& terrainNoise = terrainNoiseScratch;
     const bool rustTerrainReady = minefade_terrain_generate_chunk(
         seed_, chunkX, chunkZ, 0u,
@@ -535,7 +536,8 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         }
     }
 
-    thread_local std::array<std::uint16_t, kChunkVolume> rustBlocksScratch{};
+    thread_local std::vector<std::uint16_t> rustBlocksScratch;
+    rustBlocksScratch.resize(kChunkVolume);
     auto& rustBlocks = rustBlocksScratch;
     const bool rustBuildReady = rustTerrainReady && minefade_terrain_build_chunk(
         seed_, chunkX, chunkZ,
