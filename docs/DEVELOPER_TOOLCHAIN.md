@@ -11,9 +11,10 @@ Esta guía separa las herramientas que ya se ejecutan en CI de las que requieren
 - **C++ smoke tests**: integración de mundo, jugador, modelos y registro de mods.
 - **zizmor**: análisis de seguridad de workflows de GitHub Actions.
 - **actionlint 1.7.12**: valida sintaxis YAML, expresiones, entradas/salidas de acciones, dependencias y errores habituales en workflows.
+- **Trivy 0.77.0**: escanea el árbol del repositorio en busca de vulnerabilidades detectables, configuraciones inseguras y secretos. Por ahora informa sin bloquear; primero hay que revisar falsos positivos y establecer una línea base.
 - **Dependabot**: actualizaciones semanales agrupadas para Gradle, Cargo y GitHub Actions.
 
-El workflow `.github/workflows/security-analysis.yml` ejecuta actionlint y zizmor en PR, pushes seleccionados y ejecución programada.
+El workflow `.github/workflows/security-analysis.yml` ejecuta actionlint, zizmor y Trivy en PR, pushes seleccionados y ejecución programada.
 
 Comandos locales:
 ```bash
@@ -73,14 +74,12 @@ Para comparar versiones, utiliza la misma escena, semilla, resolución, disposit
 
 ## Herramientas de seguridad evaluadas
 
-- **Trivy**: escaneo de dependencias con lockfiles, secretos y configuraciones. Puede aportar más cobertura cuando se mantengan lockfiles reproducibles y se establezca una línea base de hallazgos.
-  https://trivy.dev/
-- **Betterleaks**: alternativa activa para buscar secretos en archivos e historial Git. Evaluar primero en modo informe para evitar falsos positivos; no se incorpora como bloqueo hasta revisar el historial.
+- **Betterleaks**: alternativa activa para buscar secretos en archivos e historial Git, mantenida por el equipo original de Gitleaks. La rama principal está desarrollando v2 y la versión estable consultada sigue en v1; esperar a una versión v2 estable antes de sustituir el escaneo Trivy actual.
   https://github.com/betterleaks/betterleaks
 
 ## Orden de adopción
 
-1. Mantener pruebas existentes, rustfmt, Clippy, actionlint y zizmor.
+1. Mantener pruebas existentes, rustfmt, Clippy, actionlint, zizmor y Trivy.
 2. Crear y revisar el lockfile Rust antes de activar cargo-audit, cargo-deny o análisis de vulnerabilidades de dependencias como puerta obligatoria.
 3. Preparar un perfil de diagnóstico Android con APA y Perfetto; usar AGI/RenderDoc para capturas GPU específicas.
 4. Añadir Macrobenchmark cuando exista módulo de instrumentación y un dispositivo/emulador de pruebas estable.
@@ -93,4 +92,4 @@ Para comparar versiones, utiliza la misma escena, semilla, resolución, disposit
 - Mantener las llamadas GLES en el hilo dueño del contexto.
 - Mantener workers de meshing limitados y basados en snapshots inmutables.
 - Medir builds release/profileables para rendimiento; los builds debug distorsionan las mediciones.
-- No borrar versiones, ramas ni ejecuciones históricas como parte de la limpieza de herramientas.
+- No borrar versiones, ramas ni ejecuciones históricas de Actions como parte de la limpieza de herramientas.
