@@ -25,13 +25,14 @@ pub fn validate_content(mod_id: &str, input: &[u8]) -> Result<RegistrySummary, S
     if object.keys().any(|key| !ALLOWED.contains(&key.as_str())) {
         return Err("El registro contiene una categoría desconocida.".into());
     }
-    let blocks = read_definitions(&root, "blocks", mod_id)?;
-    let items = read_definitions(&root, "items", mod_id)?;
-    let recipes = read_definitions(&root, "recipes", mod_id)?;
-    let entities = read_definitions(&root, "entities", mod_id)?;
-    let biomes = read_definitions(&root, "biomes", mod_id)?;
-    let structures = read_definitions(&root, "structures", mod_id)?;
+    let blocks = read_definitions(&root, "blocks", mod_id, 256)?;
+    let items = read_definitions(&root, "items", mod_id, 256)?;
+    let recipes = read_definitions(&root, "recipes", mod_id, 512)?;
+    let entities = read_definitions(&root, "entities", mod_id, 128)?;
+    let biomes = read_definitions(&root, "biomes", mod_id, 64)?;
+    let structures = read_definitions(&root, "structures", mod_id, 64)?;
     let resources = read_resources(&root)?;
+    let resource_set: BTreeSet<String> = resources.iter().cloned().collect();
     let block_ids = ids(&blocks);
     let item_ids = ids(&items);
 
@@ -82,8 +83,8 @@ pub fn validate_content(mod_id: &str, input: &[u8]) -> Result<RegistrySummary, S
         }
     }
     for biome in &biomes {
-        bounded_number(biome, "temperature", -2.0, 2.0)?;
-        bounded_number(biome, "humidity", 0.0, 1.0)?;
+        bounded_climate_range(biome, "temperature", -1.0, 1.0)?;
+        bounded_climate_range(biome, "humidity", -1.0, 1.0)?;
         if let Some(surface) = biome.get("surface") { check_reference(surface, mod_id, &block_ids, "surface")?; }
         if let Some(filler) = biome.get("filler") { check_reference(filler, mod_id, &block_ids, "filler")?; }
     }
@@ -95,11 +96,17 @@ pub fn validate_content(mod_id: &str, input: &[u8]) -> Result<RegistrySummary, S
         }
         for placement in placements {
             check_reference(placement, mod_id, &block_ids, "structure block")?;
-            for axis in ["x","y","z"] {
-                let value = placement.get(axis).and_then(Value::as_i64)
-                    .ok_or("Coordenada de estructura inválida.")?;
-                if !(-128..=128).contains(&value) {
-                    return Err("Coordenada de estructura fuera de ±128.".into());
+            if let Some(pos) = placement.get("pos").and_then(Value::as_array) {
+                if pos.len() != 3 { return Err("Posición de estructura inválida.".into()); }
+                for (index, value) in pos.iter().enumerate() {
+                    let coordinate = value.as_i64().ok_or("Coordenada de estructura inválida.")?;
+                    let (min, max) = if index == 1 { (-64, 64) } else { (-7, 7) };
+                    if coordinate < min || coordinate > max { return Err("Coordenada de estructura fuera de rango.".into()); }
+                }
+            } else {
+                for axis in ["x","y","z"] {
+                    let value = placement.get(axis).and_then(Value::as_i64).ok_or("Coordenada de estructura inválida.")?;
+                    if !(-128..=128).contains(&value) { return Err("Coordenada de estructura fuera de ±128.".into()); }
                 }
             }
         }
@@ -111,10 +118,10 @@ pub fn validate_content(mod_id: &str, input: &[u8]) -> Result<RegistrySummary, S
     })
 }
 
-fn read_definitions(root: &Value, key: &str, namespace: &str) -> Result<Vec<Value>, String> {
+fn read_definitions(root: &Value, key: &str, namespace: &str, limit: usize) -> Result<Vec<Value>, String> {
     let Some(raw) = root.get(key) else { return Ok(Vec::new()); };
     let array = raw.as_array().ok_or_else(|| format!("{key} debe ser un array."))?;
-    if array.len() > MAX_DEFINITIONS { return Err(format!("Demasiadas definiciones en {key}.")); }
+    if array.len() > limit.min(MAX_DEFINITIONS) { return Err(format!("Demasiadas definiciones en {key}.")); }
     let mut ids = BTreeSet::new();
     for definition in array {
         let object = definition.as_object().ok_or_else(|| format!("Definición inválida en {key}."))?;
@@ -162,7 +169,7 @@ fn check_reference_or_list(value: &Value, namespace: &str, local: &BTreeSet<Stri
 }
 fn check_reference(value: &Value, namespace: &str, local: &BTreeSet<String>, field: &str) -> Result<(), String> {
     let maybe_id = if value.is_string() { value.as_str() }
-        else { value.get("id").and_then(Value::as_str) };
+        else { value.get("id").or_else(|| value.get("block")).and_then(Value::as_str) };
     let id = maybe_id.ok_or_else(|| format!("Referencia {field} sin ID."))?;
     if !valid_namespaced_id(id, namespace) {
         return Err(format!("Referencia {field} con namespace inválido: {id}"));
@@ -180,6 +187,20 @@ fn bounded_number(value: &Value, key: &str, min: f64, max: f64) -> Result<(), St
     if let Some(raw) = value.get(key) {
         let number = raw.as_f64().ok_or_else(|| format!("{key} debe ser numérico."))?;
         if !number.is_finite() || number < min || number > max { return Err(format!("{key} fuera de rango.")); }
+    }
+    Ok(())
+}
+fn bounded_climate_range(value: &Value, key: &str, min: f64, max: f64) -> Result<(), String> {
+    if let Some(raw) = value.get(key) {
+        if let Some(range) = raw.as_array() {
+            if range.len() != 2 { return Err(format!("{key} debe contener mínimo y máximo.")); }
+            let low = range[0].as_f64().ok_or_else(|| format!("{key} debe ser numérico."))?;
+            let high = range[1].as_f64().ok_or_else(|| format!("{key} debe ser numérico."))?;
+            if !low.is_finite() || !high.is_finite() || low < min || high > max || low > high { return Err(format!("{key} fuera de rango.")); }
+        } else {
+            let number = raw.as_f64().ok_or_else(|| format!("{key} debe ser un rango numérico."))?;
+            if !number.is_finite() || number < min || number > max { return Err(format!("{key} fuera de rango.")); }
+        }
     }
     Ok(())
 }
@@ -219,6 +240,18 @@ mod tests {
         assert!(validate_content("addon", wrong).is_err());
         let missing = br#"{"blocks":[{"id":"addon:ore","name":"Ore","drop":"addon:missing"}]}"#;
         assert!(validate_content("addon", missing).unwrap_err().contains("no resuelta"));
+    }
+    #[test]
+    fn accepts_legacy_v3_biome_ranges_and_structure_positions() {
+        let json = br#"{"blocks":[{"id":"addon:stone"}],"biomes":[{"id":"addon:caves","temperature":[-0.4,0.8],"humidity":[0.1,0.9],"surface":"addon:stone"}],"structures":[{"id":"addon:shrine","blocks":[{"block":"addon:stone","pos":[0,3,-2]}]}]}"#;
+        assert!(validate_content("addon", json).is_ok());
+    }
+    #[test]
+    fn rejects_bad_legacy_v3_climate_and_unresolved_structure_block() {
+        let climate = br#"{"biomes":[{"id":"addon:caves","temperature":[0.8,-0.4]}]}"#;
+        assert!(validate_content("addon", climate).is_err());
+        let structure = br#"{"blocks":[{"id":"addon:stone"}],"structures":[{"id":"addon:shrine","blocks":[{"block":"addon:missing","pos":[0,0,0]}]}]}"#;
+        assert!(validate_content("addon", structure).unwrap_err().contains("no resuelta"));
     }
     #[test]
     fn rejects_traversal_and_unbounded_definitions() {
