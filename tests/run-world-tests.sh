@@ -22,7 +22,7 @@ CARGO_TARGET_DIR="$RUST_TARGET_DIR" cargo build --manifest-path "$ROOT/rust-core
 test -s "$RUST_LIB"
 
 echo "[3/3] Running native C++ world, player and catalog regression tests"
-c++ -std=c++20 -O2 -Wall -Wextra -Wpedantic -Wconversion -Wshadow \
+c++ -std=c++20 -O2 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -DMINEFADE_TEST_LEGACY_TERRAIN=1 \
   -I "$ROOT/rust-core/include" \
   "$ROOT/tests/WorldSmokeTests.cpp" \
   "$ROOT/app/src/main/cpp/world/VoxelWorld.cpp" \

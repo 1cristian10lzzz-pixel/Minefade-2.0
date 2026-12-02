@@ -10,10 +10,12 @@
 #include "../app/src/main/cpp/mods/ModContentRegistry.h"
 #include "../app/src/main/cpp/blocks/BlockAtlasManifest.h"
 #include "../app/src/main/cpp/entity/EntityVisualSystem.h"
+#include "minefade_core.h"
 
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <cstring>
 #include <cassert>
 #include <cmath>
 #include <filesystem>
@@ -28,6 +30,140 @@
 using namespace minefade;
 
 int main() {
+    // The C++ world generator consumes the same Rust ABI that Android links.
+    static_assert(sizeof(MfTerrainColumn) == 16u);
+    static_assert(sizeof(MfTerrainNoiseColumn) == 1540u);
+    std::array<MfTerrainColumn, MINEFADE_TERRAIN_COLUMN_COUNT> terrainColumns{};
+    std::vector<MfTerrainNoiseColumn> terrainNoise(MINEFADE_TERRAIN_COLUMN_COUNT);
+    assert(minefade_terrain_generate_chunk(
+        0x4D464445u, -1, 2, 0u,
+        terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
+        terrainNoise.data(), static_cast<std::uint32_t>(terrainNoise.size())) == 1u);
+    MfTerrainColumn edgeSample{};
+    assert(minefade_terrain_sample_column(0x4D464445u, -1, 32, 0u, &edgeSample) == 1u);
+    assert(terrainColumns[15].biome == edgeSample.biome);
+    assert(terrainColumns[15].height == edgeSample.height);
+    assert(terrainColumns[15].temperature == edgeSample.temperature);
+    assert(terrainColumns[15].humidity == edgeSample.humidity);
+    assert(std::isfinite(terrainNoise[15].cave_a[0]));
+    assert(std::isfinite(terrainNoise[15].ore[static_cast<std::size_t>(terrainColumns[15].height)]));
+    assert(minefade_terrain_generate_chunk(
+        0x4D464445u, 0, 0, 1u,
+        terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
+        nullptr, 0u) == 1u);
+    for (const MfTerrainColumn& column : terrainColumns) {
+        assert(column.biome == 0u && column.height == 3);
+    }
+
+    static_assert(static_cast<std::uint16_t>(BlockId::Deepslate) == 285u);
+    static_assert(static_cast<std::uint16_t>(BlockId::DeepslateDiamondOre) == 293u);
+    static_assert(static_cast<std::uint16_t>(BlockId::Mud) == 321u);
+    static_assert(static_cast<std::uint16_t>(BlockId::Sculk) == 326u);
+    static_assert(sizeof(MfTerrainStructureDefinition) == 20u);
+    static_assert(sizeof(MfTerrainStructureBlock) == 8u);
+    static_assert(static_cast<std::uint16_t>(BlockId::Stonebrick) == 126u);
+    static_assert(static_cast<std::uint16_t>(BlockId::Log) == 17u);
+    static_assert(static_cast<std::uint16_t>(BlockId::Leaves) == 24u);
+    static_assert(static_cast<std::uint16_t>(BlockId::Leaves2) == 202u);
+    static_assert(static_cast<std::uint16_t>(BlockId::YellowFlower) == 50u);
+    static_assert(static_cast<std::uint16_t>(BlockId::RedFlower) == 51u);
+    static_assert(static_cast<std::uint16_t>(BlockId::BrownMushroom) == 52u);
+    static_assert(static_cast<std::uint16_t>(BlockId::RedMushroom) == 53u);
+    static_assert(static_cast<std::uint16_t>(BlockId::Cactus) == 99u);
+    static_assert(static_cast<std::uint16_t>(BlockId::BlueIce) == 213u);
+    static_assert(static_cast<std::uint16_t>(BlockId::CherryLog) == 306u);
+    static_assert(static_cast<std::uint16_t>(BlockId::CherryLeaves) == 309u);
+    static_assert(static_cast<std::uint16_t>(BlockId::MangroveLog) == 314u);
+    static_assert(static_cast<std::uint16_t>(BlockId::MangroveLeaves) == 317u);
+    static_assert(static_cast<std::uint16_t>(BlockId::MuddyMangroveRoots) == 320u);
+    std::array<std::uint16_t, MINEFADE_TERRAIN_COLUMN_COUNT> customSurface{};
+    std::array<std::uint16_t, MINEFADE_TERRAIN_COLUMN_COUNT> customFiller{};
+    std::vector<std::uint16_t> builtBlocks(VoxelWorld::kChunkVolume, 0u);
+    for (std::size_t i = 0; i < terrainColumns.size(); ++i) {
+        terrainColumns[i].biome = 0u;
+        terrainColumns[i].height = 40;
+        terrainNoise[i] = MfTerrainNoiseColumn{};
+        customSurface[i] = 400u;
+        customFiller[i] = 401u;
+    }
+    assert(minefade_terrain_build_chunk(
+        42u, 0, 0, terrainColumns.data(),
+        static_cast<std::uint32_t>(terrainColumns.size()), terrainNoise.data(),
+        static_cast<std::uint32_t>(terrainNoise.size()), customSurface.data(),
+        customFiller.data(), static_cast<std::uint32_t>(customSurface.size()),
+        builtBlocks.data(), static_cast<std::uint32_t>(builtBlocks.size())) == 1u);
+    const auto voxelIndex = [](std::size_t x, std::size_t y, std::size_t z) {
+        return (y * VoxelWorld::kChunkSize + z) * VoxelWorld::kChunkSize + x;
+    };
+    assert(builtBlocks[voxelIndex(8u, 40u, 8u)] == 400u);
+    assert(builtBlocks[voxelIndex(8u, 39u, 8u)] == 401u);
+    assert(builtBlocks[voxelIndex(8u, 35u, 8u)] == 1u);
+    assert(minefade_terrain_place_vegetation(
+        42u, 0, 0, terrainColumns.data(),
+        static_cast<std::uint32_t>(terrainColumns.size()), builtBlocks.data(),
+        static_cast<std::uint32_t>(builtBlocks.size())) == 1u);
+    bool hasGroundCover = false;
+    for (const std::uint16_t block : builtBlocks) {
+        if (block == static_cast<std::uint16_t>(BlockId::YellowFlower) ||
+            block == static_cast<std::uint16_t>(BlockId::RedFlower)) {
+            hasGroundCover = true;
+            break;
+        }
+    }
+    assert(hasGroundCover);
+    const MfTerrainStructureDefinition structureDefinition{
+        0u, 1.0f, 0u, 1u, 0u, {0u, 0u, 0u}
+    };
+    const MfTerrainStructureBlock structureBlock{0, 2, 0, 500u};
+    assert(minefade_terrain_place_structures(
+        1u, -20, -18, terrainColumns.data(),
+        static_cast<std::uint32_t>(terrainColumns.size()),
+        &structureDefinition, 1u, &structureBlock, 1u,
+        builtBlocks.data(), static_cast<std::uint32_t>(builtBlocks.size()), 1u) == 1u);
+    assert(builtBlocks[voxelIndex(8u, 42u, 8u)] == 500u);
+    assert(builtBlocks[voxelIndex(5u, 41u, 5u)] == 62u ||
+           builtBlocks[voxelIndex(5u, 41u, 5u)] == 126u);
+    for (std::size_t i = 0; i < terrainColumns.size(); ++i) {
+        terrainColumns[i].biome = 4u; // ocean
+        terrainColumns[i].height = 20;
+        customSurface[i] = 0u;
+        customFiller[i] = 0u;
+    }
+    assert(minefade_terrain_build_chunk(
+        12u, 0, 0, terrainColumns.data(),
+        static_cast<std::uint32_t>(terrainColumns.size()), terrainNoise.data(),
+        static_cast<std::uint32_t>(terrainNoise.size()), customSurface.data(),
+        customFiller.data(), static_cast<std::uint32_t>(customSurface.size()),
+        builtBlocks.data(), static_cast<std::uint32_t>(builtBlocks.size())) == 1u);
+    assert(builtBlocks[voxelIndex(4u, 20u, 4u)] == 12u);
+    assert(builtBlocks[voxelIndex(4u, 21u, 4u)] == 9u);
+    assert(builtBlocks[voxelIndex(4u, 34u, 4u)] == 9u);
+
+#ifdef MINEFADE_TEST_LEGACY_TERRAIN
+    struct TerrainParityCase { std::uint32_t seed; std::int32_t x; std::int32_t z; };
+    constexpr std::array<TerrainParityCase, 16> terrainParityCases{{
+        {0x4D464445u, -257, -129}, {0x4D464445u, -17, -1},
+        {0x4D464445u, -16, 0}, {0x4D464445u, -1, 15},
+        {0x4D464445u, 0, 16}, {0x4D464445u, 15, 31},
+        {0x4D464445u, 16, 32}, {0x4D464445u, 127, -255},
+        {77u, -513, 257}, {77u, -32, -16}, {77u, -1, 0},
+        {77u, 0, 0}, {77u, 16, 16}, {77u, 255, 511},
+        {0x12345678u, -1024, 768}, {0x12345678u, 4095, -4097},
+    }};
+    for (const TerrainParityCase& testCase : terrainParityCases) {
+        const VoxelWorld legacy(testCase.seed, false, false);
+        const VoxelWorld::LegacyTerrainSample expected =
+            legacy.LegacyTerrainSampleForTesting(testCase.x, testCase.z);
+        MfTerrainColumn actual{};
+        assert(minefade_terrain_sample_column(
+            testCase.seed, testCase.x, testCase.z, 0u, &actual) == 1u);
+        assert(actual.biome == expected.biome);
+        assert(actual.height == expected.height);
+        assert(std::fabs(actual.temperature - expected.temperature) < 0.00001f);
+        assert(std::fabs(actual.humidity - expected.humidity) < 0.00001f);
+    }
+#endif
+
     // Strict JSON parsing rejects duplicate keys, malformed nesting and invalid values.
     JsonValue parsedModJson;
     std::string jsonDiagnostic;
@@ -586,6 +722,37 @@ int main() {
         static_cast<std::uint32_t>(BlockId::SeaLantern) * 1000u + 16u,
         static_cast<std::uint32_t>(BlockId::Dirt) * 1000u + 4u, 0u,0u,0u,0u,0u,0u,0u};
     assert(world.Save(path, savedPlayer, inventory));
+    assert(world.GenerationVersion() == VoxelWorld::kCurrentGenerationVersion);
+    std::ifstream savedFile(path, std::ios::binary);
+    assert(savedFile.good());
+    const std::vector<char> savedBytes(
+        (std::istreambuf_iterator<char>(savedFile)), std::istreambuf_iterator<char>());
+    assert(savedBytes.size() > 16u);
+    assert(std::memcmp(savedBytes.data(), "MFVOX004", 8u) == 0);
+    std::uint32_t persistedGenerationVersion = 0u;
+    std::memcpy(&persistedGenerationVersion, savedBytes.data() + 12u,
+                sizeof(persistedGenerationVersion));
+    assert(persistedGenerationVersion == VoxelWorld::kCurrentGenerationVersion);
+
+    // A v3 save is the v4 header with only the new generation-version field removed.
+    std::vector<char> v3Bytes;
+    constexpr char v3Magic[8] = {'M','F','V','O','X','0','0','3'};
+    v3Bytes.insert(v3Bytes.end(), std::begin(v3Magic), std::end(v3Magic));
+    v3Bytes.insert(v3Bytes.end(), savedBytes.begin() + 8, savedBytes.begin() + 12);
+    v3Bytes.insert(v3Bytes.end(), savedBytes.begin() + 16, savedBytes.end());
+    const std::string v3Path = path + ".v3";
+    {
+        std::ofstream v3File(v3Path, std::ios::binary | std::ios::trunc);
+        assert(v3File.good());
+        v3File.write(v3Bytes.data(), static_cast<std::streamsize>(v3Bytes.size()));
+        assert(v3File.good());
+    }
+    VoxelWorld legacyV3Loaded(2u);
+    Vec3 legacyV3Player{};
+    std::array<std::uint32_t, 36> legacyV3Inventory{};
+    assert(legacyV3Loaded.Load(v3Path, legacyV3Player, legacyV3Inventory));
+    assert(legacyV3Loaded.GenerationVersion() == VoxelWorld::kCurrentGenerationVersion);
+    std::filesystem::remove(v3Path);
 
     VoxelWorld loaded(1u);
     Vec3 loadedPlayer{};

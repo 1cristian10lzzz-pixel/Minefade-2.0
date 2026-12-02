@@ -1,6 +1,6 @@
-# Minefade 2.0
+# Minefade 1.0
 
-**Candidata Android actual:** Minefade 2.4.6 · versionCode 37. CI valida las suites automatizadas y compila APK de depuración; la aceptación visual/táctil requiere pruebas en Android físico.
+**Nueva línea de versión:** Minefade 1.0.0 · versionCode 38. Esta rama prepara el reinicio de versionado; no se considera release hasta que el CI compile el APK y se completen las pruebas físicas.
 
 Juego voxel nativo para Android. Este es el repositorio principal de desarrollo.
 
@@ -16,19 +16,19 @@ Cada cambio enviado a `main` inicia una compilación remota. Para descargarla de
 
 Los tags `v*` generan un borrador de prerelease con el APK y su SHA-256. Se publica como estable solo después de probar instalación, mundos y controles en un teléfono.
 
-## Plan de primera gran release 1.9
+## Plan de estabilización de Minefade 1.0
 
-Auditoría integral del estado real del juego y hoja de ruta en tres fases: [auditoría y plan 1.9](docs/MINEFADE_1_9_AUDIT_AND_3_PHASE_ROADMAP.md). La Fase 1 prioriza estabilidad gráfica, rendimiento móvil, controles, guardados y pruebas de aceptación; las fases 2 y 3 completan jugabilidad, contenido, mods y LAN.
+Hoja de ruta de tres fases para la línea 1.0: [plan Minefade 1.0](docs/PHASES_MINEFADE_1_0.md). La Fase 1 establece contratos, versionado y seguridad; la Fase 2 aborda renderer, persistencia y rendimiento; la Fase 3 completa mundo, jugabilidad, contenido y LAN.
 
 Revisión técnica del renderizador voxel y correcciones de geometría de la versión 2.4.5: [auditoría del renderizador](docs/MINEFADE_2_4_5_RENDERER_AUDIT.md).
 
 ## Arquitectura
 
-- Android / Java: actividad, UI, controles, mundos, audio, mods/shaders y descubrimiento LAN NSD.
-- C++20: motor voxel, jugador, meshing y backend OpenGL ES 3.
-- Rust: núcleo de simulación mediante ABI C.
+- Android / Java: ciclo de vida, permisos, SAF, superficie y adaptadores de plataforma.
+- C++20: adaptadores OpenGL ES 3, RmlUi y puentes nativos que todavía requieren esas APIs.
+- Rust: núcleo portable de simulación, validación MFMod v1 y subsistemas que se migran por fases.
 - RmlUi 6.3 y FreeType 2.13.3.
-- El generador MFMod v3 apunta por defecto al motor Android 2.4.0; los módulos opcionales del paquete se validan de forma estricta al cargarlos.
+- El formato activo de mods objetivo es MFMod v1; los formatos antiguos quedan en modo de importación/migración, no como runtimes paralelos.
 - Chunks como unidades de almacenamiento y lotes GPU; greedy meshing, culling por frustum y LOD opcional por distancia. El LOD solo reduce vegetación/objetos decorativos pequeños; conserva la geometría voxel de terreno, cuevas, estructuras y fluidos.
 
 ## Actualización técnica 2.2.4 — recuperación de fluidos LOD2
@@ -101,3 +101,14 @@ La caché por chunk y buffers GPU incrementales siguen siendo la base. La compil
 - La base se importó desde el commit `562761841115903523126e5f8bd4db001f2fc061` del repositorio anterior.
 - El repositorio anterior permanece intacto.
 - No se almacenan contraseñas ni claves privadas de firma en Git.
+
+
+## Versionado y formato de mods 1.0
+
+- Versión del juego: `1.0.0` (SemVer); versionCode Android monotónico e independiente.
+- Formato de mods: `MFMod v1`, un solo `.mfmod` ZIP canónico y un validador Rust central.
+- API de mods, versión del motor y formato de mundos son contratos independientes.
+- La compatibilidad de los mundos existentes se conserva mediante migraciones explícitas; no se cambia el formato de guardado sin pruebas y backup.
+- El validador Rust ya está expuesto por JNI en esta rama, pero la conexión del importador SAF y la retirada completa de los cargadores heredados siguen pendientes.
+
+Documentos: [plan de tres fases](docs/PHASES_MINEFADE_1_0.md), [versionado](docs/RELEASE_VERSIONING_1_0.md) y [MFMod v1](docs/MFMOD_V1_SPEC.md).

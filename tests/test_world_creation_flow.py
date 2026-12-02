@@ -52,7 +52,8 @@ def test_new_and_existing_worlds_have_a_safe_native_load_path():
     assert 'std::memcmp(magic,"MFVOX001",8)==0' in world
     assert 'std::memcmp(magic,"MFVOX002",8)==0' in world
     assert 'std::memcmp(magic,"MFVOX003",8)==0' in world
-    assert "constexpr char magic[8]={'M','F','V','O','X','0','0','3'};" in world
+    assert "constexpr char magic[8]={'M','F','V','O','X','0','0','4'};" in world
+    assert "loadedGenerationVersion" in world
 
 
 def test_legacy_world_migration_keeps_original_until_metadata_is_written():
@@ -122,6 +123,7 @@ def test_every_native_bridge_method_has_a_matching_jni_export():
 
     bridge = (JAVA / "NativeBridge.java").read_text(encoding="utf-8")
     native = (CPP / "NativeEngine.cpp").read_text(encoding="utf-8")
+    native += (CPP / "mods/ModPackageJNI.cpp").read_text(encoding="utf-8")
     java_methods = set(re.findall(
         r"public\s+static\s+native\s+[\w\[\]]+\s+(\w+)\s*\(",
         bridge,
@@ -298,3 +300,59 @@ def test_crafting_uses_distinct_furnace_and_stonecutter_stations_and_expanded_re
     assert 'findId("minefade_raw_" + metal)' in engine
     assert "HasNearbyBlock(const std::string& blockKey) const;" in header
     assert "iron_bars" in activity and "redstone_lamp" in activity
+
+def test_terrain_noise_biomes_height_and_cave_fields_are_generated_in_rust_batches():
+    world = (CPP / "world/VoxelWorld.cpp").read_text(encoding="utf-8")
+    rust = (ROOT / "rust-core/src/terrain.rs").read_text(encoding="utf-8")
+    core = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
+    abi = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
+    cmake = (CPP / "CMakeLists.txt").read_text(encoding="utf-8")
+    make_chunk = world[world.index("VoxelWorld::Chunk VoxelWorld::MakeChunk"):
+                       world.index("void VoxelWorld::StartNextChunkJob")]
+    assert "mod terrain;" in core
+    assert "minefade_terrain_generate_chunk(" in make_chunk
+    assert "terrainColumns.data()" in make_chunk
+    assert "terrainNoise.data()" in make_chunk
+    assert "minefade_terrain_build_chunk(" in make_chunk
+    assert "minefade_terrain_place_vegetation(" in make_chunk
+    assert "customSurfaceBlocks.data()" in make_chunk
+    assert "customFillerBlocks.data()" in make_chunk
+    assert "rustBuildReady" in make_chunk
+    assert "terrainNoiseScratch" in make_chunk and "rustBlocksScratch" in make_chunk
+    assert "fn minefade_terrain_build_chunk(" in rust
+    assert "block_builder_is_deterministic_and_applies_surface_filler_and_water_rules" in rust
+    assert "minefade_terrain_place_vegetation(" in rust
+    assert "vegetation_is_seeded_stable_and_stays_inside_the_chunk_volume" in rust
+    assert "minefade_terrain_place_structures(" in rust
+    assert "structure_stage_places_seeded_ruins_and_mod_snapshot_blocks" in rust
+    assert "structure_stage_never_places_blocks_across_chunk_boundaries" in rust
+    assert "minefade_terrain_sample_column(" in world
+    assert "fn sample_column(" in rust
+    assert "fn fractal_noise2d(" in rust
+    assert "fn noise2d(" in rust
+    assert "minefade_terrain_generate_chunk" in abi
+    assert "minefade_terrain_place_vegetation" in abi
+    assert "MfTerrainStructureDefinition" in abi and "MfTerrainStructureBlock" in abi
+    assert "minefade_terrain_place_structures" in abi
+    assert "MINEFADE_CORE_ABI_VERSION 5u" in abi
+    assert 'minefade_core_abi_version() -> u32 {' in core
+    assert '\n    5\n}' in core
+    assert "rust-core/src/terrain.rs" in cmake
+
+
+def test_rust_terrain_migration_preserves_seed_and_flat_world_contract():
+    rust = (ROOT / "rust-core/src/terrain.rs").read_text(encoding="utf-8")
+    world = (CPP / "world/VoxelWorld.cpp").read_text(encoding="utf-8")
+    tests = (ROOT / "rust-core/src/terrain.rs").read_text(encoding="utf-8")
+    assert "0x9e37_79b9" in rust and "0x85eb_ca6b" in rust
+    assert "flat_world" in rust and "height: 3" in rust
+    assert "chunk_x.checked_mul(CHUNK_SIZE as i32)" in rust
+    assert "chunk_z.checked_mul(CHUNK_SIZE as i32)" in rust
+    assert "terrain_sampling_is_seeded_stable_and_bounded" in tests
+    assert "chunk_batch_matches_single_column_at_negative_and_positive_edges" in tests
+    assert "LegacyTerrainSampleForTesting" in world
+    assert "terrainParityCases" in (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
+    assert "MINEFADE_TEST_LEGACY_TERRAIN=1" in (ROOT / "tests/run-world-tests.sh").read_text(encoding="utf-8")
+    assert "MFVOX003" in world and "MFVOX004" in world
+    assert "loadedGenerationVersion" in world
+    assert "GenerationVersion()" in (ROOT / "app/src/main/cpp/world/VoxelWorld.h").read_text(encoding="utf-8")

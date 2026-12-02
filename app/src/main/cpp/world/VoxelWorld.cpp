@@ -1,4 +1,5 @@
 #include "VoxelWorld.h"
+#include "minefade_core.h"
 #include "../mods/ModContentRegistry.h"
 
 #include <algorithm>
@@ -384,6 +385,13 @@ float VoxelWorld::FractalNoise2D(float x,float z,int octaves,float persistence,f
 }
 
 VoxelWorld::Biome VoxelWorld::GetBiome(int x,int z) const {
+#ifndef MINEFADE_TEST_LEGACY_TERRAIN
+    MfTerrainColumn rustSample{};
+    if (minefade_terrain_sample_column(seed_, x, z, flatWorld_ ? 1u : 0u, &rustSample) != 0u &&
+        rustSample.biome <= static_cast<std::uint8_t>(Biome::StonyPeaks)) {
+        return static_cast<Biome>(rustSample.biome);
+    }
+#endif
     if (flatWorld_) return Biome::Plains;
     // Climate, erosion and continentalness are sampled at independent scales.
     // Broad fields define biome provinces; ridged and detail fields only modify
@@ -423,6 +431,12 @@ VoxelWorld::Biome VoxelWorld::GetBiome(int x,int z) const {
 }
 
 int VoxelWorld::TerrainHeight(int x,int z) const {
+#ifndef MINEFADE_TEST_LEGACY_TERRAIN
+    MfTerrainColumn rustSample{};
+    if (minefade_terrain_sample_column(seed_, x, z, flatWorld_ ? 1u : 0u, &rustSample) != 0u) {
+        return rustSample.height;
+    }
+#endif
     if (flatWorld_) return 3;
     const float fx=static_cast<float>(x),fz=static_cast<float>(z);
     const float continental=FractalNoise2D(fx*0.0019f+901.0f,fz*0.0019f+401.0f,4,0.56f,2.0f);
@@ -453,6 +467,22 @@ int VoxelWorld::TerrainHeight(int x,int z) const {
     return std::clamp(static_cast<int>(std::lround(height)),5,kWorldHeight-7);
 }
 
+
+#ifdef MINEFADE_TEST_LEGACY_TERRAIN
+VoxelWorld::LegacyTerrainSample VoxelWorld::LegacyTerrainSampleForTesting(int x, int z) const {
+    LegacyTerrainSample sample{};
+    sample.biome = static_cast<std::uint8_t>(GetBiome(x, z));
+    sample.height = TerrainHeight(x, z);
+    sample.temperature = FractalNoise2D(
+        static_cast<float>(x) * 0.0028f + 217.0f,
+        static_cast<float>(z) * 0.0028f - 71.0f, 3, 0.52f, 2.0f);
+    sample.humidity = FractalNoise2D(
+        static_cast<float>(x) * 0.0042f - 493.0f,
+        static_cast<float>(z) * 0.0042f + 119.0f, 3, 0.54f, 2.0f);
+    return sample;
+}
+#endif
+
 VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
     Chunk chunk; chunk.x=chunkX;chunk.z=chunkZ;chunk.blocks.fill(BlockId::Air);
     if (flatWorld_) {
@@ -468,17 +498,145 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         }
         return chunk;
     }
+
+    // Rust prepares all 256 terrain columns and vertical noise fields in one batch.
+    // A second Rust stage builds strata, caves, ores, surfaces and the water table;
+    // C++ retains a fallback path and owns the remaining vegetation/structure stages.
+    std::array<MfTerrainColumn, MINEFADE_TERRAIN_COLUMN_COUNT> terrainColumns{};
+    // Reuse per-worker scratch storage: chunk generation is parallel, so each
+    // worker owns its buffers without allocating ~450 KB for every chunk.
+    thread_local std::array<MfTerrainNoiseColumn, MINEFADE_TERRAIN_COLUMN_COUNT> terrainNoiseScratch{};
+    auto& terrainNoise = terrainNoiseScratch;
+    const bool rustTerrainReady = minefade_terrain_generate_chunk(
+        seed_, chunkX, chunkZ, 0u,
+        terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
+        terrainNoise.data(), static_cast<std::uint32_t>(terrainNoise.size())) != 0u;
+
+    // Resolve mod-biome surface blocks on the C++ side, then pass only stable
+    // numeric block IDs into Rust. No string pointers cross the FFI boundary.
+    std::array<std::uint16_t, MINEFADE_TERRAIN_COLUMN_COUNT> customSurfaceBlocks{};
+    std::array<std::uint16_t, MINEFADE_TERRAIN_COLUMN_COUNT> customFillerBlocks{};
+    if (rustTerrainReady) {
+        for (std::size_t i = 0; i < terrainColumns.size(); ++i) {
+            const ModBiomeDefinition* customBiome = FindModBiomeForClimate(
+                terrainColumns[i].temperature, terrainColumns[i].humidity);
+            if (customBiome == nullptr) continue;
+            const auto resolveOpaqueCube = [](const std::string& key) -> std::uint16_t {
+                if (key.empty()) return 0u;
+                const BlockId id = ResolveModBlockId(key);
+                const BlockDefinition* definition = GetBlockDefinition(id);
+                if (id == BlockId::Air || definition == nullptr ||
+                    definition->shape != BlockShape::Cube ||
+                    (definition->flags & BlockOpaque) == 0u) return 0u;
+                return static_cast<std::uint16_t>(id);
+            };
+            customSurfaceBlocks[i] = resolveOpaqueCube(customBiome->surfaceBlock);
+            customFillerBlocks[i] = resolveOpaqueCube(customBiome->fillerBlock);
+        }
+    }
+
+    thread_local std::array<std::uint16_t, kChunkVolume> rustBlocksScratch{};
+    auto& rustBlocks = rustBlocksScratch;
+    const bool rustBuildReady = rustTerrainReady && minefade_terrain_build_chunk(
+        seed_, chunkX, chunkZ,
+        terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
+        terrainNoise.data(), static_cast<std::uint32_t>(terrainNoise.size()),
+        customSurfaceBlocks.data(), customFillerBlocks.data(),
+        static_cast<std::uint32_t>(customSurfaceBlocks.size()),
+        rustBlocks.data(), static_cast<std::uint32_t>(rustBlocks.size())) != 0u;
+    const bool rustVegetationReady = rustBuildReady && minefade_terrain_place_vegetation(
+        seed_, chunkX, chunkZ, terrainColumns.data(),
+        static_cast<std::uint32_t>(terrainColumns.size()), rustBlocks.data(),
+        static_cast<std::uint32_t>(rustBlocks.size())) != 0u;
+
+    // Flatten the mod registry into a stable, numeric snapshot. The Rust core
+    // never receives C++ strings, vectors, or pointers into registry objects.
+    thread_local std::vector<MfTerrainStructureDefinition> rustStructuresScratch;
+    thread_local std::vector<MfTerrainStructureBlock> rustStructureBlocksScratch;
+    auto& rustStructures = rustStructuresScratch;
+    auto& rustStructureBlocks = rustStructureBlocksScratch;
+    rustStructures.clear();
+    rustStructureBlocks.clear();
+    if (rustVegetationReady && generateStructures_) {
+        for (const ModStructureDefinition& structure :
+             ModContentRegistry::Instance().Structures()) {
+            if (structure.blocks.empty() || structure.chance <= 0.0f ||
+                rustStructures.size() >= 4096u) continue;
+            const std::size_t firstBlock = rustStructureBlocks.size();
+            bool representable = true;
+            for (const ModStructureBlock& block : structure.blocks) {
+                if (block.x < std::numeric_limits<std::int16_t>::min() ||
+                    block.x > std::numeric_limits<std::int16_t>::max() ||
+                    block.y < std::numeric_limits<std::int16_t>::min() ||
+                    block.y > std::numeric_limits<std::int16_t>::max() ||
+                    block.z < std::numeric_limits<std::int16_t>::min() ||
+                    block.z > std::numeric_limits<std::int16_t>::max() ||
+                    rustStructureBlocks.size() >= 65536u) {
+                    representable = false;
+                    break;
+                }
+                const BlockId blockId = ResolveModBlockId(block.blockId);
+                rustStructureBlocks.push_back({
+                    static_cast<std::int16_t>(block.x),
+                    static_cast<std::int16_t>(block.y),
+                    static_cast<std::int16_t>(block.z),
+                    static_cast<std::uint16_t>(blockId),
+                });
+            }
+            if (!representable) {
+                rustStructureBlocks.resize(firstBlock);
+                continue;
+            }
+            std::uint32_t structureHash = seed_ ^
+                static_cast<std::uint32_t>(chunkX) * 0x9e3779b9u ^
+                static_cast<std::uint32_t>(chunkZ) * 0x85ebca6bu;
+            for (const unsigned char value : structure.id) {
+                structureHash ^= static_cast<std::uint32_t>(value);
+                structureHash *= 16777619u;
+            }
+            MfTerrainStructureDefinition snapshot{};
+            snapshot.structure_hash = structureHash;
+            snapshot.chance = structure.chance;
+            snapshot.first_block = static_cast<std::uint32_t>(firstBlock);
+            snapshot.block_count = static_cast<std::uint32_t>(
+                rustStructureBlocks.size() - firstBlock);
+            snapshot.replace_existing = structure.replaceExisting ? 1u : 0u;
+            rustStructures.push_back(snapshot);
+        }
+    }
+    const bool rustStructuresReady = rustVegetationReady &&
+        minefade_terrain_place_structures(
+            seed_, chunkX, chunkZ, terrainColumns.data(),
+            static_cast<std::uint32_t>(terrainColumns.size()),
+            rustStructures.data(), static_cast<std::uint32_t>(rustStructures.size()),
+            rustStructureBlocks.data(), static_cast<std::uint32_t>(rustStructureBlocks.size()),
+            rustBlocks.data(), static_cast<std::uint32_t>(rustBlocks.size()),
+            static_cast<std::uint8_t>(generateStructures_ ? 1u : 0u)) != 0u;
+
+    if (rustBuildReady) {
+        for (std::size_t i = 0; i < rustBlocks.size(); ++i) {
+            chunk.blocks[i] = static_cast<BlockId>(rustBlocks[i]);
+        }
+    }
+
     for(int z=0;z<kChunkSize;++z)for(int x=0;x<kChunkSize;++x) {
         const int wx=chunkX*kChunkSize+x,wz=chunkZ*kChunkSize+z;
-        const Biome biome=GetBiome(wx,wz); const int height=TerrainHeight(wx,wz);
-        const float climateTemperature = FractalNoise2D(
-            static_cast<float>(wx) * 0.0028f + 217.0f,
-            static_cast<float>(wz) * 0.0028f - 71.0f, 3, 0.52f, 2.0f);
-        const float climateHumidity = FractalNoise2D(
-            static_cast<float>(wx) * 0.0042f - 493.0f,
-            static_cast<float>(wz) * 0.0042f + 119.0f, 3, 0.54f, 2.0f);
-        const ModBiomeDefinition* customBiome =
+        const std::size_t columnIndex = static_cast<std::size_t>(z * kChunkSize + x);
+        const MfTerrainColumn& terrainColumn = terrainColumns[columnIndex];
+        const Biome biome = rustTerrainReady &&
+            terrainColumn.biome <= static_cast<std::uint8_t>(Biome::StonyPeaks)
+            ? static_cast<Biome>(terrainColumn.biome) : GetBiome(wx, wz);
+        const int height = rustTerrainReady ? terrainColumn.height : TerrainHeight(wx, wz);
+        const float climateTemperature = rustTerrainReady ? terrainColumn.temperature :
+            FractalNoise2D(static_cast<float>(wx) * 0.0028f + 217.0f,
+                           static_cast<float>(wz) * 0.0028f - 71.0f, 3, 0.52f, 2.0f);
+        const float climateHumidity = rustTerrainReady ? terrainColumn.humidity :
+            FractalNoise2D(static_cast<float>(wx) * 0.0042f - 493.0f,
+                           static_cast<float>(wz) * 0.0042f + 119.0f, 3, 0.54f, 2.0f);
+        const MfTerrainNoiseColumn& columnNoise = terrainNoise[columnIndex];
+        const ModBiomeDefinition* customBiome = rustBuildReady ? nullptr :
             FindModBiomeForClimate(climateTemperature, climateHumidity);
+        if (!rustBuildReady) {
         for(int y=0;y<=height;++y) {
             BlockId block = y < 17 ? BlockId::Deepslate : BlockId::Stone;
             if(y==height) {
@@ -499,19 +657,24 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
                 // Two differently scaled cave fields make winding chambers and
                 // connecting passages. The vertical term opens larger caverns
                 // deeper underground while preserving a solid surface roof.
-                const float caveA=Noise2D(static_cast<float>(wx)*0.086f+static_cast<float>(y)*0.029f,
-                                           static_cast<float>(wz)*0.086f-static_cast<float>(y)*0.033f);
-                const float caveB=Noise2D(static_cast<float>(wx)*0.047f-static_cast<float>(y)*0.018f+45.0f,
-                                           static_cast<float>(wz)*0.047f+static_cast<float>(y)*0.023f-12.0f);
-                const float caveGate=0.70f+static_cast<float>(y)*0.0007f;
-                const float cavern=Noise2D(static_cast<float>(wx)*0.031f+static_cast<float>(y)*0.014f+81.0f,
-                                           static_cast<float>(wz)*0.031f-static_cast<float>(y)*0.016f-46.0f);
+                const float fy = static_cast<float>(y);
+                const float caveA = rustTerrainReady ? columnNoise.cave_a[y] :
+                    Noise2D(static_cast<float>(wx)*0.086f+fy*0.029f,
+                            static_cast<float>(wz)*0.086f-fy*0.033f);
+                const float caveB = rustTerrainReady ? columnNoise.cave_b[y] :
+                    Noise2D(static_cast<float>(wx)*0.047f-fy*0.018f+45.0f,
+                            static_cast<float>(wz)*0.047f+fy*0.023f-12.0f);
+                const float caveGate=0.70f+fy*0.0007f;
+                const float cavern = rustTerrainReady ? columnNoise.cavern[y] :
+                    Noise2D(static_cast<float>(wx)*0.031f+fy*0.014f+81.0f,
+                            static_cast<float>(wz)*0.031f-fy*0.016f-46.0f);
                 const bool broadCavern=y>14&&y<height-10&&cavern>0.73f&&caveB>0.05f;
                 const bool windingTunnel=y>8&&y<height-6&&caveA>caveGate&&caveB>0.16f;
                 if(broadCavern||windingTunnel) {
                     block=BlockId::Air;
-                    const float caveClimate=Noise2D(static_cast<float>(wx)*0.013f+49.0f,
-                                                     static_cast<float>(wz)*0.013f-83.0f);
+                    const float caveClimate = rustTerrainReady ? columnNoise.cave_climate :
+                        Noise2D(static_cast<float>(wx)*0.013f+49.0f,
+                                static_cast<float>(wz)*0.013f-83.0f);
                     if(y<38 && biome==Biome::Jungle && caveClimate>0.68f && (Hash(seed_^static_cast<std::uint32_t>(wx*31+wz*17+y*7))%17u)==0u)
                         block=BlockId::MossyCobblestone;
                     else if(y<30 && caveClimate>0.77f && cavern>0.62f && (Hash(seed_^static_cast<std::uint32_t>(wx*13+wz*29+y*11))%29u)==0u)
@@ -519,8 +682,9 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
                     else if(y<14 && caveClimate<-0.70f && cavern>0.60f && (Hash(seed_^static_cast<std::uint32_t>(wx*19+wz*23+y*5))%31u)==0u)
                         block=BlockId::Sculk;
                 } else {
-                    const float ore=Noise2D(static_cast<float>(wx)*0.29f+static_cast<float>(y)*0.13f,
-                                            static_cast<float>(wz)*0.29f-static_cast<float>(y)*0.17f);
+                    const float ore = rustTerrainReady ? columnNoise.ore[y] :
+                        Noise2D(static_cast<float>(wx)*0.29f+fy*0.13f,
+                                static_cast<float>(wz)*0.29f-fy*0.17f);
                     if (y < 17) {
                         // The deep layer is visually and mechanically distinct.
                         if(ore>0.91f) block=BlockId::DeepslateDiamondOre;
@@ -561,15 +725,17 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         if(height<kSeaLevel && (biome==Biome::Ocean || biome==Biome::Swamp || biome==Biome::MangroveSwamp || biome==Biome::River || biome==Biome::Beach)) {
             for(int y=height+1;y<=kSeaLevel;++y)chunk.blocks[Index(x,y,z)]=BlockId::Water;
         }
+        }
+        if (!rustVegetationReady) {
         const std::uint32_t cellHash=Hash(seed_^static_cast<std::uint32_t>((wx/7)*0x45d9f3bu)^static_cast<std::uint32_t>((wz/7)*0x119de1f3u));
         const bool treeCell=(cellHash%9u)==0u&&(x%7==3)&&(z%7==3);
         const bool forestBiome=biome==Biome::Forest||biome==Biome::Plains||biome==Biome::Swamp||
             biome==Biome::Taiga||biome==Biome::BirchForest||biome==Biome::DarkForest||
             biome==Biome::Jungle||biome==Biome::CherryGrove||biome==Biome::MangroveSwamp;
-        if(treeCell&&forestBiome&&height+9<kWorldHeight) {
+        const int trunkHeight=(biome==Biome::Jungle?7:4)+static_cast<int>((cellHash>>9u)%3u);
+        if(treeCell&&forestBiome&&height+trunkHeight+2<kWorldHeight) {
             const bool cherry=biome==Biome::CherryGrove;
             const bool mangrove=biome==Biome::MangroveSwamp;
-            const int trunkHeight=(biome==Biome::Jungle?7:4)+static_cast<int>((cellHash>>9u)%3u);
             const BlockId trunk=cherry?BlockId::CherryLog:(mangrove?BlockId::MangroveLog:BlockId::Log);
             const BlockId leaves=cherry?BlockId::CherryLeaves:(mangrove?BlockId::MangroveLeaves:
                 ((biome==Biome::Taiga||biome==Biome::DarkForest)?BlockId::Leaves2:BlockId::Leaves));
@@ -619,21 +785,28 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
             const int cactusHeight=2+static_cast<int>((cellHash>>8u)%3u);
             for(int dy=1;dy<=cactusHeight;++dy)chunk.blocks[Index(x,height+dy,z)]=BlockId::Cactus;
         }
+        }
     }
 
+    if (!rustStructuresReady) {
     // Deterministic surface ruins (phase 3). Each ruin is wholly contained in
     // its owning chunk, so loading chunks in a different order cannot leave
     // half-structures at borders. No existing block IDs or save formats change.
     const int ruinCenterX = chunkX * kChunkSize + kChunkSize / 2;
     const int ruinCenterZ = chunkZ * kChunkSize + kChunkSize / 2;
-    const Biome ruinBiome = GetBiome(ruinCenterX, ruinCenterZ);
+    const std::size_t ruinCenterColumn = static_cast<std::size_t>(
+        (kChunkSize / 2) * kChunkSize + kChunkSize / 2);
+    const Biome ruinBiome = rustTerrainReady
+        ? static_cast<Biome>(terrainColumns[ruinCenterColumn].biome)
+        : GetBiome(ruinCenterX, ruinCenterZ);
     const bool dryLand = ruinBiome != Biome::Ocean && ruinBiome != Biome::River &&
         ruinBiome != Biome::Beach && ruinBiome != Biome::Swamp &&
         ruinBiome != Biome::MangroveSwamp;
     const std::uint32_t ruinHash = Hash(seed_ ^
         (static_cast<std::uint32_t>(chunkX) * 0x9e3779b9u) ^
         (static_cast<std::uint32_t>(chunkZ) * 0x85ebca6bu) ^ 0x5255494eu);
-    const int ruinBaseY = TerrainHeight(ruinCenterX, ruinCenterZ);
+    const int ruinBaseY = rustTerrainReady
+        ? terrainColumns[ruinCenterColumn].height : TerrainHeight(ruinCenterX, ruinCenterZ);
     if (generateStructures_ && dryLand && ruinBaseY > kSeaLevel + 2 && ruinHash % 9u == 0u &&
         ruinBaseY + 4 < kWorldHeight) {
         constexpr int kMin = 5;
@@ -649,7 +822,9 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
 
                 const int worldX = chunkX * kChunkSize + x;
                 const int worldZ = chunkZ * kChunkSize + z;
-                const int surfaceY = TerrainHeight(worldX, worldZ);
+                const std::size_t surfaceColumn = static_cast<std::size_t>(z * kChunkSize + x);
+                const int surfaceY = rustTerrainReady
+                    ? terrainColumns[surfaceColumn].height : TerrainHeight(worldX, worldZ);
                 if (surfaceY <= kSeaLevel || surfaceY + 3 >= kWorldHeight) continue;
                 const std::uint32_t wallHash = Hash(ruinHash ^
                     static_cast<std::uint32_t>(x * 31 + z * 17));
@@ -718,6 +893,8 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
                 chunk.blocks[Index(x, y, z)] = ResolveModBlockId(block.blockId);
             }
         }
+    }
+
     }
 
     return chunk;
@@ -1641,9 +1818,10 @@ bool VoxelWorld::Save(const std::string& filePath,const Vec3& playerPosition,
         const std::filesystem::path path(filePath);if(path.has_parent_path())std::filesystem::create_directories(path.parent_path());
         const std::filesystem::path temp=path.string()+".tmp";
         std::ofstream file(temp,std::ios::binary|std::ios::trunc);if(!file)return false;
-        constexpr char magic[8]={'M','F','V','O','X','0','0','3'};
+        constexpr char magic[8]={'M','F','V','O','X','0','0','4'};
         const std::uint32_t count=static_cast<std::uint32_t>(chunks_.size());
         file.write(magic,sizeof(magic));file.write(reinterpret_cast<const char*>(&seed_),sizeof(seed_));
+        file.write(reinterpret_cast<const char*>(&generationVersion_),sizeof(generationVersion_));
         file.write(reinterpret_cast<const char*>(&playerPosition),sizeof(playerPosition));
         file.write(reinterpret_cast<const char*>(inventory.data()),static_cast<std::streamsize>(inventory.size()*sizeof(inventory[0])));
         file.write(reinterpret_cast<const char*>(&count),sizeof(count));
@@ -1696,9 +1874,12 @@ bool VoxelWorld::Load(const std::string& filePath,Vec3& playerPosition,
     const bool legacy=std::memcmp(magic,"MFVOX001",8)==0;
     const bool version2=std::memcmp(magic,"MFVOX002",8)==0;
     const bool version3=std::memcmp(magic,"MFVOX003",8)==0;
-    if(!legacy&&!version2&&!version3)return false;
-    std::uint32_t loadedSeed=0,count=0;Vec3 loadedPlayer{};std::array<std::uint32_t,36> loadedInventory{};
-    file.read(reinterpret_cast<char*>(&loadedSeed),sizeof(loadedSeed));file.read(reinterpret_cast<char*>(&loadedPlayer),sizeof(loadedPlayer));
+    const bool version4=std::memcmp(magic,"MFVOX004",8)==0;
+    if(!legacy&&!version2&&!version3&&!version4)return false;
+    std::uint32_t loadedSeed=0,loadedGenerationVersion=kCurrentGenerationVersion,count=0;Vec3 loadedPlayer{};std::array<std::uint32_t,36> loadedInventory{};
+    file.read(reinterpret_cast<char*>(&loadedSeed),sizeof(loadedSeed));
+    if(version4)file.read(reinterpret_cast<char*>(&loadedGenerationVersion),sizeof(loadedGenerationVersion));
+    file.read(reinterpret_cast<char*>(&loadedPlayer),sizeof(loadedPlayer));
     if(legacy) {
         std::array<std::uint16_t,9> old{};file.read(reinterpret_cast<char*>(old.data()),static_cast<std::streamsize>(sizeof(old)));
         for(std::size_t i=0;i<old.size();++i){const std::uint16_t oldId=old[i]/1000u,amount=old[i]%1000u;loadedInventory[i]=static_cast<std::uint32_t>(RemapLegacyInventoryId(oldId))*1000u+amount;}
@@ -1709,7 +1890,7 @@ bool VoxelWorld::Load(const std::string& filePath,Vec3& playerPosition,
         file.read(reinterpret_cast<char*>(loadedInventory.data()),static_cast<std::streamsize>(sizeof(loadedInventory)));
     }
     file.read(reinterpret_cast<char*>(&count),sizeof(count));
-    if(!file||count>kMaxSavedChunks||!std::isfinite(loadedPlayer.x)||!std::isfinite(loadedPlayer.y)||!std::isfinite(loadedPlayer.z))return false;
+    if(!file||count>kMaxSavedChunks||loadedGenerationVersion==0u||loadedGenerationVersion>kCurrentGenerationVersion||!std::isfinite(loadedPlayer.x)||!std::isfinite(loadedPlayer.y)||!std::isfinite(loadedPlayer.z))return false;
     std::map<std::pair<int,int>,Chunk> loadedChunks;
     for(std::uint32_t i=0;i<count;++i) {
         Chunk chunk;file.read(reinterpret_cast<char*>(&chunk.x),sizeof(chunk.x));file.read(reinterpret_cast<char*>(&chunk.z),sizeof(chunk.z));if(!file)return false;
@@ -1739,7 +1920,7 @@ bool VoxelWorld::Load(const std::string& filePath,Vec3& playerPosition,
             encoded = 0u;
         }
     }
-    seed_=loadedSeed;chunks_=std::move(loadedChunks);chunkMeshCache_.clear();dirtyChunkMeshes_.clear();playerPosition=loadedPlayer;inventory=loadedInventory;return true;
+    seed_=loadedSeed;generationVersion_=loadedGenerationVersion;chunks_=std::move(loadedChunks);chunkMeshCache_.clear();dirtyChunkMeshes_.clear();playerPosition=loadedPlayer;inventory=loadedInventory;return true;
 }
 
 bool VoxelWorld::HasPendingMeshBuild(int centerWorldX, int centerWorldZ,
