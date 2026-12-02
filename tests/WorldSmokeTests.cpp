@@ -58,6 +58,20 @@ int main() {
     static_assert(static_cast<std::uint16_t>(BlockId::DeepslateDiamondOre) == 293u);
     static_assert(static_cast<std::uint16_t>(BlockId::Mud) == 321u);
     static_assert(static_cast<std::uint16_t>(BlockId::Sculk) == 326u);
+    static_assert(static_cast<std::uint16_t>(BlockId::Log) == 17u);
+    static_assert(static_cast<std::uint16_t>(BlockId::Leaves) == 24u);
+    static_assert(static_cast<std::uint16_t>(BlockId::Leaves2) == 202u);
+    static_assert(static_cast<std::uint16_t>(BlockId::YellowFlower) == 50u);
+    static_assert(static_cast<std::uint16_t>(BlockId::RedFlower) == 51u);
+    static_assert(static_cast<std::uint16_t>(BlockId::BrownMushroom) == 52u);
+    static_assert(static_cast<std::uint16_t>(BlockId::RedMushroom) == 53u);
+    static_assert(static_cast<std::uint16_t>(BlockId::Cactus) == 99u);
+    static_assert(static_cast<std::uint16_t>(BlockId::BlueIce) == 213u);
+    static_assert(static_cast<std::uint16_t>(BlockId::CherryLog) == 306u);
+    static_assert(static_cast<std::uint16_t>(BlockId::CherryLeaves) == 309u);
+    static_assert(static_cast<std::uint16_t>(BlockId::MangroveLog) == 314u);
+    static_assert(static_cast<std::uint16_t>(BlockId::MangroveLeaves) == 317u);
+    static_assert(static_cast<std::uint16_t>(BlockId::MuddyMangroveRoots) == 320u);
     std::array<std::uint16_t, MINEFADE_TERRAIN_COLUMN_COUNT> customSurface{};
     std::array<std::uint16_t, MINEFADE_TERRAIN_COLUMN_COUNT> customFiller{};
     std::vector<std::uint16_t> builtBlocks(VoxelWorld::kChunkVolume, 0u);
@@ -80,6 +94,19 @@ int main() {
     assert(builtBlocks[voxelIndex(8u, 40u, 8u)] == 400u);
     assert(builtBlocks[voxelIndex(8u, 39u, 8u)] == 401u);
     assert(builtBlocks[voxelIndex(8u, 35u, 8u)] == 1u);
+    assert(minefade_terrain_place_vegetation(
+        77u, -1, 2, terrainColumns.data(),
+        static_cast<std::uint32_t>(terrainColumns.size()), builtBlocks.data(),
+        static_cast<std::uint32_t>(builtBlocks.size())) == 1u);
+    bool hasGroundCover = false;
+    for (const std::uint16_t block : builtBlocks) {
+        if (block == static_cast<std::uint16_t>(BlockId::YellowFlower) ||
+            block == static_cast<std::uint16_t>(BlockId::RedFlower)) {
+            hasGroundCover = true;
+            break;
+        }
+    }
+    assert(hasGroundCover);
     for (std::size_t i = 0; i < terrainColumns.size(); ++i) {
         terrainColumns[i].biome = 4u; // ocean
         terrainColumns[i].height = 20;
