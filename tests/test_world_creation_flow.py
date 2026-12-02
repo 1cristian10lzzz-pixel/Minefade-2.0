@@ -312,11 +312,14 @@ def test_terrain_noise_biomes_height_and_cave_fields_are_generated_in_rust_batch
     assert "terrainColumns.data()" in make_chunk
     assert "terrainNoise.data()" in make_chunk
     assert "minefade_terrain_build_chunk(" in make_chunk
+    assert "minefade_terrain_place_vegetation(" in make_chunk
     assert "customSurfaceBlocks.data()" in make_chunk
     assert "customFillerBlocks.data()" in make_chunk
     assert "rustBuildReady" in make_chunk
     assert "fn minefade_terrain_build_chunk(" in rust
     assert "block_builder_is_deterministic_and_applies_surface_filler_and_water_rules" in rust
+    assert "minefade_terrain_place_vegetation(" in rust
+    assert "vegetation_is_seeded_stable_and_stays_inside_the_chunk_volume" in rust
     assert "minefade_terrain_sample_column(" in world
     assert "fn sample_column(" in rust
     assert "fn fractal_noise2d(" in rust
