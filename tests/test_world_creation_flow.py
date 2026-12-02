@@ -311,19 +311,20 @@ def test_terrain_noise_biomes_height_and_cave_fields_are_generated_in_rust_batch
     assert "minefade_terrain_generate_chunk(" in make_chunk
     assert "terrainColumns.data()" in make_chunk
     assert "terrainNoise.data()" in make_chunk
-    assert "columnNoise.cave_a[y]" in make_chunk
-    assert "columnNoise.cave_b[y]" in make_chunk
-    assert "columnNoise.cavern[y]" in make_chunk
-    assert "columnNoise.ore[y]" in make_chunk
-    assert "columnNoise.cave_climate" in make_chunk
+    assert "minefade_terrain_build_chunk(" in make_chunk
+    assert "customSurfaceBlocks.data()" in make_chunk
+    assert "customFillerBlocks.data()" in make_chunk
+    assert "rustBuildReady" in make_chunk
+    assert "fn minefade_terrain_build_chunk(" in rust
+    assert "block_builder_is_deterministic_and_applies_surface_filler_and_water_rules" in rust
     assert "minefade_terrain_sample_column(" in world
     assert "fn sample_column(" in rust
     assert "fn fractal_noise2d(" in rust
     assert "fn noise2d(" in rust
     assert "minefade_terrain_generate_chunk" in abi
-    assert "MINEFADE_CORE_ABI_VERSION 3u" in abi
+    assert "MINEFADE_CORE_ABI_VERSION 4u" in abi
     assert 'minefade_core_abi_version() -> u32 {' in core
-    assert '\n    3\n}' in core
+    assert '\n    4\n}' in core
     assert "rust-core/src/terrain.rs" in cmake
 
 
