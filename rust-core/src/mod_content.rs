@@ -1,0 +1,222 @@
+//! Data-only content registry validation for MFMod v1.
+//! IDs are namespaced, definitions are bounded, and cross-references must resolve
+//! within the package or to the explicitly supported vanilla namespaces.
+use serde_json::Value;
+use std::collections::BTreeSet;
+
+const MAX_DEFINITIONS: usize = 512;
+const MAX_STRING: usize = 256;
+
+#[derive(serde::Serialize)]
+pub struct RegistrySummary {
+    pub blocks: usize, pub items: usize, pub recipes: usize, pub entities: usize,
+    pub biomes: usize, pub structures: usize, pub resources: usize,
+}
+
+pub fn validate_content(mod_id: &str, input: &[u8]) -> Result<RegistrySummary, String> {
+    if !valid_namespace(mod_id) { return Err("Namespace de mod inválido.".into()); }
+    if input.is_empty() || input.len() > 4 * 1024 * 1024 {
+        return Err("Definiciones vacías o superiores a 4 MiB.".into());
+    }
+    let root: Value = serde_json::from_slice(input)
+        .map_err(|e| format!("JSON de contenido inválido: {e}"))?;
+    let object = root.as_object().ok_or("El registro debe ser un objeto JSON.")?;
+    const ALLOWED: &[&str] = &["blocks","items","recipes","entities","biomes","structures","resources"];
+    if object.keys().any(|key| !ALLOWED.contains(&key.as_str())) {
+        return Err("El registro contiene una categoría desconocida.".into());
+    }
+    let blocks = read_definitions(&root, "blocks", mod_id)?;
+    let items = read_definitions(&root, "items", mod_id)?;
+    let recipes = read_definitions(&root, "recipes", mod_id)?;
+    let entities = read_definitions(&root, "entities", mod_id)?;
+    let biomes = read_definitions(&root, "biomes", mod_id)?;
+    let structures = read_definitions(&root, "structures", mod_id)?;
+    let resources = read_resources(&root)?;
+    let block_ids = ids(&blocks);
+    let item_ids = ids(&items);
+
+    for block in &blocks {
+        if let Some(drop) = block.get("drop") { check_reference(drop, mod_id, &item_ids, "drop")?; }
+        bounded_number(block, "hardness", 0.0, 100.0)?;
+        bounded_integer(block, "stack_limit", 1, 99)?;
+        if let Some(shape) = block.get("shape").and_then(Value::as_str) {
+            if !["cube","slab","stairs","cross_plant","thin","pane","fence","door","trapdoor","fluid"].contains(&shape) {
+                return Err("Forma de bloque no admitida.".into());
+            }
+        }
+    }
+    for item in &items {
+        bounded_integer(item, "stack_limit", 1, 99)?;
+        bounded_integer(item, "durability", 0, 100_000)?;
+        bounded_number(item, "damage", 0.0, 1000.0)?;
+        bounded_integer(item, "protection", 0, 20)?;
+    }
+    for recipe in &recipes {
+        let output = recipe.get("output").ok_or("Receta sin output.")?;
+        check_reference(output, mod_id, &item_ids, "output")?;
+        bounded_integer(output, "count", 1, 999)?;
+        let ingredients = recipe.get("ingredients").and_then(Value::as_array)
+            .ok_or("Receta sin ingredients.")?;
+        if ingredients.is_empty() || ingredients.len() > 9 {
+            return Err("Ingredientes fuera de 1–9.".into());
+        }
+        for ingredient in ingredients {
+            check_reference(ingredient, mod_id, &item_ids, "ingredient")?;
+            bounded_integer(ingredient, "count", 1, 999)?;
+        }
+        if let Some(station) = recipe.get("station").and_then(Value::as_str) {
+            if !["inventory","crafting_table","furnace","anvil","stonecutter"].contains(&station) {
+                return Err("Estación de receta no admitida.".into());
+            }
+        }
+    }
+    for entity in &entities {
+        bounded_number(entity, "health", 0.1, 100_000.0)?;
+        bounded_number(entity, "damage", 0.0, 1000.0)?;
+        bounded_number(entity, "width", 0.05, 64.0)?;
+        bounded_number(entity, "height", 0.05, 128.0)?;
+        if let Some(drops) = entity.get("drops") {
+            let list = drops.as_array().ok_or("drops debe ser un array.")?;
+            if list.len() > 32 { return Err("Demasiados drops por entidad.".into()); }
+            for drop in list { check_reference(drop, mod_id, &item_ids, "entity drop")?; }
+        }
+    }
+    for biome in &biomes {
+        bounded_number(biome, "temperature", -2.0, 2.0)?;
+        bounded_number(biome, "humidity", 0.0, 1.0)?;
+        if let Some(surface) = biome.get("surface") { check_reference(surface, mod_id, &block_ids, "surface")?; }
+        if let Some(filler) = biome.get("filler") { check_reference(filler, mod_id, &block_ids, "filler")?; }
+    }
+    for structure in &structures {
+        let placements = structure.get("blocks").and_then(Value::as_array)
+            .ok_or("Estructura sin blocks.")?;
+        if placements.is_empty() || placements.len() > 4096 {
+            return Err("Bloques de estructura fuera del límite.".into());
+        }
+        for placement in placements {
+            check_reference(placement, mod_id, &block_ids, "structure block")?;
+            for axis in ["x","y","z"] {
+                let value = placement.get(axis).and_then(Value::as_i64)
+                    .ok_or("Coordenada de estructura inválida.")?;
+                if !(-128..=128).contains(&value) {
+                    return Err("Coordenada de estructura fuera de ±128.".into());
+                }
+            }
+        }
+    }
+    Ok(RegistrySummary {
+        blocks: blocks.len(), items: items.len(), recipes: recipes.len(),
+        entities: entities.len(), biomes: biomes.len(), structures: structures.len(),
+        resources: resources.len(),
+    })
+}
+
+fn read_definitions(root: &Value, key: &str, namespace: &str) -> Result<Vec<Value>, String> {
+    let Some(raw) = root.get(key) else { return Ok(Vec::new()); };
+    let array = raw.as_array().ok_or_else(|| format!("{key} debe ser un array."))?;
+    if array.len() > MAX_DEFINITIONS { return Err(format!("Demasiadas definiciones en {key}.")); }
+    let mut ids = BTreeSet::new();
+    for definition in array {
+        let object = definition.as_object().ok_or_else(|| format!("Definición inválida en {key}."))?;
+        let id = definition.get("id").and_then(Value::as_str)
+            .ok_or_else(|| format!("Falta id en {key}."))?;
+        if !valid_namespaced_id(id, namespace) || !ids.insert(id.to_owned()) {
+            return Err(format!("ID inválido o duplicado en {key}: {id}"));
+        }
+        let name = definition.get("name").and_then(Value::as_str).unwrap_or("");
+        if name.trim().is_empty() || name.len() > MAX_STRING {
+            return Err(format!("Nombre inválido en {key}."));
+        }
+        if object.len() > 32 { return Err(format!("Demasiados campos en {key}.")); }
+    }
+    Ok(array.clone())
+}
+
+fn read_resources(root: &Value) -> Result<Vec<String>, String> {
+    let Some(raw) = root.get("resources") else { return Ok(Vec::new()); };
+    let array = raw.as_array().ok_or("resources debe ser un array.")?;
+    if array.len() > 2048 { return Err("Demasiados recursos declarados.".into()); }
+    let mut paths = BTreeSet::new();
+    for value in array {
+        let path = value.as_str().ok_or("Ruta de recurso inválida.")?;
+        if path.len() > 240 || !path.starts_with("assets/") || path.contains("..")
+            || path.contains('\\') || path.contains(':') || path.starts_with('/')
+            || !paths.insert(path.to_owned()) {
+            return Err(format!("Ruta de recurso insegura o duplicada: {path}"));
+        }
+    }
+    Ok(paths.into_iter().collect())
+}
+fn ids(values: &[Value]) -> BTreeSet<String> {
+    values.iter().filter_map(|v| v.get("id").and_then(Value::as_str).map(str::to_owned)).collect()
+}
+fn check_reference(value: &Value, namespace: &str, local: &BTreeSet<String>, field: &str) -> Result<(), String> {
+    let id = if value.is_string() { value.as_str() }
+        else { value.get("id").and_then(Value::as_str) }
+        .ok_or_else(|| format!("Referencia {field} sin ID."))?;
+    if !valid_namespaced_id(id, namespace) {
+        return Err(format!("Referencia {field} con namespace inválido: {id}"));
+    }
+    let id_namespace = id.split_once(':').map(|pair| pair.0).unwrap_or("");
+    if id_namespace == namespace && !local.contains(id) {
+        return Err(format!("Referencia {field} no resuelta: {id}"));
+    }
+    if id_namespace != namespace && id_namespace != "minecraft" && id_namespace != "minefade" {
+        return Err(format!("Namespace externo no permitido: {id_namespace}"));
+    }
+    Ok(())
+}
+fn bounded_number(value: &Value, key: &str, min: f64, max: f64) -> Result<(), String> {
+    if let Some(raw) = value.get(key) {
+        let number = raw.as_f64().ok_or_else(|| format!("{key} debe ser numérico."))?;
+        if !number.is_finite() || number < min || number > max { return Err(format!("{key} fuera de rango.")); }
+    }
+    Ok(())
+}
+fn bounded_integer(value: &Value, key: &str, min: i64, max: i64) -> Result<(), String> {
+    if let Some(raw) = value.get(key) {
+        let number = raw.as_i64().ok_or_else(|| format!("{key} debe ser entero."))?;
+        if number < min || number > max { return Err(format!("{key} fuera de rango.")); }
+    }
+    Ok(())
+}
+fn valid_namespace(value: &str) -> bool {
+    !value.is_empty() && value.len() <= 64 && value.as_bytes()[0].is_ascii_lowercase()
+        && value.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b"_.-".contains(&c))
+}
+fn valid_namespaced_id(value: &str, expected: &str) -> bool {
+    let Some((namespace, path)) = value.split_once(':') else { return false; };
+    !path.is_empty() && path.len() <= 64
+        && (namespace == expected || namespace == "minecraft" || namespace == "minefade")
+        && path.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b"_.-".contains(&c))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn validates_namespaced_content_and_cross_references() {
+        let json = br#"{"blocks":[{"id":"crystals:crystal_block","name":"Crystal","shape":"cube","hardness":3.0,"drop":"crystals:crystal"}],"items":[{"id":"crystals:crystal","name":"Crystal","stack_limit":64}],"recipes":[{"id":"crystals:crystal_recipe","name":"Crystal recipe","output":{"id":"crystals:crystal","count":1},"ingredients":[{"id":"minecraft:stone","count":2}]}],"entities":[{"id":"crystals:golem","name":"Crystal golem","health":30,"damage":4,"width":1.2,"height":2.4,"drops":[{"id":"crystals:crystal"}]}],"biomes":[{"id":"crystals:crystal_caves","name":"Crystal caves","temperature":0.3,"humidity":0.4,"surface":"crystals:crystal_block"}],"structures":[{"id":"crystals:crystal_shrine","name":"Shrine","blocks":[{"id":"crystals:crystal_block","x":0,"y":0,"z":0}]}],"resources":["assets/textures/crystal.rgba"]}"#;
+        let summary = validate_content("crystals", json).unwrap();
+        assert_eq!(summary.blocks, 1);
+        assert_eq!(summary.resources, 1);
+    }
+    #[test]
+    fn rejects_duplicate_ids_bad_namespace_and_missing_local_references() {
+        let duplicate = br#"{"items":[{"id":"addon:gem","name":"Gem"},{"id":"addon:gem","name":"Other"}]}"#;
+        assert!(validate_content("addon", duplicate).unwrap_err().contains("duplicado"));
+        let wrong = br#"{"items":[{"id":"other:gem","name":"Gem"}]}"#;
+        assert!(validate_content("addon", wrong).is_err());
+        let missing = br#"{"blocks":[{"id":"addon:ore","name":"Ore","drop":"addon:missing"}]}"#;
+        assert!(validate_content("addon", missing).unwrap_err().contains("no resuelta"));
+    }
+    #[test]
+    fn rejects_traversal_and_unbounded_definitions() {
+        let unsafe_resource = br#"{"resources":["assets/../../private"]}"#;
+        assert!(validate_content("addon", unsafe_resource).is_err());
+        let too_many = format!(r#"{{"blocks":[{}]}}"#,
+            (0..513).map(|i| format!(r#"{{"id":"addon:b{i}","name":"Block"}}"#))
+                .collect::<Vec<_>>().join(","));
+        assert!(validate_content("addon", too_many.as_bytes()).unwrap_err().contains("Demasiadas"));
+    }
+}
