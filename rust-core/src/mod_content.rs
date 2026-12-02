@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 const MAX_DEFINITIONS: usize = 512;
 const MAX_STRING: usize = 256;
 
-#[derive(serde::Serialize)]
+#[derive(Debug, serde::Serialize)]
 pub struct RegistrySummary {
     pub blocks: usize, pub items: usize, pub recipes: usize, pub entities: usize,
     pub biomes: usize, pub structures: usize, pub resources: usize,
