@@ -96,6 +96,27 @@ typedef struct MfTerrainStructureBlock {
     uint16_t block_id;
 } MfTerrainStructureBlock;
 
+typedef struct MfRenderBlockInfo {
+    uint16_t id;
+    uint16_t flags;
+    uint16_t tile_top;
+    uint16_t tile_side;
+    uint16_t tile_bottom;
+} MfRenderBlockInfo;
+
+typedef struct MfRenderVertex {
+    float x, y, z;
+    float nx, ny, nz;
+    float r, g, b;
+    float u, v, atlas_tile;
+} MfRenderVertex;
+
+typedef struct MfRenderMeshBuffer {
+    MfRenderVertex* vertices;
+    size_t length;
+    size_t capacity;
+} MfRenderMeshBuffer;
+
 uint8_t minefade_terrain_sample_column(
     uint32_t seed, int32_t world_x, int32_t world_z,
     uint8_t flat_world, MfTerrainColumn* output);
@@ -136,6 +157,12 @@ uint32_t minefade_core_abi_version(void);
 
 /* Rust-owned conservative chunk frustum visibility. */
 uint8_t minefade_render_aabb_visible(const float* bounds_minmax, const float* frustum_planes_6x4, uint8_t frustum_valid, float margin);
+/* Rust-owned greedy meshing for full opaque cubes. Halo layout is 18x96x18. */
+uint8_t minefade_render_build_opaque_mesh(
+    const uint16_t* halo, size_t halo_length,
+    const MfRenderBlockInfo* definitions, size_t definition_count,
+    int32_t chunk_x, int32_t chunk_z, MfRenderMeshBuffer* output);
+void minefade_render_free_mesh(MfRenderMeshBuffer* output);
 
 /* Rust-owned LAN packet validation and interpolation. */
 uint8_t minefade_lan_validate_state(int32_t id, float x, float y, float z, float yaw, float move_x, float move_y);
