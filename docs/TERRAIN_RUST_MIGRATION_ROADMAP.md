@@ -23,9 +23,11 @@ La selección de materiales, reglas de colocación, árboles, vegetación, ruina
 
 **Bloques integrados de Fase 2:** el relleno de voxels, estratos, reglas de superficie por bioma, capa de agua, tallado de cuevas, distribución de minerales, árboles, raíces y vegetación natural ya se ejecutan en Rust mediante `minefade_terrain_build_chunk` y `minefade_terrain_place_vegetation`. Los bloques de superficie/relleno de biomas de mods se resuelven en C++ y cruzan la ABI como IDs numéricos validados, sin transferir punteros de strings. Si falla la ABI o alguna etapa, se conserva el camino C++ de respaldo.
 
-**Pendiente dentro de Fase 2:** estructuras naturales y de mods, snapshot de estructuras, versión de generación por mundo y pruebas de compatibilidad con mundos existentes.
+**Bloques de estructuras integrados:** ruinas naturales y estructuras de mods también se colocan en Rust mediante `minefade_terrain_place_structures`. C++ construye un snapshot plano de estructuras y resuelve los IDs de bloques antes de cruzar la ABI; Rust valida rangos, límites de chunk y reemplazo de bloques. Se conserva el camino C++ de respaldo.
 
-- Completar la migración de estructuras naturales y de mods; añadir snapshot de datos y versión de generación por mundo.
+**Pendiente dentro de Fase 2:** versión de generación por mundo, compatibilidad de guardados antiguos, pruebas de continuidad entre chunks y validación de mundos con mods.
+
+- Añadir versión de generación por mundo y pruebas de continuidad/compatibilidad para guardados y mods.
 - Pasar registros de bloques y biomas de mods mediante snapshots/ABI versionada, sin punteros a strings de vida incierta.
 - Separar etapas: base terrain, carvers, ores, surface rules, vegetation y structures.
 - Introducir estructuras con bounding boxes y ownership determinista para que los límites de chunks no corten edificios.
