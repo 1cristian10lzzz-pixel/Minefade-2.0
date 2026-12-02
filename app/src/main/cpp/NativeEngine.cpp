@@ -1,4 +1,5 @@
 #include "engine/Engine.h"
+#include "minefade_core.h"
 
 #include <jni.h>
 #include <android/log.h>
@@ -13,6 +14,36 @@
 namespace {
 constexpr const char* kTag = "MinefadeNativeJNI";
 std::atomic_bool gEngineFailure{false};
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_minefade_nativeengine_NativeBridge_nativeValidateYamals(
+    JNIEnv* env, jclass, jbyteArray packageBytes) {
+    constexpr jsize maxPackageBytes = 32 * 1024 * 1024;
+    if (packageBytes == nullptr) return env->NewStringUTF("El paquete YAMALS llegó vacío.");
+    const jsize length = env->GetArrayLength(packageBytes);
+    if (length <= 0 || length > maxPackageBytes) {
+        return env->NewStringUTF("El paquete supera el límite comprimido de 32 MiB.");
+    }
+    try {
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(length));
+        env->GetByteArrayRegion(packageBytes, 0, length,
+            reinterpret_cast<jbyte*>(bytes.data()));
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            return env->NewStringUTF("No se pudo copiar el paquete desde Android.");
+        }
+        std::uint8_t error[512]{};
+        const std::uint32_t status = minefade_yamals_validate_package(
+            bytes.data(), bytes.size(), error, sizeof(error));
+        if (status == 0u) return env->NewStringUTF("");
+        if (status == 2u) return env->NewStringUTF("Argumentos inválidos para validar YAMALS.");
+        return env->NewStringUTF(reinterpret_cast<const char*>(error));
+    } catch (const std::bad_alloc&) {
+        return env->NewStringUTF("Memoria insuficiente para validar el paquete YAMALS.");
+    } catch (...) {
+        return env->NewStringUTF("Error inesperado al validar el paquete YAMALS.");
+    }
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
