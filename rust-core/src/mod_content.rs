@@ -36,7 +36,7 @@ pub fn validate_content(mod_id: &str, input: &[u8]) -> Result<RegistrySummary, S
     let item_ids = ids(&items);
 
     for block in &blocks {
-        if let Some(drop) = block.get("drop") { check_reference(drop, mod_id, &item_ids, "drop")?; }
+        if let Some(drop) = block.get("drop") { check_reference_or_list(drop, mod_id, &item_ids, "drop")?; }
         bounded_number(block, "hardness", 0.0, 100.0)?;
         bounded_integer(block, "stack_limit", 1, 99)?;
         if let Some(shape) = block.get("shape").and_then(Value::as_str) {
@@ -123,9 +123,10 @@ fn read_definitions(root: &Value, key: &str, namespace: &str) -> Result<Vec<Valu
         if !valid_namespaced_id(id, namespace) || !ids.insert(id.to_owned()) {
             return Err(format!("ID inválido o duplicado en {key}: {id}"));
         }
-        let name = definition.get("name").and_then(Value::as_str).unwrap_or("");
-        if name.trim().is_empty() || name.len() > MAX_STRING {
-            return Err(format!("Nombre inválido en {key}."));
+        if let Some(name) = definition.get("name").and_then(Value::as_str) {
+            if name.trim().is_empty() || name.len() > MAX_STRING {
+                return Err(format!("Nombre inválido en {key}."));
+            }
         }
         if object.len() > 32 { return Err(format!("Demasiados campos en {key}.")); }
     }
@@ -149,6 +150,15 @@ fn read_resources(root: &Value) -> Result<Vec<String>, String> {
 }
 fn ids(values: &[Value]) -> BTreeSet<String> {
     values.iter().filter_map(|v| v.get("id").and_then(Value::as_str).map(str::to_owned)).collect()
+}
+fn check_reference_or_list(value: &Value, namespace: &str, local: &BTreeSet<String>, field: &str) -> Result<(), String> {
+    if let Some(list) = value.as_array() {
+        if list.is_empty() || list.len() > 4 { return Err(format!("{field} fuera del límite.")); }
+        for item in list { check_reference(item, namespace, local, field)?; }
+        Ok(())
+    } else {
+        check_reference(value, namespace, local, field)
+    }
 }
 fn check_reference(value: &Value, namespace: &str, local: &BTreeSet<String>, field: &str) -> Result<(), String> {
     let maybe_id = if value.is_string() { value.as_str() }
