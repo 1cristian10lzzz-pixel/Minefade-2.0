@@ -29,6 +29,8 @@ public final class NativeBridge {
     public static native String nativeValidateModPackage(byte[] packageBytes);
     /** Resolves MFMod v1 dependencies and returns a JSON array of load-ordered IDs. */
     public static native String nativeResolveModLoadOrder(byte[] descriptorsJson);
+    /** Checks a direct dependency edge using the Rust mod registry. */
+    public static native boolean nativeModDependsOn(byte[] descriptorsJson, String candidateId, String dependencyId);
     public static native String nativeExecuteCommand(String command);
     public static native String nativeGetQuickbarSnapshot();
     public static native String nativeGetProgressionSnapshot();
