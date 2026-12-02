@@ -27,6 +27,8 @@ public final class NativeBridge {
     public static native void nativeSetModsDirectory(String path);
     /** Validates a canonical data-only MFMod v1 ZIP package in the Rust core. */
     public static native String nativeValidateModPackage(byte[] packageBytes);
+    /** Resolves MFMod v1 dependencies and returns a JSON array of load-ordered IDs. */
+    public static native String nativeResolveModLoadOrder(byte[] descriptorsJson);
     public static native String nativeExecuteCommand(String command);
     public static native String nativeGetQuickbarSnapshot();
     public static native String nativeGetProgressionSnapshot();
