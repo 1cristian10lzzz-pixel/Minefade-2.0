@@ -45,7 +45,7 @@ int main() {
     assert(terrainColumns[15].temperature == edgeSample.temperature);
     assert(terrainColumns[15].humidity == edgeSample.humidity);
     assert(std::isfinite(terrainNoise[15].cave_a[0]));
-    assert(std::isfinite(terrainNoise[15].ore[terrainColumns[15].height]));
+    assert(std::isfinite(terrainNoise[15].ore[static_cast<std::size_t>(terrainColumns[15].height)]));
     assert(minefade_terrain_generate_chunk(
         0x4D464445u, 0, 0, 1u,
         terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
