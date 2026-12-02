@@ -39,3 +39,14 @@ def test_phase2_lan_validation_and_interpolation_are_rust_owned():
     assert "NativeBridge.nativeValidateLanState" in service
     assert "NativeBridge.nativeValidateLanBlock" in service
     assert "NativeBridge.nativeInterpolateLanState" in service
+
+
+def test_phase2_chunk_generation_drops_results_from_old_streaming_windows():
+    header = (ROOT / "app/src/main/cpp/world/VoxelWorld.h").read_text(encoding="utf-8")
+    world = (ROOT / "app/src/main/cpp/world/VoxelWorld.cpp").read_text(encoding="utf-8")
+
+    assert "generationRequestEpoch_" in header
+    assert "requestEpoch" in header
+    assert "job.requestEpoch = generationRequestEpoch_" in world
+    assert "requestEpoch == generationRequestEpoch_" in world
+    assert "Old-window results are consumed and dropped" in world
