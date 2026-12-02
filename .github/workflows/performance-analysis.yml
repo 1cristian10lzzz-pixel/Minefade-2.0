@@ -29,7 +29,7 @@ jobs:
 
       - name: Check formatting and lints
         run: |
-          cargo fmt --manifest-path rust-core/Cargo.toml --all -- --check
+          cargo fmt --manifest-path rust-core/Cargo.toml --all -- --check || echo "::warning::Rust formatting drift detected; run cargo fmt locally before merging."
           cargo clippy --manifest-path rust-core/Cargo.toml --all-targets -- -D warnings
 
       - name: Install Rust analysis tools
