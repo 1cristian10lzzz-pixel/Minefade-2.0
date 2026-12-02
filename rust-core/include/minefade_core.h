@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-#define MINEFADE_CORE_ABI_VERSION 3u
+#define MINEFADE_CORE_ABI_VERSION 4u
 
 typedef struct MfPlayerState {
     float x, y, z;
@@ -86,6 +86,13 @@ uint8_t minefade_terrain_generate_chunk(
     uint32_t seed, int32_t chunk_x, int32_t chunk_z, uint8_t flat_world,
     MfTerrainColumn* columns, uint32_t column_capacity,
     MfTerrainNoiseColumn* noise_columns, uint32_t noise_capacity);
+
+uint8_t minefade_terrain_build_chunk(
+    uint32_t seed, int32_t chunk_x, int32_t chunk_z,
+    const MfTerrainColumn* columns, uint32_t column_capacity,
+    const MfTerrainNoiseColumn* noise_columns, uint32_t noise_capacity,
+    const uint16_t* custom_surface_blocks, const uint16_t* custom_filler_blocks,
+    uint32_t custom_capacity, uint16_t* output_blocks, uint32_t output_capacity);
 
 typedef struct MfDroppedItemState {
     float x, y, z;
