@@ -35,6 +35,8 @@
 ### Corrección aplicada en esta actualización
 
 - Cada ventana de streaming recibe un epoch. Los resultados de generación de chunks pertenecientes a una ventana anterior se consumen y descartan; no pueden añadirse al mundo ni borrar la solicitud nueva del mismo chunk. El límite de workers sigue siendo dos y no se aumenta la carga de CPU.
+- La ruta de producción del meshing opaco de cubos completos llama al greedy mesher Rust mediante ABI C. El buffer Rust se copia y libera explícitamente; si falla la llamada se conserva el mesher C++ de respaldo. Las formas parciales y las superficies transparentes siguen en C++.
+- El registro nativo de MFMod v3 construye el grafo de dependencias y delega a Rust la resolución SemVer, detección de ciclos y orden topológico determinista antes de registrar contenido. C++ conserva una comprobación defensiva de dependencias instaladas.
 
 1. Meshing por secciones 16×16×16 con snapshots inmutables y halo versionado.
 2. Oráculo geométrico para caras faltantes/duplicadas, formas parciales, cavidades y límites XYZ.
