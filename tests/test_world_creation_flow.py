@@ -322,6 +322,7 @@ def test_terrain_noise_biomes_height_and_cave_fields_are_generated_in_rust_batch
     assert "vegetation_is_seeded_stable_and_stays_inside_the_chunk_volume" in rust
     assert "minefade_terrain_place_structures(" in rust
     assert "structure_stage_places_seeded_ruins_and_mod_snapshot_blocks" in rust
+    assert "structure_stage_never_places_blocks_across_chunk_boundaries" in rust
     assert "minefade_terrain_sample_column(" in world
     assert "fn sample_column(" in rust
     assert "fn fractal_noise2d(" in rust
