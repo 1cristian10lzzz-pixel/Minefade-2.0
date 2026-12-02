@@ -246,10 +246,10 @@ fn build_opaque_chunk_mesh(halo: &[u16], definitions: &[MfRenderBlockInfo],
                     };
                     let (p0, axis_u, axis_v) = match face {
                         0 => ([base_x+x+1,y,base_z+z], [0,1,0], [0,0,1]),
-                        1 => ([base_x+x,y,base_z+z+1], [0,1,0], [0,0,-1]),
-                        2 => ([base_x+x,y+1,base_z+z+1], [1,0,0], [0,0,-1]),
+                        1 => ([base_x+x,y,base_z+z+height as i32], [0,1,0], [0,0,-1]),
+                        2 => ([base_x+x,y+1,base_z+z+height as i32], [1,0,0], [0,0,-1]),
                         3 => ([base_x+x,y,base_z+z], [1,0,0], [0,0,1]),
-                        4 => ([base_x+x+1,y,base_z+z+1], [0,1,0], [-1,0,0]),
+                        4 => ([base_x+x+height as i32,y,base_z+z+1], [0,1,0], [-1,0,0]),
                         _ => ([base_x+x,y,base_z+z], [0,1,0], [1,0,0]),
                     };
                     let p0 = [p0[0] as f32,p0[1] as f32,p0[2] as f32];
