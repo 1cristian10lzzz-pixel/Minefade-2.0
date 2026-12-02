@@ -479,9 +479,9 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         return chunk;
     }
 
-    // One Rust FFI call prepares all 256 terrain columns and the vertical noise
-    // fields needed for caves and ores. This replaces repeated C++ noise calls
-    // in the hot voxel loop and keeps sampling continuous across chunk borders.
+    // Rust prepares all 256 terrain columns and vertical noise fields in one batch.
+    // A second Rust stage builds strata, caves, ores, surfaces and the water table;
+    // C++ retains a fallback path and owns the remaining vegetation/structure stages.
     std::array<MfTerrainColumn, MINEFADE_TERRAIN_COLUMN_COUNT> terrainColumns{};
     std::vector<MfTerrainNoiseColumn> terrainNoise(MINEFADE_TERRAIN_COLUMN_COUNT);
     const bool rustTerrainReady = minefade_terrain_generate_chunk(
@@ -541,7 +541,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
             FractalNoise2D(static_cast<float>(wx) * 0.0042f - 493.0f,
                            static_cast<float>(wz) * 0.0042f + 119.0f, 3, 0.54f, 2.0f);
         const MfTerrainNoiseColumn& columnNoise = terrainNoise[columnIndex];
-        const ModBiomeDefinition* customBiome =
+        const ModBiomeDefinition* customBiome = rustBuildReady ? nullptr :
             FindModBiomeForClimate(climateTemperature, climateHumidity);
         if (!rustBuildReady) {
         for(int y=0;y<=height;++y) {
