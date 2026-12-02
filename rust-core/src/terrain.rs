@@ -640,7 +640,7 @@ mod tests {
         }
         assert_eq!(unsafe {
             minefade_terrain_build_chunk(
-                77, -1, 2, columns.as_ptr(), COLUMN_COUNT as u32,
+                42, 0, 0, columns.as_ptr(), COLUMN_COUNT as u32,
                 noise.as_ptr(), COLUMN_COUNT as u32, surface.as_ptr(), filler.as_ptr(),
                 COLUMN_COUNT as u32, blocks_a.as_mut_ptr(), BLOCK_COUNT as u32,
             )
