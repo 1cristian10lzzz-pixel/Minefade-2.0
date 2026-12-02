@@ -246,7 +246,9 @@ pub unsafe extern "C" fn minefade_terrain_generate_chunk(
             output[index] = column;
             let noise = &mut noise_output[index];
             noise.cave_climate = noise2d(seed, world_x as f32 * 0.013 + 49.0, world_z as f32 * 0.013 - 83.0);
-            for y in 0..WORLD_HEIGHT {
+            // C++ only consumes cave/ore samples up to the surface height.
+            // Avoid calculating unused noise for the empty sky above each column.
+            for y in 0..=column.height as usize {
                 let fy = y as f32;
                 noise.cave_a[y] = noise2d(seed, world_x as f32 * 0.086 + fy * 0.029, world_z as f32 * 0.086 - fy * 0.033);
                 noise.cave_b[y] = noise2d(seed, world_x as f32 * 0.047 - fy * 0.018 + 45.0, world_z as f32 * 0.047 + fy * 0.023 - 12.0);
