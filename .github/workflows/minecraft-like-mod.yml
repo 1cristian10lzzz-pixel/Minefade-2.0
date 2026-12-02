@@ -33,8 +33,10 @@ jobs:
         run: python3 mods/minecraft_like/generate_assets.py
       - name: Build and validate MFMod v3
         run: |
-          mkdir -p dist
-          PYTHONPATH=. python3 tools/mfmod3.py create mods/minecraft_like dist/Minefade_Minecraft_Like-1.0.0.mfmod3 --engine-min 2.4.0 --engine-max 2.4.99
+          mkdir -p dist build/minecraft_like
+          cp -R mods/minecraft_like/data build/minecraft_like/
+          cp -R mods/minecraft_like/assets build/minecraft_like/
+          PYTHONPATH=. python3 tools/mfmod3.py create build/minecraft_like dist/Minefade_Minecraft_Like-1.0.0.mfmod3 --engine-min 2.4.0 --engine-max 2.4.99
           PYTHONPATH=. python3 tools/mfmod3.py validate dist/Minefade_Minecraft_Like-1.0.0.mfmod3
       - name: Run MFMod v3 regression tests
         run: |
