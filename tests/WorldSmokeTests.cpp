@@ -54,6 +54,48 @@ int main() {
         assert(column.biome == 0u && column.height == 3);
     }
 
+    static_assert(static_cast<std::uint16_t>(BlockId::Deepslate) == 285u);
+    static_assert(static_cast<std::uint16_t>(BlockId::DeepslateDiamondOre) == 293u);
+    static_assert(static_cast<std::uint16_t>(BlockId::Mud) == 321u);
+    static_assert(static_cast<std::uint16_t>(BlockId::Sculk) == 326u);
+    std::array<std::uint16_t, MINEFADE_TERRAIN_COLUMN_COUNT> customSurface{};
+    std::array<std::uint16_t, MINEFADE_TERRAIN_COLUMN_COUNT> customFiller{};
+    std::vector<std::uint16_t> builtBlocks(VoxelWorld::kChunkVolume, 0u);
+    for (std::size_t i = 0; i < terrainColumns.size(); ++i) {
+        terrainColumns[i].biome = 0u;
+        terrainColumns[i].height = 40;
+        terrainNoise[i] = MfTerrainNoiseColumn{};
+        customSurface[i] = 400u;
+        customFiller[i] = 401u;
+    }
+    assert(minefade_terrain_build_chunk(
+        77u, -1, 2, terrainColumns.data(),
+        static_cast<std::uint32_t>(terrainColumns.size()), terrainNoise.data(),
+        static_cast<std::uint32_t>(terrainNoise.size()), customSurface.data(),
+        customFiller.data(), static_cast<std::uint32_t>(customSurface.size()),
+        builtBlocks.data(), static_cast<std::uint32_t>(builtBlocks.size())) == 1u);
+    const auto voxelIndex = [](std::size_t x, std::size_t y, std::size_t z) {
+        return (y * VoxelWorld::kChunkSize + z) * VoxelWorld::kChunkSize + x;
+    };
+    assert(builtBlocks[voxelIndex(8u, 40u, 8u)] == 400u);
+    assert(builtBlocks[voxelIndex(8u, 39u, 8u)] == 401u);
+    assert(builtBlocks[voxelIndex(8u, 35u, 8u)] == 1u);
+    for (std::size_t i = 0; i < terrainColumns.size(); ++i) {
+        terrainColumns[i].biome = 4u; // ocean
+        terrainColumns[i].height = 20;
+        customSurface[i] = 0u;
+        customFiller[i] = 0u;
+    }
+    assert(minefade_terrain_build_chunk(
+        12u, 0, 0, terrainColumns.data(),
+        static_cast<std::uint32_t>(terrainColumns.size()), terrainNoise.data(),
+        static_cast<std::uint32_t>(terrainNoise.size()), customSurface.data(),
+        customFiller.data(), static_cast<std::uint32_t>(customSurface.size()),
+        builtBlocks.data(), static_cast<std::uint32_t>(builtBlocks.size())) == 1u);
+    assert(builtBlocks[voxelIndex(4u, 20u, 4u)] == 12u);
+    assert(builtBlocks[voxelIndex(4u, 21u, 4u)] == 9u);
+    assert(builtBlocks[voxelIndex(4u, 34u, 4u)] == 9u);
+
     // Strict JSON parsing rejects duplicate keys, malformed nesting and invalid values.
     JsonValue parsedModJson;
     std::string jsonDiagnostic;
