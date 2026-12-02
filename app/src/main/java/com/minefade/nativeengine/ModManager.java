@@ -1241,29 +1241,70 @@ public final class ModManager {
 
 
     /** Returns a stable human-readable dependency error; v3 values are minimum versions. */
+    /**
+     * Java only adapts installed manifest data to the Rust resolver.
+     * Dependency validation and deterministic topological ordering live in Rust.
+     */
     private String dependencyError(ModInfo info) {
-        File manifestFile = packageManifestFor(info.file);
-        if (manifestFile == null || !manifestFile.isFile()) return "";
+        if (info == null) return "No hay ningún mod seleccionado.";
         try {
-            JSONObject manifest = new JSONObject(new String(readBoundedFile(manifestFile, 65536), StandardCharsets.UTF_8));
-            JSONObject dependencies = manifest.optJSONObject("dependencies");
-            if (dependencies == null) return "El manifiesto de " + info.name + " no contiene dependencias válidas.";
-            Iterator<String> keys = dependencies.keys();
-            while (keys.hasNext()) {
-                String id = keys.next();
-                String minimum = dependencies.optString(id, "");
-                ModInfo installed = null;
-                for (ModInfo candidate : listMods()) if (candidate.id.equals(id)) { installed = candidate; break; }
-                if (installed == null || !installed.enabled)
-                    return info.name + " necesita el mod " + id + " activo.";
-                if (isSemanticVersion(minimum) && isSemanticVersion(installed.version)
-                        && compareVersions(installed.version, minimum) < 0)
-                    return info.name + " necesita " + id + " versión " + minimum + " o superior.";
+            JSONArray descriptors = new JSONArray();
+            for (ModInfo candidate : listMods()) {
+                if (!candidate.enabled && !candidate.id.equals(info.id)) continue;
+                JSONObject descriptor = new JSONObject();
+                descriptor.put("id", candidate.id);
+                descriptor.put("version", isSemanticVersion(candidate.version)
+                        ? candidate.version : "1.0.0");
+
+                JSONArray dependencies = new JSONArray();
+                File manifestFile = packageManifestFor(candidate.file);
+                if (manifestFile != null && manifestFile.isFile()) {
+                    JSONObject manifest = new JSONObject(new String(
+                            readBoundedFile(manifestFile, 65536), StandardCharsets.UTF_8));
+                    Object rawDependencies = manifest.opt("dependencies");
+                    if (rawDependencies instanceof JSONArray) {
+                        JSONArray source = (JSONArray) rawDependencies;
+                        for (int i = 0; i < source.length(); i++) {
+                            JSONObject dependency = source.optJSONObject(i);
+                            if (dependency != null) dependencies.put(dependency);
+                        }
+                    } else if (rawDependencies instanceof JSONObject) {
+                        JSONObject source = (JSONObject) rawDependencies;
+                        Iterator<String> ids = source.keys();
+                        while (ids.hasNext()) {
+                            String dependencyId = ids.next();
+                            JSONObject dependency = new JSONObject();
+                            dependency.put("id", dependencyId);
+                            dependency.put("version", source.optString(dependencyId, "*"));
+                            dependency.put("optional", false);
+                            dependencies.put(dependency);
+                        }
+                    }
+                    JSONArray conflicts = manifest.optJSONArray("conflicts");
+                    JSONArray loadAfter = manifest.optJSONArray("load_after");
+                    descriptor.put("conflicts", conflicts == null ? new JSONArray() : conflicts);
+                    descriptor.put("load_after", loadAfter == null ? new JSONArray() : loadAfter);
+                } else {
+                    descriptor.put("conflicts", new JSONArray());
+                    descriptor.put("load_after", new JSONArray());
+                }
+                descriptor.put("dependencies", dependencies);
+                descriptors.put(descriptor);
             }
+
+            String resolved = NativeBridge.nativeResolveModLoadOrder(
+                    descriptors.toString().getBytes(StandardCharsets.UTF_8));
+            if (resolved == null || !resolved.trim().startsWith("[")) {
+                return resolved == null || resolved.trim().isEmpty()
+                        ? "Rust no pudo resolver las dependencias de " + info.name + "."
+                        : resolved;
+            }
+            // Parsing the returned array also verifies that the JNI result is valid JSON.
+            new JSONArray(resolved);
+            return "";
         } catch (Exception error) {
-            return "No se pudieron leer las dependencias de " + info.name + ".";
+            return "No se pudieron resolver las dependencias de " + info.name + ".";
         }
-        return "";
     }
 
     private boolean dependsOn(ModInfo candidate, String dependencyId) {
