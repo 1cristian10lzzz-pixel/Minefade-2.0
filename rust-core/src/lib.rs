@@ -6,6 +6,7 @@
 
 mod terrain;
 mod mod_package;
+mod mod_registry;
 
 use core::ffi::c_void;
 use core::f32::consts::PI;
