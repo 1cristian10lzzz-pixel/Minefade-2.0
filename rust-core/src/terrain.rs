@@ -594,6 +594,7 @@ pub unsafe extern "C" fn minefade_terrain_place_structures(
         return 0;
     }
     if generate_structures == 0 { return 1; }
+    if structure_count > 4096 || structure_block_count > 65536 { return 0; }
     if structure_count > 0 && structures.is_null() { return 0; }
     if structure_block_count > 0 && structure_blocks.is_null() { return 0; }
 
@@ -665,7 +666,7 @@ pub unsafe extern "C" fn minefade_terrain_place_structures(
 
     let anchor_y = center.height;
     for definition in structures {
-        if definition.block_count == 0 || definition.chance <= 0.0 { continue; }
+        if definition.block_count == 0 || !definition.chance.is_finite() || definition.chance <= 0.0 { continue; }
         let roll = hash(definition.structure_hash) as f32 / u32::MAX as f32;
         if roll >= definition.chance { continue; }
         let start = definition.first_block as usize;
