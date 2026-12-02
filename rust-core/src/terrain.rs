@@ -676,7 +676,7 @@ pub unsafe extern "C" fn minefade_terrain_place_structures(
             block.x >= -7 && block.x <= 7
                 && block.z >= -7 && block.z <= 7
                 && anchor_y + block.y as i32 >= 0
-                && anchor_y + block.y as i32 < WORLD_HEIGHT as i32
+                && anchor_y + (block.y as i32) < WORLD_HEIGHT as i32
                 && block.block_id != 0
         });
         if !fits_chunk { continue; }
