@@ -104,6 +104,15 @@ public:
     bool IsSolid(int x, int y, int z) const;
     bool IsOpaque(int x, int y, int z) const;
     int GetSurfaceHeight(int x, int z) const;
+#ifdef MINEFADE_TEST_LEGACY_TERRAIN
+    struct LegacyTerrainSample {
+        std::uint8_t biome{0};
+        std::int32_t height{0};
+        float temperature{0.0f};
+        float humidity{0.0f};
+    };
+    LegacyTerrainSample LegacyTerrainSampleForTesting(int x, int z) const;
+#endif
     bool GetRayTargetBlock(const Vec3& origin, const Vec3& direction, float maxDistance,
                            Vec3* targetBlock = nullptr, BlockId* targetType = nullptr) const;
     bool BreakRay(const Vec3& origin, const Vec3& direction, float maxDistance,
