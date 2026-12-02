@@ -95,3 +95,49 @@ Java_com_minefade_nativeengine_NativeBridge_nativeResolveModLoadOrder(
         return env->NewStringUTF("Error inesperado al resolver dependencias MFMod.");
     }
 }
+
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_minefade_nativeengine_NativeBridge_nativeModDependsOn(
+        JNIEnv* env, jclass, jbyteArray descriptors_json,
+        jstring candidate_id, jstring dependency_id) {
+    if (descriptors_json == nullptr || candidate_id == nullptr || dependency_id == nullptr) {
+        return JNI_FALSE;
+    }
+    const jsize input_length = env->GetArrayLength(descriptors_json);
+    constexpr jsize kMaxInput = 1024 * 1024;
+    if (input_length <= 0 || input_length > kMaxInput) return JNI_FALSE;
+
+    const char* candidate_chars = env->GetStringUTFChars(candidate_id, nullptr);
+    if (candidate_chars == nullptr) return JNI_FALSE;
+    const char* dependency_chars = env->GetStringUTFChars(dependency_id, nullptr);
+    if (dependency_chars == nullptr) {
+        env->ReleaseStringUTFChars(candidate_id, candidate_chars);
+        return JNI_FALSE;
+    }
+
+    jboolean result = JNI_FALSE;
+    try {
+        std::vector<std::uint8_t> input(static_cast<std::size_t>(input_length));
+        env->GetByteArrayRegion(descriptors_json, 0, input_length,
+                                reinterpret_cast<jbyte*>(input.data()));
+        if (!env->ExceptionCheck()) {
+            const auto candidate_length = std::char_traits<char>::length(candidate_chars);
+            const auto dependency_length = std::char_traits<char>::length(dependency_chars);
+            const std::uint8_t resolved = minefade_mod_has_dependency_v1(
+                    input.data(), input.size(),
+                    reinterpret_cast<const std::uint8_t*>(candidate_chars), candidate_length,
+                    reinterpret_cast<const std::uint8_t*>(dependency_chars), dependency_length);
+            result = resolved == 1 ? JNI_TRUE : JNI_FALSE;
+        } else {
+            env->ExceptionClear();
+        }
+    } catch (...) {
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        result = JNI_FALSE;
+    }
+
+    env->ReleaseStringUTFChars(candidate_id, candidate_chars);
+    env->ReleaseStringUTFChars(dependency_id, dependency_chars);
+    return result;
+}
