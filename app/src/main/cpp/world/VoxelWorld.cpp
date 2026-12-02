@@ -1,4 +1,5 @@
 #include "VoxelWorld.h"
+#include "minefade_core.h"
 #include "../mods/ModContentRegistry.h"
 
 #include <algorithm>
@@ -384,6 +385,11 @@ float VoxelWorld::FractalNoise2D(float x,float z,int octaves,float persistence,f
 }
 
 VoxelWorld::Biome VoxelWorld::GetBiome(int x,int z) const {
+    MfTerrainColumn rustSample{};
+    if (minefade_terrain_sample_column(seed_, x, z, flatWorld_ ? 1u : 0u, &rustSample) != 0u &&
+        rustSample.biome <= static_cast<std::uint8_t>(Biome::StonyPeaks)) {
+        return static_cast<Biome>(rustSample.biome);
+    }
     if (flatWorld_) return Biome::Plains;
     // Climate, erosion and continentalness are sampled at independent scales.
     // Broad fields define biome provinces; ridged and detail fields only modify
@@ -423,6 +429,10 @@ VoxelWorld::Biome VoxelWorld::GetBiome(int x,int z) const {
 }
 
 int VoxelWorld::TerrainHeight(int x,int z) const {
+    MfTerrainColumn rustSample{};
+    if (minefade_terrain_sample_column(seed_, x, z, flatWorld_ ? 1u : 0u, &rustSample) != 0u) {
+        return rustSample.height;
+    }
     if (flatWorld_) return 3;
     const float fx=static_cast<float>(x),fz=static_cast<float>(z);
     const float continental=FractalNoise2D(fx*0.0019f+901.0f,fz*0.0019f+401.0f,4,0.56f,2.0f);
@@ -468,15 +478,32 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         }
         return chunk;
     }
+
+    // One Rust FFI call prepares all 256 terrain columns and the vertical noise
+    // fields needed for caves and ores. This replaces repeated C++ noise calls
+    // in the hot voxel loop and keeps sampling continuous across chunk borders.
+    std::array<MfTerrainColumn, MINEFADE_TERRAIN_COLUMN_COUNT> terrainColumns{};
+    std::vector<MfTerrainNoiseColumn> terrainNoise(MINEFADE_TERRAIN_COLUMN_COUNT);
+    const bool rustTerrainReady = minefade_terrain_generate_chunk(
+        seed_, chunkX, chunkZ, 0u,
+        terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
+        terrainNoise.data(), static_cast<std::uint32_t>(terrainNoise.size())) != 0u;
+
     for(int z=0;z<kChunkSize;++z)for(int x=0;x<kChunkSize;++x) {
         const int wx=chunkX*kChunkSize+x,wz=chunkZ*kChunkSize+z;
-        const Biome biome=GetBiome(wx,wz); const int height=TerrainHeight(wx,wz);
-        const float climateTemperature = FractalNoise2D(
-            static_cast<float>(wx) * 0.0028f + 217.0f,
-            static_cast<float>(wz) * 0.0028f - 71.0f, 3, 0.52f, 2.0f);
-        const float climateHumidity = FractalNoise2D(
-            static_cast<float>(wx) * 0.0042f - 493.0f,
-            static_cast<float>(wz) * 0.0042f + 119.0f, 3, 0.54f, 2.0f);
+        const std::size_t columnIndex = static_cast<std::size_t>(z * kChunkSize + x);
+        const MfTerrainColumn& terrainColumn = terrainColumns[columnIndex];
+        const Biome biome = rustTerrainReady &&
+            terrainColumn.biome <= static_cast<std::uint8_t>(Biome::StonyPeaks)
+            ? static_cast<Biome>(terrainColumn.biome) : GetBiome(wx, wz);
+        const int height = rustTerrainReady ? terrainColumn.height : TerrainHeight(wx, wz);
+        const float climateTemperature = rustTerrainReady ? terrainColumn.temperature :
+            FractalNoise2D(static_cast<float>(wx) * 0.0028f + 217.0f,
+                           static_cast<float>(wz) * 0.0028f - 71.0f, 3, 0.52f, 2.0f);
+        const float climateHumidity = rustTerrainReady ? terrainColumn.humidity :
+            FractalNoise2D(static_cast<float>(wx) * 0.0042f - 493.0f,
+                           static_cast<float>(wz) * 0.0042f + 119.0f, 3, 0.54f, 2.0f);
+        const MfTerrainNoiseColumn& columnNoise = terrainNoise[columnIndex];
         const ModBiomeDefinition* customBiome =
             FindModBiomeForClimate(climateTemperature, climateHumidity);
         for(int y=0;y<=height;++y) {
@@ -499,19 +526,24 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
                 // Two differently scaled cave fields make winding chambers and
                 // connecting passages. The vertical term opens larger caverns
                 // deeper underground while preserving a solid surface roof.
-                const float caveA=Noise2D(static_cast<float>(wx)*0.086f+static_cast<float>(y)*0.029f,
-                                           static_cast<float>(wz)*0.086f-static_cast<float>(y)*0.033f);
-                const float caveB=Noise2D(static_cast<float>(wx)*0.047f-static_cast<float>(y)*0.018f+45.0f,
-                                           static_cast<float>(wz)*0.047f+static_cast<float>(y)*0.023f-12.0f);
-                const float caveGate=0.70f+static_cast<float>(y)*0.0007f;
-                const float cavern=Noise2D(static_cast<float>(wx)*0.031f+static_cast<float>(y)*0.014f+81.0f,
-                                           static_cast<float>(wz)*0.031f-static_cast<float>(y)*0.016f-46.0f);
+                const float fy = static_cast<float>(y);
+                const float caveA = rustTerrainReady ? columnNoise.cave_a[y] :
+                    Noise2D(static_cast<float>(wx)*0.086f+fy*0.029f,
+                            static_cast<float>(wz)*0.086f-fy*0.033f);
+                const float caveB = rustTerrainReady ? columnNoise.cave_b[y] :
+                    Noise2D(static_cast<float>(wx)*0.047f-fy*0.018f+45.0f,
+                            static_cast<float>(wz)*0.047f+fy*0.023f-12.0f);
+                const float caveGate=0.70f+fy*0.0007f;
+                const float cavern = rustTerrainReady ? columnNoise.cavern[y] :
+                    Noise2D(static_cast<float>(wx)*0.031f+fy*0.014f+81.0f,
+                            static_cast<float>(wz)*0.031f-fy*0.016f-46.0f);
                 const bool broadCavern=y>14&&y<height-10&&cavern>0.73f&&caveB>0.05f;
                 const bool windingTunnel=y>8&&y<height-6&&caveA>caveGate&&caveB>0.16f;
                 if(broadCavern||windingTunnel) {
                     block=BlockId::Air;
-                    const float caveClimate=Noise2D(static_cast<float>(wx)*0.013f+49.0f,
-                                                     static_cast<float>(wz)*0.013f-83.0f);
+                    const float caveClimate = rustTerrainReady ? columnNoise.cave_climate :
+                        Noise2D(static_cast<float>(wx)*0.013f+49.0f,
+                                static_cast<float>(wz)*0.013f-83.0f);
                     if(y<38 && biome==Biome::Jungle && caveClimate>0.68f && (Hash(seed_^static_cast<std::uint32_t>(wx*31+wz*17+y*7))%17u)==0u)
                         block=BlockId::MossyCobblestone;
                     else if(y<30 && caveClimate>0.77f && cavern>0.62f && (Hash(seed_^static_cast<std::uint32_t>(wx*13+wz*29+y*11))%29u)==0u)
@@ -519,8 +551,9 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
                     else if(y<14 && caveClimate<-0.70f && cavern>0.60f && (Hash(seed_^static_cast<std::uint32_t>(wx*19+wz*23+y*5))%31u)==0u)
                         block=BlockId::Sculk;
                 } else {
-                    const float ore=Noise2D(static_cast<float>(wx)*0.29f+static_cast<float>(y)*0.13f,
-                                            static_cast<float>(wz)*0.29f-static_cast<float>(y)*0.17f);
+                    const float ore = rustTerrainReady ? columnNoise.ore[y] :
+                        Noise2D(static_cast<float>(wx)*0.29f+fy*0.13f,
+                                static_cast<float>(wz)*0.29f-fy*0.17f);
                     if (y < 17) {
                         // The deep layer is visually and mechanically distinct.
                         if(ore>0.91f) block=BlockId::DeepslateDiamondOre;
