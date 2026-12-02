@@ -659,14 +659,19 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
     // half-structures at borders. No existing block IDs or save formats change.
     const int ruinCenterX = chunkX * kChunkSize + kChunkSize / 2;
     const int ruinCenterZ = chunkZ * kChunkSize + kChunkSize / 2;
-    const Biome ruinBiome = GetBiome(ruinCenterX, ruinCenterZ);
+    const std::size_t ruinCenterColumn = static_cast<std::size_t>(
+        (kChunkSize / 2) * kChunkSize + kChunkSize / 2);
+    const Biome ruinBiome = rustTerrainReady
+        ? static_cast<Biome>(terrainColumns[ruinCenterColumn].biome)
+        : GetBiome(ruinCenterX, ruinCenterZ);
     const bool dryLand = ruinBiome != Biome::Ocean && ruinBiome != Biome::River &&
         ruinBiome != Biome::Beach && ruinBiome != Biome::Swamp &&
         ruinBiome != Biome::MangroveSwamp;
     const std::uint32_t ruinHash = Hash(seed_ ^
         (static_cast<std::uint32_t>(chunkX) * 0x9e3779b9u) ^
         (static_cast<std::uint32_t>(chunkZ) * 0x85ebca6bu) ^ 0x5255494eu);
-    const int ruinBaseY = TerrainHeight(ruinCenterX, ruinCenterZ);
+    const int ruinBaseY = rustTerrainReady
+        ? terrainColumns[ruinCenterColumn].height : TerrainHeight(ruinCenterX, ruinCenterZ);
     if (generateStructures_ && dryLand && ruinBaseY > kSeaLevel + 2 && ruinHash % 9u == 0u &&
         ruinBaseY + 4 < kWorldHeight) {
         constexpr int kMin = 5;
@@ -682,7 +687,9 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
 
                 const int worldX = chunkX * kChunkSize + x;
                 const int worldZ = chunkZ * kChunkSize + z;
-                const int surfaceY = TerrainHeight(worldX, worldZ);
+                const std::size_t surfaceColumn = static_cast<std::size_t>(z * kChunkSize + x);
+                const int surfaceY = rustTerrainReady
+                    ? terrainColumns[surfaceColumn].height : TerrainHeight(worldX, worldZ);
                 if (surfaceY <= kSeaLevel || surfaceY + 3 >= kWorldHeight) continue;
                 const std::uint32_t wallHash = Hash(ruinHash ^
                     static_cast<std::uint32_t>(x * 31 + z * 17));
