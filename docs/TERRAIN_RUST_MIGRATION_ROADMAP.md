@@ -25,9 +25,11 @@ La selección de materiales, reglas de colocación, árboles, vegetación, ruina
 
 **Bloques de estructuras integrados:** ruinas naturales y estructuras de mods también se colocan en Rust mediante `minefade_terrain_place_structures`. C++ construye un snapshot plano de estructuras y resuelve los IDs de bloques antes de cruzar la ABI; Rust valida rangos, límites de chunk y reemplazo de bloques. Se conserva el camino C++ de respaldo.
 
-**Pendiente dentro de Fase 2:** versión de generación por mundo, compatibilidad de guardados antiguos, pruebas de continuidad entre chunks y validación de mundos con mods.
+**Metadatos de generación integrados:** el guardado `MFVOX004` persiste `generationVersion`; los formatos `MFVOX001`–`MFVOX003` siguen cargando con versión 1 por defecto. La versión actual permanece en 1 porque las migraciones conservan las reglas deterministas anteriores; los cambios futuros de worldgen deberán incrementar esa versión.
 
-- Añadir versión de generación por mundo y pruebas de continuidad/compatibilidad para guardados y mods.
+**Pendiente dentro de Fase 2:** pruebas de continuidad entre chunks, compatibilidad de estructuras/biomas de mods en mundos existentes, perfiles de rendimiento y validación Android/Mali.
+
+- Completar pruebas de continuidad entre chunks y compatibilidad de mundos con mods.
 - Pasar registros de bloques y biomas de mods mediante snapshots/ABI versionada, sin punteros a strings de vida incierta.
 - Separar etapas: base terrain, carvers, ores, surface rules, vegetation y structures.
 - Introducir estructuras con bounding boxes y ownership determinista para que los límites de chunks no corten edificios.
