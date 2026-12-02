@@ -10,8 +10,8 @@
       0.35,
       0.95
     ],
-    "surface": "minecraft:grass",
-    "filler": "minecraft:dirt"
+    "surface": "minecraft_like:granite",
+    "filler": "minecraft_like:polished_granite"
   },
   {
     "id": "minecraft_like:rocky_highlands",
@@ -38,7 +38,7 @@
       0.55,
       1
     ],
-    "surface": "minecraft:grass",
-    "filler": "minecraft:dirt"
+    "surface": "minecraft_like:mossy_brick",
+    "filler": "minecraft_like:marble"
   }
 ]
