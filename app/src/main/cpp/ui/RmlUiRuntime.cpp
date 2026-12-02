@@ -468,7 +468,7 @@ button:active { background: #a77b48; }
 #pause-panel .pause-shell {
   position: absolute; left: 50%; top: 7%; bottom: 7%; width: 92%;
   max-width: 560dp; margin-left: -46%; padding: 15dp;
-  background: #202b38f5; border: 2dp #9aabb8; border-radius: 8dp;
+  background: #202b38f5; border: 2dp #9aabb8; border-radius: 10dp;
   overflow-y: auto;
 }
 #pause-panel .pause-heading {
@@ -485,16 +485,16 @@ button:active { background: #a77b48; }
   color: #c5d1da; font-size: 10dp; margin-top: 4dp;
 }
 #pause-panel .pause-columns {
-  display: flex; flex-direction: row; gap: 12dp; padding-top: 12dp;
+  display: flex; flex-direction: column; gap: 10dp; padding-top: 12dp;
 }
 #pause-panel .pause-main-actions {
-  width: 58%; display: flex; flex-direction: column; gap: 8dp;
+  width: 100%; display: flex; flex-direction: column; gap: 8dp;
 }
 #pause-panel .pause-main-actions button {
-  width: 100%; min-height: 49dp; margin: 0dp; padding: 7dp 10dp;
+  width: 100%; min-height: 54dp; margin: 0dp; padding: 8dp 12dp;
   display: flex; flex-direction: column; align-items: flex-start;
   justify-content: center; text-align: left;
-  background: #3a4b5c; border: 2dp #879aaa; border-radius: 4dp;
+  background: #34495b; border: 2dp #879aaa; border-radius: 5dp;
   color: #ffffff;
 }
 #pause-panel .pause-main-actions button:hover {
@@ -516,7 +516,7 @@ button:active { background: #a77b48; }
   color: #d3dce3; font-size: 8dp; margin-top: 2dp;
 }
 #pause-panel .pause-side {
-  width: 42%; display: flex; flex-direction: column; gap: 8dp;
+  width: 100%; display: flex; flex-direction: column; gap: 8dp;
 }
 #pause-panel .pause-side-title {
   color: #d5e2eb; font-size: 9dp; font-weight: bold;
@@ -630,8 +630,8 @@ button:active { background: #a77b48; }
       </div>
       <div class="pause-side">
         <div class="pause-side-title">EN ESTA PARTIDA</div>
-        <div class="pause-info-card"><div class="pause-info-label">PROGRESO</div><div class="pause-info-value">Tu mundo está a salvo</div><div class="pause-info-note">Guarda antes de salir para conservar los últimos cambios</div></div>
-        <div class="pause-info-card"><div class="pause-info-label">CONTROLES</div><div class="pause-info-value">Toca para elegir</div><div class="pause-info-note">Pulsa “Volver al juego” para cerrar este menú</div></div>
+        <div class="pause-info-card"><div class="pause-info-label">PROGRESO</div><div class="pause-info-value">En pausa</div><div class="pause-info-note">El mundo se reanuda cuando vuelvas a la partida</div></div>
+        <div class="pause-info-card"><div class="pause-info-label">CONTROLES</div><div class="pause-info-value">Controles táctiles</div><div class="pause-info-note">Los botones mantienen sus acciones y áreas táctiles amplias</div></div>
         <div class="pause-footer">MINEFADE · AVENTURA A TU RITMO</div>
       </div>
     </div>
