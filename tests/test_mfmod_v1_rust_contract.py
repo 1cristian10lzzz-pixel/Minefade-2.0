@@ -35,4 +35,5 @@ def test_java_mod_manager_delegates_dependency_validation_to_rust():
     depends = manager[manager.index("private boolean dependsOn"):manager.index("public synchronized String dependencyReport")]
     assert "NativeBridge.nativeModDependsOn" in depends
     assert "VersionReq" not in method
-    assert "topological" in method.lower() or "deterministic" in method.lower()
+    registry = (ROOT / "rust-core/src/mod_registry.rs").read_text(encoding="utf-8")
+    assert "resolve_load_order" in registry and "ciclo" in registry
