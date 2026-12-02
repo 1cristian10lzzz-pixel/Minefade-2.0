@@ -11,6 +11,8 @@ ACTIVITY = (JAVA / "MainActivity.java").read_text(encoding="utf-8")
 RML = (CPP / "ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
 RML_GL = (CPP / "ui/RmlUiOpenGLES.cpp").read_text(encoding="utf-8")
 ENGINE = (CPP / "engine/Engine.cpp").read_text(encoding="utf-8")
+RUST_CORE = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
+RUST_ABI = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
 RENDERER = (CPP / "render/WorldMeshRenderer.cpp").read_text(encoding="utf-8")
 FIRST_PERSON = (CPP / "render/FirstPersonRenderer.cpp").read_text(encoding="utf-8")
 FIRST_PERSON_H = (CPP / "render/FirstPersonRenderer.h").read_text(encoding="utf-8")
@@ -350,7 +352,11 @@ def test_inventory_supports_full_slot_move_merge_split_and_drop_actions():
     assert "SplitStack(std::size_t source, std::size_t destination)" in player_header
     assert "RemoveFromSlot(std::size_t slot" in player_header
     assert "SlotItemMaxDurability(source) > 0u" in player_source
-    assert "std::swap(toolDurability[source], toolDurability[destination])" in player_source
+    assert "minefade_inventory_move_or_merge(" in player_source
+    assert "minefade_inventory_split_stack(" in player_source
+    assert "minefade_inventory_move_or_merge" in RUST_ABI and "minefade_inventory_move_or_merge(" in RUST_CORE
+    assert "minefade_inventory_split_stack" in RUST_ABI and "minefade_inventory_split_stack(" in RUST_CORE
+    assert "wear.swap(src, dst)" in RUST_CORE
     assert 'id="inventory-split"' in runtime and 'id="inventory-drop"' in runtime
     assert 'AttachAction("inventory-split", "inventory-split")' in runtime
     assert 'AttachAction("inventory-drop", "inventory-drop")' in runtime
