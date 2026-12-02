@@ -229,3 +229,59 @@ mod extra_tests {
         assert!(resolve_load_order(&input).unwrap_err().contains("1 MiB"));
     }
 }
+
+
+/// Returns whether a package declares a direct dependency on another package.
+pub fn has_direct_dependency(json: &[u8], candidate_id: &str, dependency_id: &str) -> Result<bool, String> {
+    if json.is_empty() || json.len() > MAX_INPUT
+        || !valid_id(candidate_id) || !valid_id(dependency_id) {
+        return Err("Consulta de dependencia inválida.".into());
+    }
+    let packages: Vec<Package> = serde_json::from_slice(json)
+        .map_err(|error| format!("Lista de mods inválida: {error}"))?;
+    let candidate = packages.iter().find(|package| package.id == candidate_id)
+        .ok_or_else(|| format!("No se encontró el mod {candidate_id}."))?;
+    Ok(candidate.dependencies.iter().any(|item| item.id == dependency_id))
+}
+
+/// C ABI: 1 = dependency exists; 0 = no dependency; 2 = invalid query.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_mod_has_dependency_v1(
+    input: *const u8,
+    input_length: usize,
+    candidate_id: *const u8,
+    candidate_length: usize,
+    dependency_id: *const u8,
+    dependency_length: usize,
+) -> u8 {
+    if input.is_null() || candidate_id.is_null() || dependency_id.is_null()
+        || candidate_length == 0 || dependency_length == 0
+        || candidate_length > 64 || dependency_length > 64 {
+        return 2;
+    }
+    let input_bytes = unsafe { std::slice::from_raw_parts(input, input_length) };
+    let candidate_bytes = unsafe { std::slice::from_raw_parts(candidate_id, candidate_length) };
+    let dependency_bytes = unsafe { std::slice::from_raw_parts(dependency_id, dependency_length) };
+    let candidate = match std::str::from_utf8(candidate_bytes) { Ok(value) => value, Err(_) => return 2 };
+    let dependency = match std::str::from_utf8(dependency_bytes) { Ok(value) => value, Err(_) => return 2 };
+    match has_direct_dependency(input_bytes, candidate, dependency) {
+        Ok(true) => 1,
+        Ok(false) => 0,
+        Err(_) => 2,
+    }
+}
+
+#[cfg(test)]
+mod dependency_query_tests {
+    use super::*;
+
+    #[test]
+    fn direct_dependency_query_matches_manifest_edges() {
+        let input = br#"[
+          {"id":"addon","version":"1.0.0","dependencies":[{"id":"base","version":"^1.0.0"}]},
+          {"id":"base","version":"1.2.0"}
+        ]"#;
+        assert!(has_direct_dependency(input, "addon", "base").unwrap());
+        assert!(!has_direct_dependency(input, "addon", "other").unwrap());
+    }
+}
