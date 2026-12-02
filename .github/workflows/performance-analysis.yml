@@ -1,0 +1,87 @@
+name: Minefade performance and code analysis
+
+on:
+  pull_request:
+    branches: ["**"]
+  push:
+    branches:
+      - main
+      - phase1-minefade-1.0-rust-core
+      - maintenance/audit-docs-and-tooling
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  rust-coverage-and-dependencies:
+    name: Rust coverage and dependency hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install LLVM coverage support
+        run: |
+          rustup component add llvm-tools-preview
+          cargo install --locked cargo-llvm-cov
+          cargo install --locked cargo-machete
+
+      - name: Detect unused Rust dependencies
+        continue-on-error: true
+        run: cargo machete rust-core
+
+      - name: Generate Rust source coverage
+        run: cargo llvm-cov --manifest-path rust-core/Cargo.toml --lcov --output-path rust-coverage.lcov
+
+      - name: Upload Rust coverage report
+        uses: actions/upload-artifact@v7
+        with:
+          name: minefade-rust-coverage-${{ github.run_number }}
+          path: rust-coverage.lcov
+          if-no-files-found: error
+          retention-days: 30
+
+  cpp-static-analysis:
+    name: C++ static analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install Cppcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes cppcheck
+          cppcheck --version
+
+      - name: Analyze Minefade native engine
+        shell: bash
+        run: |
+          cppcheck \
+            --enable=warning,performance,portability \
+            --inline-suppr \
+            --suppress=missingIncludeSystem \
+            --error-exitcode=0 \
+            --xml --xml-version=2 \
+            app/src/main/cpp 2> cppcheck-report.xml
+
+      - name: Upload Cppcheck report
+        uses: actions/upload-artifact@v7
+        with:
+          name: minefade-cppcheck-${{ github.run_number }}
+          path: cppcheck-report.xml
+          if-no-files-found: error
+          retention-days: 30

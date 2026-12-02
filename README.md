@@ -1,114 +1,95 @@
 # Minefade 1.0
 
-**Nueva línea de versión:** Minefade 1.0.0 · versionCode 38. Esta rama prepara el reinicio de versionado; no se considera release hasta que el CI compile el APK y se completen las pruebas físicas.
+**Versión de desarrollo:** `1.0.0` · Android `versionCode 38`  
+**Plataforma:** Android · **ABI:** ARM64 y ARMv7  
+**Estado:** desarrollo activo. Una compilación CI no se considera estable hasta superar las pruebas de instalación, renderizado, controles y guardado en dispositivos físicos.
 
-Juego voxel nativo para Android. Este es el repositorio principal de desarrollo.
+Minefade es un juego voxel nativo para Android. Este repositorio contiene el motor, la aplicación, los recursos, el sistema de mods, herramientas de validación y pruebas.
 
-> **Estado:** fuente y recursos importados; el APK se compila ahora en GitHub Actions. Ninguna compilación se considera Release estable hasta superar las pruebas en Android real.
+## Navegación
 
-## Descargar el APK
+- [Estado y auditoría del repositorio](docs/REPOSITORY_AUDIT_2026-12-02.md)
+- [Plan de tres fases para Minefade 1.0](docs/PHASES_MINEFADE_1_0.md)
+- [Versionado de juego y mods](docs/RELEASE_VERSIONING_1_0.md)
+- [Especificación MFMod v1](docs/MFMOD_V1_SPEC.md)
+- [Arquitectura del motor](docs/ENGINE_ARCHITECTURE.md)
+- [Construir y descargar APK](docs/ANDROID_BUILD_AND_RELEASE.md)
+- [Auditoría del renderizador](docs/MINEFADE_2_4_5_RENDERER_AUDIT.md)
+- [Herramientas de desarrollo](docs/DEVELOPER_TOOLCHAIN.md)
+- [Registro de cambios](CHANGELOG.md)
 
-Cada cambio enviado a `main` inicia una compilación remota. Para descargarla desde el teléfono:
+## Descargar y probar el APK
 
-1. Abre [Actions](https://github.com/1cristian10lzzz-pixel/Minefade-2.0/actions).
-2. Selecciona la ejecución más reciente **Minefade Android APK**.
-3. Descarga el artefacto `Minefade-2.0-APK-...` al final de la página.
+Cada push y pull request dirigido a `main` ejecuta las pruebas y compila un APK de depuración cuando todas pasan.
 
-Los tags `v*` generan un borrador de prerelease con el APK y su SHA-256. Se publica como estable solo después de probar instalación, mundos y controles en un teléfono.
+1. Abre [GitHub Actions](https://github.com/1cristian10lzzz-pixel/Minefade-2.0/actions).
+2. Selecciona una ejecución completada correctamente.
+3. Descarga el artefacto `Minefade-2.0-APK-...`.
+4. Comprueba el archivo `SHA256SUMS.txt` incluido en el artefacto.
 
-## Plan de estabilización de Minefade 1.0
-
-Hoja de ruta de tres fases para la línea 1.0: [plan Minefade 1.0](docs/PHASES_MINEFADE_1_0.md). La Fase 1 establece contratos, versionado y seguridad; la Fase 2 aborda renderer, persistencia y rendimiento; la Fase 3 completa mundo, jugabilidad, contenido y LAN.
-
-Revisión técnica del renderizador voxel y correcciones de geometría de la versión 2.4.5: [auditoría del renderizador](docs/MINEFADE_2_4_5_RENDERER_AUDIT.md).
+Los tags `v*` generan un APK release firmado y un borrador de prerelease. La firma requiere los cuatro secretos documentados en la guía de compilación. No publiques una release como estable hasta probar instalación limpia, actualización sobre una instalación anterior, carga/guardado de mundos y controles en Android físico.
 
 ## Arquitectura
 
-- Android / Java: ciclo de vida, permisos, SAF, superficie y adaptadores de plataforma.
-- C++20: adaptadores OpenGL ES 3, RmlUi y puentes nativos que todavía requieren esas APIs.
-- Rust: núcleo portable de simulación, validación MFMod v1 y subsistemas que se migran por fases.
-- RmlUi 6.3 y FreeType 2.13.3.
-- El formato activo de mods objetivo es MFMod v1; los formatos antiguos quedan en modo de importación/migración, no como runtimes paralelos.
-- Chunks como unidades de almacenamiento y lotes GPU; greedy meshing, culling por frustum y LOD opcional por distancia. El LOD solo reduce vegetación/objetos decorativos pequeños; conserva la geometría voxel de terreno, cuevas, estructuras y fluidos.
+| Capa | Responsabilidad |
+|---|---|
+| Android / Java | Actividad, ciclo de vida, entrada táctil, almacenamiento, importación y servicios Android |
+| C++20 | Motor nativo, OpenGL ES 3, RmlUi, adaptadores de plataforma y puente JNI |
+| Rust | Simulación portable, animación y validación/ordenación de dependencias MFMod v1 |
+| CMake + NDK | Compilación nativa para las ABI Android |
+| Gradle | Empaquetado, versionado y firma APK |
 
-## Actualización técnica 2.2.4 — recuperación de fluidos LOD2
-- El LOD lejano usa alturas separadas de terreno y fluidos y vuelve a construir las superficies de agua/lava.
-- Se añade una prueba nativa para un bloque de agua en LOD2.
-- La firma persistente de distribución sigue siendo necesaria para una actualización in-place.
+La migración a Rust es incremental: no se reemplazan APIs Android ni llamadas OpenGL que necesitan sus adaptadores nativos. La frontera entre Rust y C++ se mantiene mediante una ABI C versionada y estructuras `#[repr(C)]`.
 
-## Actualización técnica 2.2.4 — creación, LAN y avatar
-- Creación de mundo organizada en pestañas General, Avanzado y Trucos, conectadas al nombre, modo, semilla, cofre y comandos que el juego persiste.
-- Multijugador local: módulos Crear/Unirse junto a Salir y buscador que filtra sesiones NSD descubiertas por nombre/anfitrión.
-- Editor de avatar con acciones Aleatorio y Restablecer, miniaturas más legibles y el mismo modelo 3D interactivo.
-- La búsqueda es solo para partidas LAN descubiertas; no hay aún un backend de servidores públicos.
+## Sistemas incluidos
 
-## Actualización técnica 2.2.3 — renderer voxel y carga de terreno
+- Mundo voxel, generación por chunks y persistencia con migraciones de formato.
+- Renderizador GLES3, greedy meshing, culling, buffers GPU incrementales y LOD opcional.
+- Entidades, modelos y animaciones.
+- HUD, menús, controles táctiles, inventario y fabricación.
+- Modificación de contenido y perfiles de shader con validación.
+- Multijugador local experimental mediante descubrimiento LAN.
+- Herramientas para catálogos, modelos, mods y shaders.
 
-- La oclusión de bloques ahora respeta formas parciales: una losa, escalera o valla ya no oculta una cara completa del cubo vecino.
-- La malla de cada chunk del camino móvil se compila en segundo plano a partir de una copia inmutable; solo se publica si la revisión del terreno no ha cambiado.
-- Las nuevas mallas GPU se cargan en buffers temporales y se intercambian juntas tras validar las capas opaca y transparente. Un fallo de subida mantiene la versión visible anterior.
-- Se conserva la vegetación en el LOD cercano y se corrige el caso de chunks que contienen solo geometría transparente.
-- Se incorporan pruebas de regresión para oclusión parcial y meshing asíncrono.
+La presencia de un sistema en el código no significa que esté terminado ni validado en todos los dispositivos. Consulta las auditorías y los resultados CI antes de considerar una función estable.
 
-**Versión Android:** versionCode 27 / versionName 2.2.3. La compilación CI y las pruebas físicas siguen siendo obligatorias antes de declarar una Release estable.
+## Versionado
 
-## Actualización técnica 2.2.2 — interfaz, controles y fabricación
-- Se corrige el error Android de descubrimiento NSD leyendo los atributos TXT desde sus bytes y validando sus valores.
-- La fabricación ahora es transaccional: ingredientes y resultado se confirman juntos, sin pérdidas por fallos parciales.
-- Se amplía el recetario con objetos de supervivencia, construcción y mecanismos.
-- Se compacta la barra rápida, se mejora el contraste y se amplían los paneles táctiles de inventario y fabricación.
-- Se corrige el texto para mostrar las 36 casillas reales y se refleja el botón de ataque para el perfil zurdo.
+- Versión del juego: `1.0.0` con SemVer.
+- `versionCode` Android es un entero monotónico e independiente del nombre visible.
+- Formato canónico de mods: `MFMod v1`.
+- Formato de guardado del mundo, ABI nativa, API de mods y versión de la aplicación son contratos separados.
+- Las migraciones deben ser explícitas, probadas y no destructivas. No se cambia el formato de mundos sin respaldo y pruebas de compatibilidad.
 
-## Actualización técnica 2.2 — sistema MFMod ampliado
+## Compilación local
 
-- Se amplía el formato de mods de datos para controlar movimiento agachado, velocidad y radios de IA de criaturas, aparición periódica limitada de fauna, límites de población, minería y objetos soltados.
-- El importador Android, el motor C++ y el validador Python comparten claves y límites; los paquetes antiguos siguen siendo válidos.
-- Se incorpora el ejemplo Minefade Aventura Plus en examples/; no se instala ni se activa automáticamente.
-- Perfil mejorado: `examples/Minefade_Aventura_Plus_Extendido_2_0.mfmod`, con más fauna y aparición ambiental limitada, ajustes de IA, movimiento, minería y objetos. El perfil se importa manualmente y comienza desactivado.
-- Las nuevas opciones necesitan el APK 2.2.0; un APK 2.1.0 no las reconoce.
+Requisitos: JDK 17, Android SDK 36, NDK `28.2.13676358`, CMake `3.22.1`, Rust stable con los targets Android y Python 3 con pytest.
 
-## Actualización técnica 2.1
+```bash
+python3 -m pip install pytest
+python3 tools/generate_audio.py
+python3 tools/generate_block_catalog.py
+python3 tools/mfmodelc.py
+python3 -m pytest -q tests
+bash tests/run-world-tests.sh
+gradle --no-daemon :app:assembleDebug
+```
 
-- Subida de mallas GPU limitada y priorizada por cercanía a la cámara.
-- Restablecimiento del estado OpenGL de superficie antes de limpiar cada frame.
-- Diagnóstico del HUD con chunks pendientes y recursos GPU residentes/pendientes.
-- GitHub Actions valida los pull requests y no crea commits automáticos de recursos.
-
-**Versión Android:** versionCode 28 / versionName 2.2.4. Es una compilación de validación hasta probarla en dispositivos Android reales.
-
-## Sistemas presentes
-
-Menú Android, HUD táctil, personalización del avatar, inventario, mundos separados, modos supervivencia/creativo/aventura, comandos, fauna, mods de datos, shaders y prototipo LAN NSD/TCP.
-
-## Compatibilidad de mundos
-
-El cargador reconoce `MFVOX001`, `MFVOX002` y `MFVOX003`; la escritura actual produce `MFVOX003`. No cambiar formatos ni IDs de bloque sin migración versionada y pruebas.
-
-## Estado del renderer
-
-La caché por chunk y buffers GPU incrementales siguen siendo la base. La compilación de un chunk del camino móvil ahora usa snapshots y un trabajador en segundo plano, con validación de revisión y publicación segura; el upload GPU conserva la malla anterior hasta tener listas ambas capas. El LOD de 2.4.6 usa tres anillos y se puede desactivar en Ajustes → Vídeo. No usa heightfields ni sustituye volúmenes por columnas. Véase [la auditoría técnica](docs/MINEFADE_2_4_5_RENDERER_AUDIT.md) y [el plan técnico](docs/RENDERER_UPGRADE_PLAN_2_0.md).
+Para una release firmada, configura la clave persistente mediante variables de entorno y secretos de Actions; nunca añadas keystores, contraseñas ni claves privadas al repositorio.
 
 ## Organización
 
-- `app/` — app Android, C++, recursos.
-- `rust-core/` — núcleo Rust.
-- `tests/` — pruebas.
-- `tools/` — herramientas de catálogo/mods/shaders.
-- `docs/` — arquitectura y validación.
+- `app/` — aplicación Android, código Java, C++ y recursos.
+- `rust-core/` — núcleo Rust y cabecera ABI C.
+- `tests/` — pruebas Python, Rust y C++.
+- `tools/` — generadores y validadores.
+- `docs/` — arquitectura, formatos, auditorías y guías.
+- `.github/workflows/` — automatización CI y generación de APK.
 
-## Historial y seguridad
+## Seguridad y compatibilidad
 
-- La base se importó desde el commit `562761841115903523126e5f8bd4db001f2fc061` del repositorio anterior.
-- El repositorio anterior permanece intacto.
-- No se almacenan contraseñas ni claves privadas de firma en Git.
-
-
-## Versionado y formato de mods 1.0
-
-- Versión del juego: `1.0.0` (SemVer); versionCode Android monotónico e independiente.
-- Formato de mods: `MFMod v1`, un solo `.mfmod` ZIP canónico y un validador Rust central.
-- API de mods, versión del motor y formato de mundos son contratos independientes.
-- La compatibilidad de los mundos existentes se conserva mediante migraciones explícitas; no se cambia el formato de guardado sin pruebas y backup.
-- El validador Rust ya está expuesto por JNI en esta rama, pero la conexión del importador SAF y la retirada completa de los cargadores heredados siguen pendientes.
-
-Documentos: [plan de tres fases](docs/PHASES_MINEFADE_1_0.md), [versionado](docs/RELEASE_VERSIONING_1_0.md) y [MFMod v1](docs/MFMOD_V1_SPEC.md).
+- No almacenar secretos de firma en Git.
+- Validar entradas de mods, rutas, tamaños, hashes y dependencias antes de instalar.
+- Instalar mods nuevos desactivados y conservar rollback ante errores.
+- Mantener compatibilidad de mundos mediante migraciones versionadas.
+- No ejecutar código nativo o bytecode arbitrario desde paquetes de mods.
