@@ -104,4 +104,4 @@ IDs minúsculos estables, SemVer para cada mod, rangos separados de motor/API, g
 
 ## Implementación actual de esta rama
 
-Rust valida ZIP, manifiesto, SemVer, rutas, límites, symlinks, ejecutables, índice y SHA-256; también resuelve dependencias, conflictos, ciclos y orden de carga determinista. JNI expone ambas funciones a Java. La integración del selector SAF, instalación transaccional, lista/activación, dependencias en runtime, lockfile, importador de formatos antiguos y eliminación de loaders v1/v2/v3 siguen pendientes.
+Rust valida ZIP, manifiesto, SemVer, rutas, límites, symlinks, ejecutables, índice y SHA-256; también resuelve dependencias, conflictos, ciclos y orden de carga determinista. JNI expone ambas funciones a Java. La integración del selector SAF y la instalación transaccional, la carga del orden resuelto en el registry nativo, lockfile por mundo, importador de formatos antiguos y eliminación de loaders v1/v2/v3 siguen pendientes.
