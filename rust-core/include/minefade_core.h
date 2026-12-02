@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-#define MINEFADE_CORE_ABI_VERSION 2u
+#define MINEFADE_CORE_ABI_VERSION 3u
 
 typedef struct MfPlayerState {
     float x, y, z;
@@ -58,6 +58,34 @@ typedef struct MfEnvironmentState {
     float time_of_day;
     float daylight;
 } MfEnvironmentState;
+
+#define MINEFADE_TERRAIN_CHUNK_SIZE 16u
+#define MINEFADE_TERRAIN_WORLD_HEIGHT 96u
+#define MINEFADE_TERRAIN_COLUMN_COUNT 256u
+
+typedef struct MfTerrainColumn {
+    uint8_t biome;
+    uint8_t reserved[3];
+    int32_t height;
+    float temperature;
+    float humidity;
+} MfTerrainColumn;
+
+typedef struct MfTerrainNoiseColumn {
+    float cave_a[MINEFADE_TERRAIN_WORLD_HEIGHT];
+    float cave_b[MINEFADE_TERRAIN_WORLD_HEIGHT];
+    float cavern[MINEFADE_TERRAIN_WORLD_HEIGHT];
+    float ore[MINEFADE_TERRAIN_WORLD_HEIGHT];
+    float cave_climate;
+} MfTerrainNoiseColumn;
+
+uint8_t minefade_terrain_sample_column(
+    uint32_t seed, int32_t world_x, int32_t world_z,
+    uint8_t flat_world, MfTerrainColumn* output);
+uint8_t minefade_terrain_generate_chunk(
+    uint32_t seed, int32_t chunk_x, int32_t chunk_z, uint8_t flat_world,
+    MfTerrainColumn* columns, uint32_t column_capacity,
+    MfTerrainNoiseColumn* noise_columns, uint32_t noise_capacity);
 
 typedef struct MfDroppedItemState {
     float x, y, z;
