@@ -8,6 +8,45 @@ mod terrain;
 mod mod_package;
 mod mod_registry;
 
+mod render;
+mod lan;
+
+#[no_mangle]
+pub unsafe extern "C" fn minefade_render_aabb_visible(
+    bounds: *const f32, planes: *const f32, frustum_valid: u8, margin: f32,
+) -> u8 {
+    unsafe { render::render_aabb_visible_ffi(bounds, planes, frustum_valid, margin) }
+}
+
+#[no_mangle]
+pub extern "C" fn minefade_lan_validate_state(
+    id: i32, x: f32, y: f32, z: f32, yaw: f32, move_x: f32, move_y: f32,
+) -> u8 {
+    lan::validate_player_state(id, lan::PlayerState { x, y, z, yaw, move_x, move_y }) as u8
+}
+
+#[no_mangle]
+pub extern "C" fn minefade_lan_validate_block(x: i32, y: i32, z: i32, block_id: i32) -> u8 {
+    lan::validate_block_edit(x, y, z, block_id) as u8
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn minefade_lan_interpolate(
+    a: *const f32, b: *const f32, alpha: f32, output: *mut f32,
+) {
+    if a.is_null() || b.is_null() || output.is_null() { return; }
+    let av = unsafe { core::slice::from_raw_parts(a, 6) };
+    let bv = unsafe { core::slice::from_raw_parts(b, 6) };
+    let result = lan::interpolate(
+        lan::PlayerState { x: av[0], y: av[1], z: av[2], yaw: av[3], move_x: av[4], move_y: av[5] },
+        lan::PlayerState { x: bv[0], y: bv[1], z: bv[2], yaw: bv[3], move_x: bv[4], move_y: bv[5] },
+        alpha,
+    );
+    let values = [result.x, result.y, result.z, result.yaw, result.move_x, result.move_y];
+    unsafe { core::ptr::copy_nonoverlapping(values.as_ptr(), output, values.len()) };
+}
+
+
 use core::ffi::c_void;
 use core::f32::consts::PI;
 
