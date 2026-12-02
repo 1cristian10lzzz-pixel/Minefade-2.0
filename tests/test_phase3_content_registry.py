@@ -3,6 +3,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_native_content_registry_uses_rust_dependency_order():
+    registry = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
+    assert '#include "minefade_core.h"' in registry
+    assert "minefade_mod_resolve_v1" in registry
+    assert "packages = std::move(orderedPackages)" in registry
+    assert "Rust resolver has already validated full SemVer requirements" in registry
+
+
 def test_phase3_rust_content_registry_is_exposed_through_native_abi():
     core = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
     registry = (ROOT / "rust-core/src/mod_content.rs").read_text(encoding="utf-8")
