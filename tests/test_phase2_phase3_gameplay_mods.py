@@ -9,6 +9,8 @@ ENGINE = (CPP / "engine/Engine.cpp").read_text(encoding="utf-8")
 ENGINE_H = (CPP / "engine/Engine.h").read_text(encoding="utf-8")
 PLAYER = (CPP / "game/Player.cpp").read_text(encoding="utf-8")
 PLAYER_H = (CPP / "game/Player.h").read_text(encoding="utf-8")
+RUST = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
+RUST_ABI = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
 RML = (CPP / "ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
 MODS = (JAVA / "ModManager.java").read_text(encoding="utf-8")
 MOD_REGISTRY = (CPP / "mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
@@ -125,7 +127,13 @@ def test_tool_durability_moves_with_inventory_slots_and_has_visual_bars():
     # Slot swaps now live in Inventory so stack merge/split and durability
     # preservation share one transaction-safe implementation.
     assert "inventory_.MoveOrMergeSlot(source, slot)" in ENGINE
-    assert "std::swap(toolDurability[source], toolDurability[destination])" in PLAYER
+    assert "minefade_inventory_move_or_merge(" in PLAYER
+    assert "minefade_inventory_split_stack(" in PLAYER
+    assert "minefade_inventory_move_or_merge" in RUST_ABI
+    assert "minefade_inventory_split_stack" in RUST_ABI
+    assert "minefade_inventory_move_or_merge(" in RUST
+    assert "minefade_inventory_split_stack(" in RUST
+    assert "inventory_move_merge_split_and_durability_are_transactional" in RUST
     assert "MoveOrMergeSlot(std::size_t source, std::size_t destination)" in PLAYER_H
     assert "SlotItemMaxDurability(std::size_t slot) const" in PLAYER_H
     assert "SlotItemDurability(std::size_t slot) const" in PLAYER_H

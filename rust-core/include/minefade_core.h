@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-#define MINEFADE_CORE_ABI_VERSION 2u
+#define MINEFADE_CORE_ABI_VERSION 4u
 
 typedef struct MfPlayerState {
     float x, y, z;
@@ -59,6 +59,69 @@ typedef struct MfEnvironmentState {
     float daylight;
 } MfEnvironmentState;
 
+#define MINEFADE_TERRAIN_CHUNK_SIZE 16u
+#define MINEFADE_TERRAIN_WORLD_HEIGHT 96u
+#define MINEFADE_TERRAIN_COLUMN_COUNT 256u
+
+typedef struct MfTerrainColumn {
+    uint8_t biome;
+    uint8_t reserved[3];
+    int32_t height;
+    float temperature;
+    float humidity;
+} MfTerrainColumn;
+
+typedef struct MfTerrainNoiseColumn {
+    float cave_a[MINEFADE_TERRAIN_WORLD_HEIGHT];
+    float cave_b[MINEFADE_TERRAIN_WORLD_HEIGHT];
+    float cavern[MINEFADE_TERRAIN_WORLD_HEIGHT];
+    float ore[MINEFADE_TERRAIN_WORLD_HEIGHT];
+    float cave_climate;
+} MfTerrainNoiseColumn;
+
+typedef struct MfTerrainStructureDefinition {
+    uint32_t structure_hash;
+    float chance;
+    uint32_t first_block;
+    uint32_t block_count;
+    uint8_t replace_existing;
+    uint8_t reserved[3];
+} MfTerrainStructureDefinition;
+
+typedef struct MfTerrainStructureBlock {
+    int16_t x;
+    int16_t y;
+    int16_t z;
+    uint16_t block_id;
+} MfTerrainStructureBlock;
+
+uint8_t minefade_terrain_sample_column(
+    uint32_t seed, int32_t world_x, int32_t world_z,
+    uint8_t flat_world, MfTerrainColumn* output);
+uint8_t minefade_terrain_generate_chunk(
+    uint32_t seed, int32_t chunk_x, int32_t chunk_z, uint8_t flat_world,
+    MfTerrainColumn* columns, uint32_t column_capacity,
+    MfTerrainNoiseColumn* noise_columns, uint32_t noise_capacity);
+
+uint8_t minefade_terrain_build_chunk(
+    uint32_t seed, int32_t chunk_x, int32_t chunk_z,
+    const MfTerrainColumn* columns, uint32_t column_capacity,
+    const MfTerrainNoiseColumn* noise_columns, uint32_t noise_capacity,
+    const uint16_t* custom_surface_blocks, const uint16_t* custom_filler_blocks,
+    uint32_t custom_capacity, uint16_t* output_blocks, uint32_t output_capacity);
+
+uint8_t minefade_terrain_place_vegetation(
+    uint32_t seed, int32_t chunk_x, int32_t chunk_z,
+    const MfTerrainColumn* columns, uint32_t column_capacity,
+    uint16_t* output_blocks, uint32_t output_capacity);
+
+uint8_t minefade_terrain_place_structures(
+    uint32_t seed, int32_t chunk_x, int32_t chunk_z,
+    const MfTerrainColumn* columns, uint32_t column_capacity,
+    const MfTerrainStructureDefinition* structures, uint32_t structure_count,
+    const MfTerrainStructureBlock* structure_blocks, uint32_t structure_block_count,
+    uint16_t* output_blocks, uint32_t output_capacity, uint8_t generate_structures);
+
 typedef struct MfDroppedItemState {
     float x, y, z;
     float velocity_x, velocity_y, velocity_z;
@@ -83,6 +146,15 @@ void minefade_dropped_item_update(
     float delta_seconds,
     MfIsSolidCallback is_solid,
     void* user_data);
+
+uint8_t minefade_inventory_move_or_merge(
+    uint32_t* counts, uint16_t* durability, uint32_t slot_count,
+    uint32_t source, uint32_t destination, uint16_t stack_limit,
+    uint8_t source_durable, uint8_t destination_durable);
+uint8_t minefade_inventory_split_stack(
+    uint32_t* counts, uint16_t* durability, uint32_t slot_count,
+    uint32_t source, uint32_t destination, uint16_t stack_limit,
+    uint8_t source_durable);
 
 uint16_t minefade_inventory_selected_item_id(
     const uint32_t* counts, uint32_t slot_count, uint32_t selected_slot);

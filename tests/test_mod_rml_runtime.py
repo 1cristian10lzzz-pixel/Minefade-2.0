@@ -58,6 +58,15 @@ def test_custom_documents_require_a_real_close_control_and_release_safely():
 
 def test_pause_menu_lists_real_documents_and_engine_checks_indices():
     assert 'id="mod-ui-open"' in RUNTIME
+    assert 'class="pause-dim"' in RUNTIME
+    assert 'class="pause-shell"' in RUNTIME
+    assert 'class="pause-title">Partida en pausa' in RUNTIME
+    assert 'class="pause-primary"' in RUNTIME
+    assert 'class="pause-exit"' in RUNTIME
+    assert '#pause-panel .pause-dim' in RUNTIME
+    assert '#pause-panel .pause-columns' in RUNTIME
+    for action_id in ("resume", "pause-settings", "mod-ui-open", "save-exit"):
+        assert f'id="{action_id}"' in RUNTIME
     assert 'id="mod-ui-list"' in RUNTIME
     assert "mod-ui-empty" in RUNTIME
     assert "width: 36dp; height: 42dp" in RUNTIME

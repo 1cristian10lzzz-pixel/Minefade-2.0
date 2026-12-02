@@ -83,6 +83,7 @@ public:
     static constexpr int kChunkSize = 16;
     static constexpr int kWorldHeight = 96;
     static constexpr int kSeaLevel = 34;
+    static constexpr std::uint32_t kCurrentGenerationVersion = 1u;
     static constexpr std::size_t kChunkVolume =
         static_cast<std::size_t>(kChunkSize * kWorldHeight * kChunkSize);
 
@@ -104,6 +105,15 @@ public:
     bool IsSolid(int x, int y, int z) const;
     bool IsOpaque(int x, int y, int z) const;
     int GetSurfaceHeight(int x, int z) const;
+#ifdef MINEFADE_TEST_LEGACY_TERRAIN
+    struct LegacyTerrainSample {
+        std::uint8_t biome{0};
+        std::int32_t height{0};
+        float temperature{0.0f};
+        float humidity{0.0f};
+    };
+    LegacyTerrainSample LegacyTerrainSampleForTesting(int x, int z) const;
+#endif
     bool GetRayTargetBlock(const Vec3& origin, const Vec3& direction, float maxDistance,
                            Vec3* targetBlock = nullptr, BlockId* targetType = nullptr) const;
     bool BreakRay(const Vec3& origin, const Vec3& direction, float maxDistance,
@@ -130,6 +140,7 @@ public:
               std::array<std::uint32_t, 36>& inventory);
 
     std::uint32_t Seed() const { return seed_; }
+    std::uint32_t GenerationVersion() const { return generationVersion_; }
     bool IsFlatWorld() const { return flatWorld_; }
     std::size_t ChunkCount() const { return chunks_.size(); }
     std::size_t CountNonAirBlocks() const;
@@ -184,6 +195,7 @@ private:
     void InvalidateChunkAndNeighbors(int chunkX, int chunkZ);
 
     std::uint32_t seed_;
+    std::uint32_t generationVersion_{kCurrentGenerationVersion};
     bool flatWorld_{false};
     bool generateStructures_{true};
     std::map<std::pair<int, int>, Chunk> chunks_;
