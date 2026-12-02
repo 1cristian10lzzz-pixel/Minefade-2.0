@@ -224,29 +224,34 @@ pub unsafe extern "C" fn minefade_terrain_generate_chunk(
     let Some(base_x) = chunk_x.checked_mul(CHUNK_SIZE as i32) else { return 0 };
     let Some(base_z) = chunk_z.checked_mul(CHUNK_SIZE as i32) else { return 0 };
     let output = unsafe { slice::from_raw_parts_mut(columns, COLUMN_COUNT) };
-    let mut noise_output = if flat_world != 0 {
-        None
-    } else {
-        Some(unsafe { slice::from_raw_parts_mut(noise_columns, COLUMN_COUNT) })
-    };
 
+    if flat_world != 0 {
+        for z in 0..CHUNK_SIZE {
+            for x in 0..CHUNK_SIZE {
+                let Some(world_x) = base_x.checked_add(x as i32) else { return 0 };
+                let Some(world_z) = base_z.checked_add(z as i32) else { return 0 };
+                output[z * CHUNK_SIZE + x] = sample_column(seed, world_x, world_z, true);
+            }
+        }
+        return 1;
+    }
+
+    let noise_output = unsafe { slice::from_raw_parts_mut(noise_columns, COLUMN_COUNT) };
     for z in 0..CHUNK_SIZE {
         for x in 0..CHUNK_SIZE {
             let index = z * CHUNK_SIZE + x;
-            let world_x = base_x + x as i32;
-            let world_z = base_z + z as i32;
-            let column = sample_column(seed, world_x, world_z, flat_world != 0);
+            let Some(world_x) = base_x.checked_add(x as i32) else { return 0 };
+            let Some(world_z) = base_z.checked_add(z as i32) else { return 0 };
+            let column = sample_column(seed, world_x, world_z, false);
             output[index] = column;
-            if let Some(noise_columns) = noise_output.as_deref_mut() {
-                let noise = &mut noise_columns[index];
-                noise.cave_climate = noise2d(seed, world_x as f32 * 0.013 + 49.0, world_z as f32 * 0.013 - 83.0);
-                for y in 0..WORLD_HEIGHT {
-                    let fy = y as f32;
-                    noise.cave_a[y] = noise2d(seed, world_x as f32 * 0.086 + fy * 0.029, world_z as f32 * 0.086 - fy * 0.033);
-                    noise.cave_b[y] = noise2d(seed, world_x as f32 * 0.047 - fy * 0.018 + 45.0, world_z as f32 * 0.047 + fy * 0.023 - 12.0);
-                    noise.cavern[y] = noise2d(seed, world_x as f32 * 0.031 + fy * 0.014 + 81.0, world_z as f32 * 0.031 - fy * 0.016 - 46.0);
-                    noise.ore[y] = noise2d(seed, world_x as f32 * 0.29 + fy * 0.13, world_z as f32 * 0.29 - fy * 0.17);
-                }
+            let noise = &mut noise_output[index];
+            noise.cave_climate = noise2d(seed, world_x as f32 * 0.013 + 49.0, world_z as f32 * 0.013 - 83.0);
+            for y in 0..WORLD_HEIGHT {
+                let fy = y as f32;
+                noise.cave_a[y] = noise2d(seed, world_x as f32 * 0.086 + fy * 0.029, world_z as f32 * 0.086 - fy * 0.033);
+                noise.cave_b[y] = noise2d(seed, world_x as f32 * 0.047 - fy * 0.018 + 45.0, world_z as f32 * 0.047 + fy * 0.023 - 12.0);
+                noise.cavern[y] = noise2d(seed, world_x as f32 * 0.031 + fy * 0.014 + 81.0, world_z as f32 * 0.031 - fy * 0.016 - 46.0);
+                noise.ore[y] = noise2d(seed, world_x as f32 * 0.29 + fy * 0.13, world_z as f32 * 0.29 - fy * 0.17);
             }
         }
     }
