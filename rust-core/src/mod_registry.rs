@@ -255,7 +255,7 @@ pub unsafe extern "C" fn minefade_mod_has_dependency_v1(
     dependency_length: usize,
 ) -> u8 {
     if input.is_null() || candidate_id.is_null() || dependency_id.is_null()
-        || candidate_length == 0 || dependency_length == 0
+        || input_length == 0 || input_length > MAX_INPUT || candidate_length == 0 || dependency_length == 0
         || candidate_length > 64 || dependency_length > 64 {
         return 2;
     }
