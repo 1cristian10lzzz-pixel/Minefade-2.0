@@ -26,8 +26,9 @@
 - Hecho en código: validador MFMod v1 en Rust, límites ZIP, rutas seguras, rechazo de symlinks y ejecutables, manifiesto estricto, SemVer, índice exacto y SHA-256; resolver Rust de dependencias, conflictos, ciclos y orden determinista con pruebas unitarias; comprobación de dependencias directas en Rust y delegación desde ModManager.
 - Hecho en integración: ABI 5, declaración C, adaptadores JNI para validación y resolución de dependencias, CMake y declaraciones Java; ModManager ya delega la validación de dependencias al núcleo Rust.
 - Hecho en versión: versionName 1.0.0 y versionCode 38.
-- Pendiente para cerrar Fase 1: conectar SAF importer con el validador e instalador transaccional; convertir loaders heredados en import-only; migrador v1/v2/v3; registry/lockfile; reconciliar PRs; validar MFVOX; CI y pruebas físicas.
-- No se declara terminado el sistema de mods ni se anuncia un APK 1.0 estable en este estado.
+- Integración reconciliada en la rama candidata: inventario y operaciones de slots en Rust (Player.cpp); worldgen por columnas/chunks, vegetación y estructuras en Rust (VoxelWorld.cpp); culling AABB del renderer en Rust con GLES aún en C++; validación de paquetes MFMod v1 y dependencias en Rust; validación/interpolación LAN en Rust mediante JNI.
+- Pendiente para cerrar Fase 1: conectar SAF importer con el validador e instalador transaccional; convertir loaders heredados en import-only; migrador v1/v2/v3; registry/lockfile y consumo end-to-end; validar MFVOX; CI verde en el SHA final y pruebas físicas de instalación.
+- No se declara terminado el sistema de mods ni se anuncia un APK 1.0 estable: falta completar SAF/migración/lockfile, CI de la rama integrada y pruebas físicas.
 
 ## Fase 2 — Renderer, mundo grande y rendimiento Android (P0/P1)
 
