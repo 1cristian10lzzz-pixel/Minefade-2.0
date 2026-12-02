@@ -137,6 +137,9 @@ uint32_t minefade_core_abi_version(void);
 /* MFMod v1 validation: 0 valid, 1 invalid package, 2 invalid arguments. */
 uint32_t minefade_mod_validate_v1(
     const uint8_t* data, size_t length, uint8_t* error_buffer, size_t error_capacity);
+/* Writes a JSON array of MFMod IDs in deterministic dependency order. */
+uint32_t minefade_mod_resolve_v1(
+    const uint8_t* input, size_t input_length, uint8_t* output, size_t output_capacity);
 
 #define MINEFADE_INVENTORY_SLOT_COUNT 36u
 
