@@ -57,7 +57,7 @@ pub fn resolve_load_order(json: &[u8]) -> Result<Vec<String>, String> {
     for (id, (_, package)) in &by_id {
         let mut seen_dependencies = BTreeSet::new();
         for dependency in &package.dependencies {
-            if !valid_id(&dependency.id) || dependency.id == *id || !seen_dependencies.insert(dependency.id.clone()) {
+            if !valid_id(&dependency.id) || dependency.id == id.as_str() || !seen_dependencies.insert(dependency.id.clone()) {
                 return Err(format!("Dependencia inválida o duplicada en {id}."));
             }
             let Some((dependency_version, _)) = by_id.get(&dependency.id) else {
@@ -209,5 +209,23 @@ mod tests {
           {"id":"a_mod","version":"1.0.0","dependencies":[{"id":"optional_mod","version":"^1.0.0","optional":true}]}
         ]"#;
         assert_eq!(resolve_load_order(input).unwrap(), vec!["a_mod"]);
+    }
+}
+
+
+#[cfg(test)]
+mod extra_tests {
+    use super::*;
+
+    #[test]
+    fn rejects_self_dependency() {
+        let input = br#"[{"id":"a_mod","version":"1.0.0","dependencies":[{"id":"a_mod","version":"^1.0.0"}]}]"#;
+        assert!(resolve_load_order(input).unwrap_err().contains("Dependencia inválida"));
+    }
+
+    #[test]
+    fn resolver_rejects_oversized_input() {
+        let input = vec![b' '; MAX_INPUT + 1];
+        assert!(resolve_load_order(&input).unwrap_err().contains("1 MiB"));
     }
 }
