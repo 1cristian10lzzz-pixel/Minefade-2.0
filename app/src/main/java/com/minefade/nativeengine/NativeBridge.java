@@ -31,6 +31,12 @@ public final class NativeBridge {
     public static native String nativeResolveModLoadOrder(byte[] descriptorsJson);
     /** Checks a direct dependency edge using the Rust mod registry. */
     public static native boolean nativeModDependsOn(byte[] descriptorsJson, String candidateId, String dependencyId);
+    /** Validates LAN player state in Rust before it enters the simulation. */
+    public static native boolean nativeValidateLanState(int id, float x, float y, float z, float yaw, float moveX, float moveY);
+    /** Validates LAN block edits in Rust before they reach the world. */
+    public static native boolean nativeValidateLanBlock(int x, int y, int z, int blockId);
+    /** Interpolates remote player snapshots in Rust using shortest-path yaw. */
+    public static native float[] nativeInterpolateLanState(float[] a, float[] b, float alpha);
     public static native String nativeExecuteCommand(String command);
     public static native String nativeGetQuickbarSnapshot();
     public static native String nativeGetProgressionSnapshot();
