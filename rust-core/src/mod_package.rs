@@ -234,6 +234,45 @@ mod tests {
         for p in ["assets/lib.so","assets/code.jar","scripts/main.wasm"] { assert!(forbidden_executable(p)); }
         assert!(!forbidden_executable("assets/textures/ore.png"));
     }
+    fn make_package(payload: &[u8], hash_override: Option<String>) -> Vec<u8> {
+        use std::io::Write;
+        use zip::write::SimpleFileOptions;
+        let hash = hash_override.unwrap_or_else(|| format!("{:x}", Sha256::digest(payload)));
+        let manifest = format!(
+            r#"{{"format":"YAMALS","format_version":"1.0","id":"sample","name":"Sample","version":"1.0.0","engine":{{"min":"2.4.6","max":"2.9.99"}},"api":{{"min":1,"max":1}},"scope":"world","modules":[{{"type":"data","path":"data/"}}],"dependencies":[],"conflicts":[],"load_after":[],"capabilities":["items"],"permissions":[],"files":{{"data/item.json":{{"size":{},"sha256":"{}"}}}}}}"#,
+            payload.len(), hash
+        );
+        let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        writer.start_file("manifest.json", SimpleFileOptions::default()).unwrap();
+        writer.write_all(manifest.as_bytes()).unwrap();
+        writer.start_file("data/item.json", SimpleFileOptions::default()).unwrap();
+        writer.write_all(payload).unwrap();
+        writer.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn accepts_a_valid_yamals_package() {
+        let package = make_package(br#"{"id":"sample:item"}"#, None);
+        assert!(validate_package(&package).is_ok());
+    }
+
+    #[test]
+    fn rejects_a_package_with_a_wrong_file_hash() {
+        let package = make_package(b"payload", Some("0".repeat(64)));
+        assert!(validate_package(&package).unwrap_err().contains("Hash"));
+    }
+
+    #[test]
+    fn rejects_zip_slip_before_manifest_processing() {
+        use std::io::Write;
+        use zip::write::SimpleFileOptions;
+        let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        writer.start_file("../escape.txt", SimpleFileOptions::default()).unwrap();
+        writer.write_all(b"no").unwrap();
+        let package = writer.finish().unwrap().into_inner();
+        assert!(validate_package(&package).unwrap_err().contains("Ruta insegura"));
+    }
+
     #[test]
     fn validates_ids_and_hashes() {
         assert!(valid_id("crystals"));
