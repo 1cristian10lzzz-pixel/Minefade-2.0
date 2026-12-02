@@ -10,6 +10,7 @@
 #include "../app/src/main/cpp/mods/ModContentRegistry.h"
 #include "../app/src/main/cpp/blocks/BlockAtlasManifest.h"
 #include "../app/src/main/cpp/entity/EntityVisualSystem.h"
+#include "minefade_core.h"
 
 #include <algorithm>
 #include <array>
@@ -28,6 +29,31 @@
 using namespace minefade;
 
 int main() {
+    // The C++ world generator consumes the same Rust ABI that Android links.
+    static_assert(sizeof(MfTerrainColumn) == 16u);
+    static_assert(sizeof(MfTerrainNoiseColumn) == 1540u);
+    std::array<MfTerrainColumn, MINEFADE_TERRAIN_COLUMN_COUNT> terrainColumns{};
+    std::vector<MfTerrainNoiseColumn> terrainNoise(MINEFADE_TERRAIN_COLUMN_COUNT);
+    assert(minefade_terrain_generate_chunk(
+        0x4D464445u, -1, 2, 0u,
+        terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
+        terrainNoise.data(), static_cast<std::uint32_t>(terrainNoise.size())) == 1u);
+    MfTerrainColumn edgeSample{};
+    assert(minefade_terrain_sample_column(0x4D464445u, -1, 32, 0u, &edgeSample) == 1u);
+    assert(terrainColumns[15].biome == edgeSample.biome);
+    assert(terrainColumns[15].height == edgeSample.height);
+    assert(terrainColumns[15].temperature == edgeSample.temperature);
+    assert(terrainColumns[15].humidity == edgeSample.humidity);
+    assert(std::isfinite(terrainNoise[15].cave_a[0]));
+    assert(std::isfinite(terrainNoise[15].ore[terrainColumns[15].height]));
+    assert(minefade_terrain_generate_chunk(
+        0x4D464445u, 0, 0, 1u,
+        terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
+        nullptr, 0u) == 1u);
+    for (const MfTerrainColumn& column : terrainColumns) {
+        assert(column.biome == 0u && column.height == 3);
+    }
+
     // Strict JSON parsing rejects duplicate keys, malformed nesting and invalid values.
     JsonValue parsedModJson;
     std::string jsonDiagnostic;
