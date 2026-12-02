@@ -7,6 +7,7 @@
 mod terrain;
 mod mod_package;
 mod mod_registry;
+mod mod_content;
 
 mod render;
 mod lan;
@@ -46,6 +47,34 @@ pub unsafe extern "C" fn minefade_lan_interpolate(
     unsafe { core::ptr::copy_nonoverlapping(values.as_ptr(), output, values.len()) };
 }
 
+
+
+/// Validates namespaced, declarative MFMod content before registry activation.
+/// Returns 0 on success, 1 on invalid content, 2 on invalid arguments, 3 on short output.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_mod_validate_content_v1(
+    mod_id: *const u8, mod_id_length: usize,
+    input: *const u8, input_length: usize,
+    output: *mut u8, output_capacity: usize,
+) -> u32 {
+    if mod_id.is_null() || input.is_null() || output.is_null()
+        || mod_id_length == 0 || mod_id_length > 64
+        || input_length == 0 || input_length > 4 * 1024 * 1024
+        || output_capacity == 0 { return 2; }
+    let id_bytes = unsafe { core::slice::from_raw_parts(mod_id, mod_id_length) };
+    let json = unsafe { core::slice::from_raw_parts(input, input_length) };
+    let namespace = match core::str::from_utf8(id_bytes) { Ok(value) => value, Err(_) => return 2 };
+    let (encoded, status) = match mod_content::validate_content(namespace, json) {
+        Ok(summary) => (serde_json::to_vec(&summary).unwrap_or_else(|_| b"{}".to_vec()), 0u32),
+        Err(message) => (message.into_bytes(), 1u32),
+    };
+    if encoded.len() + 1 > output_capacity { return 3; }
+    unsafe {
+        core::ptr::copy_nonoverlapping(encoded.as_ptr(), output, encoded.len());
+        *output.add(encoded.len()) = 0;
+    }
+    status
+}
 
 use core::ffi::c_void;
 use core::f32::consts::PI;
