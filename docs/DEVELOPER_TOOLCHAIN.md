@@ -1,95 +1,87 @@
 # Herramientas de desarrollo y diagnóstico de Minefade
 
-Esta guía separa las herramientas que ya se ejecutan en CI de las que requieren un ordenador y un dispositivo Android físico. Ninguna herramienta de perfilado se añade al APK de producción.
+Esta guía separa las herramientas instaladas en CI de las que requieren un ordenador y un dispositivo Android físico. Los perfiladores no se incorporan al APK de producción.
 
 ## Herramientas integradas en el repositorio
 
-- **Rust stable + rustfmt**: formato y toolchain reproducibles, con targets Android `aarch64-linux-android` y `armv7-linux-androideabi`.
-- **Clippy**: análisis estático del núcleo Rust.
-- **Cargo test**: pruebas unitarias del núcleo Rust; se ejecutan desde `tests/run-world-tests.sh`.
-- **pytest**: regresiones de catálogos, importadores, entidades, renderizador y arranque.
-- **C++ smoke tests**: integración de mundo, jugador, modelos y registro de mods.
-- **zizmor**: análisis de seguridad de workflows de GitHub Actions.
-- **actionlint 1.7.12**: valida sintaxis YAML, expresiones, entradas/salidas de acciones, dependencias y errores habituales en workflows.
-- **Trivy 0.77.0**: escanea el árbol del repositorio en busca de vulnerabilidades detectables, configuraciones inseguras y secretos. Por ahora informa sin bloquear; primero hay que revisar falsos positivos y establecer una línea base.
+- **Rust stable + rustfmt + Clippy**: formato y análisis del núcleo Rust para los targets Android `aarch64-linux-android` y `armv7-linux-androideabi`.
+- **Cargo test + pytest + C++ smoke tests**: pruebas de regresión del núcleo, catálogos, importadores, entidades, renderizador y arranque.
+- **zizmor**: auditoría de seguridad de workflows de GitHub Actions.
+- **actionlint 1.7.12**: valida sintaxis YAML, expresiones, entradas/salidas de acciones y dependencias.
+- **Trivy 0.77.0**: escaneo del árbol del repositorio para vulnerabilidades detectables, configuraciones inseguras y secretos. Informa sin bloquear hasta revisar la línea base.
+- **cargo-llvm-cov**: genera cobertura de líneas/regiones del núcleo Rust y guarda un informe LCOV como artefacto de CI.
+- **cargo-machete**: detecta dependencias declaradas pero no utilizadas; inicialmente informativo para revisar falsos positivos.
+- **Cppcheck**: análisis estático C/C++ centrado en errores, portabilidad y rendimiento; genera un informe descargable de CI.
 - **Dependabot**: actualizaciones semanales agrupadas para Gradle, Cargo y GitHub Actions.
 
-El workflow `.github/workflows/security-analysis.yml` ejecuta actionlint, zizmor y Trivy en PR, pushes seleccionados y ejecución programada.
+Workflows:
+- `.github/workflows/android-apk.yml`: pruebas y compilación Android.
+- `.github/workflows/security-analysis.yml`: actionlint, zizmor y Trivy.
+- `.github/workflows/performance-analysis.yml`: cobertura Rust, dependencias no utilizadas y análisis C++.
 
 Comandos locales:
 ```bash
 cargo fmt --manifest-path rust-core/Cargo.toml --all -- --check
 cargo clippy --manifest-path rust-core/Cargo.toml --all-targets --no-deps
 cargo test --manifest-path rust-core/Cargo.toml
+cargo install --locked cargo-llvm-cov cargo-machete
+cargo llvm-cov --manifest-path rust-core/Cargo.toml
+cargo machete rust-core
+cppcheck --enable=warning,performance,portability app/src/main/cpp
 python3 -m pytest -q tests
 bash tests/run-world-tests.sh
 ```
 
-## Perfilado Android y GPU
+## Diez herramientas adicionales investigadas
 
-### Recomendado para diagnóstico de rendimiento
+Estas diez opciones amplían el conjunto anterior. Las cuatro primeras son especialmente valiosas para el diagnóstico de la GPU Mali; las demás se adoptan según la API gráfica y los subsistemas que se vayan instrumentando.
 
-- **Android Performance Analyzer (APA)**: primera opción para perfilado de sistema Android; permite analizar CPU, GPU, memoria y consumo. Está en beta abierta, así que conviene registrar la versión utilizada en cada medición.
-  https://developer.android.com/agi
-- **Perfetto**: trazas de sistema para investigar planificación de CPU, frecuencia, procesos, memoria y pausas. Especialmente útil para tirones que no se explican mirando solo el proceso del juego.
-  https://perfetto.dev/
-- **Android Studio Profiler + Simpleperf**: inspección de memoria, hilos y perfiles de CPU, incluidos procesos nativos.
-  https://developer.android.com/studio/profile
+1. **Arm Performance Studio** — suite gratuita para Android/ARM con perfiles de CPU/GPU y análisis de fotogramas. Es la mejor ampliación para investigar el rendimiento real en una GPU Mali. Incluye Streamline, Frame Advisor, RenderDoc para ARM y Mali Offline Compiler.
+   https://developer.arm.com/tools-and-software/arm-performance-studio
+2. **Streamline** — captura contadores de CPU/GPU, actividad de hilos, planificación y métricas del controlador Mali. Sirve para separar límites de CPU, GPU, memoria y temperatura.
+   https://support.arm.com/tools-and-software/streamline-performance-analyzer
+3. **Frame Advisor** — analiza un fotograma problemático, sus llamadas gráficas, geometría y flujo de renderizado; complementa la captura de sistema de Streamline.
+   https://developer.arm.com/tools-and-software/frame-advisor
+4. **Mali Offline Compiler (malioc)** — analiza shaders OpenGL ES/Vulkan/OpenCL sin conectar el teléfono; estima registros y costes por etapa. Solo se podrá usar cuando se recopilen los shaders reales de Minefade y la versión de shader sea compatible.
+   https://developer.arm.com/Tools%20and%20Software/Mali%20Offline%20Compiler
+5. **Android Performance Tuner (APT)** — agrega métricas de rendimiento, calidad gráfica y tiempos de carga por modelo de dispositivo. Requiere instrumentación y un canal de distribución/telemetría; no se añade sin decidir primero la política de privacidad.
+   https://developer.android.com/games/sdk/performance-tuner
+6. **Android Dynamic Performance Framework (ADPF)** — API para adaptar la carga a condiciones térmicas y de rendimiento del dispositivo. Útil para evitar que el juego se sobrecaliente o reduzca bruscamente su frecuencia.
+   https://developer.android.com/games/optimize/adpf
+7. **Memory Advice API** — permite consultar estimaciones y avisos de presión de memoria para reducir cierres por falta de memoria en Android.
+   https://developer.android.com/games/optimize/memory-advice
+8. **Vulkan Validation Layers (Khronos)** — detecta errores de uso, sincronización y recursos Vulkan durante desarrollo. Minefade usa actualmente GLESv3, así que no se habilita hasta que exista un backend Vulkan real.
+   https://developer.android.com/ndk/guides/graphics/validation-layer
+9. **cargo-flamegraph** — genera flamegraphs de CPU para localizar funciones Rust que consumen más tiempo. Requiere un entorno de perfilado con soporte perf/xctrace y símbolos adecuados.
+   https://github.com/flamegraph-rs/flamegraph
+10. **samply** — perfilador de muestreo interactivo con visor basado en Firefox Profiler; alternativa cómoda para inspeccionar CPU en escritorio.
+    https://github.com/mstange/samply
 
-### Diagnóstico gráfico especializado
+## Otras herramientas candidatas para etapas posteriores
 
-- **Android GPU Inspector (AGI)**: capturas y análisis de frames y llamadas Vulkan/OpenGL ES. Conserva como herramienta complementaria para el análisis GPU detallado; comprueba compatibilidad con la GPU Mali y su controlador concreto.
-  https://developer.android.com/agi
-- **RenderDoc**: captura de frames y recursos gráficos para OpenGL ES/Vulkan cuando el dispositivo, el driver y la configuración de depuración lo permiten.
-  https://renderdoc.org/
+- **cargo-fuzz**: fuzzing con libFuzzer para importadores de paquetes, JSON y parsers; necesita crear primero targets de fuzzing y usar nightly.
+  https://github.com/rust-fuzz/cargo-fuzz
+- **cargo-geiger**: inventario de bloques/dependencias Rust que usan unsafe; útil para priorizar auditorías del FFI.
+  https://github.com/geiger-rs/cargo-geiger
+- **cargo-bloat**: identifica qué crates y funciones aumentan el tamaño del binario nativo.
+  https://github.com/RazrFalcon/cargo-bloat
 
-### Medición automatizada futura
+## Perfilado Android: orden recomendado
 
-- **Macrobenchmark / Microbenchmark**: medir arranque, navegación, animaciones y operaciones concretas de forma repetible. Requiere añadir un módulo de instrumentación Android y ejecutar en dispositivo/emulador compatible; no se activa como puerta de CI hasta que exista ese módulo.
-  https://developer.android.com/topic/performance/benchmarking/benchmarking-overview
+1. **Arm Performance Studio Streamline** para encontrar si el límite es CPU, GPU, ancho de banda o temperatura en Mali.
+2. **Frame Advisor / RenderDoc for Arm GPUs** para inspeccionar los fotogramas lentos.
+3. **Mali Offline Compiler** para evaluar los shaders implicados.
+4. **Perfetto / APA** para correlacionar el juego con la planificación, memoria, consumo y estado térmico del sistema.
+5. **Macrobenchmark** para medir arranque y recorridos repetibles una vez creado el módulo de instrumentación Android.
 
-Para comparar versiones, utiliza la misma escena, semilla, resolución, dispositivo, temperatura aproximada y configuración gráfica. Guarda trazas y registra FPS, tiempos de frame p50/p95/p99, stutter, memoria y consumo. No aceptes una optimización basándote solo en FPS promedio.
+Para comparar versiones, usa la misma escena, semilla, resolución, dispositivo, temperatura aproximada y configuración gráfica. Registra FPS, tiempos de frame p50/p95/p99, stutter, memoria y consumo. No aceptes una optimización basándote solo en FPS promedio.
 
-## Herramientas nativas C/C++
+## Compatibilidad y seguridad
 
-- **Tracy Profiler**: zonas de CPU, tareas y sincronización. Integrarlo solo detrás de una opción de compilación de diagnóstico, nunca por defecto en release.
-  https://github.com/wolfpld/tracy
-- **clang-tidy**: análisis estático C++; requiere una base de compilación/compile_commands.json fiable para evitar diagnósticos engañosos.
-  https://clang.llvm.org/extra/clang-tidy/
-- **AddressSanitizer y UBSan**: detectar errores de memoria y comportamiento indefinido en builds de diagnóstico compatibles. No medir rendimiento ni distribuir APK release con sanitizers.
-  https://clang.llvm.org/docs/AddressSanitizer.html
-
-## Herramientas Rust evaluadas
-
-- **cargo-audit**: avisos de seguridad RustSec. No se activa como puerta bloqueante mientras el proyecto no tenga un `rust-core/Cargo.lock` versionado.
-  https://github.com/rustsec/rustsec/tree/main/cargo-audit
-- **cargo-deny**: avisos, licencias, fuentes y dependencias duplicadas. Requiere primero revisar licencias reales y crear una política `deny.toml`; no inventar una lista blanca.
-  https://github.com/EmbarkStudios/cargo-deny
-- **cargo-nextest**: ejecutor alternativo de pruebas con aislamiento por test. La suite actual ya usa Cargo test y no justifica añadir otra capa todavía.
-  https://nexte.st/
-- **cargo-llvm-cov**: cobertura de líneas/regiones para localizar código sin pruebas. Incorporarlo cuando se establezca una línea base y umbral realista.
-  https://github.com/taiki-e/cargo-llvm-cov
-- **cargo-mutants**: pruebas de mutación para comprobar si las pruebas detectan cambios de comportamiento. Es una tarea profunda/manual, no una ejecución por cada commit.
-  https://github.com/sourcefrog/cargo-mutants
-
-## Herramientas de seguridad evaluadas
-
-- **Betterleaks**: alternativa activa para buscar secretos en archivos e historial Git, mantenida por el equipo original de Gitleaks. La rama principal está desarrollando v2 y la versión estable consultada sigue en v1; esperar a una versión v2 estable antes de sustituir el escaneo Trivy actual.
-  https://github.com/betterleaks/betterleaks
-
-## Orden de adopción
-
-1. Mantener pruebas existentes, rustfmt, Clippy, actionlint, zizmor y Trivy.
-2. Crear y revisar el lockfile Rust antes de activar cargo-audit, cargo-deny o análisis de vulnerabilidades de dependencias como puerta obligatoria.
-3. Preparar un perfil de diagnóstico Android con APA y Perfetto; usar AGI/RenderDoc para capturas GPU específicas.
-4. Añadir Macrobenchmark cuando exista módulo de instrumentación y un dispositivo/emulador de pruebas estable.
-5. Añadir cobertura y mutación cuando haya una línea base que permita interpretar los resultados.
-
-## Reglas de seguridad y rendimiento
-
+- El motor Android actual usa **OpenGL ES 3**, C++20 y un núcleo Rust enlazado por FFI. Las herramientas Vulkan se mantienen en espera hasta que exista un backend Vulkan.
+- Arm Performance Studio se instala en un ordenador Windows/macOS/Linux compatible y perfila un dispositivo Android conectado. No puede instalarse remotamente en el teléfono desde GitHub.
+- APA, Perfetto, AGI, RenderDoc y Streamline no se incrustan en el APK de producción.
+- APT necesita telemetría y revisión de privacidad; ADPF y Memory Advice requieren integración deliberada en el código Android.
+- cargo-audit/cargo-deny se activarán como puertas de seguridad después de versionar un `Cargo.lock` reproducible y revisar la política de licencias.
 - No subir keystores, contraseñas, tokens, capturas con datos personales ni trazas sin revisar.
-- No añadir herramientas de diagnóstico como dependencias del APK release salvo necesidad demostrada.
-- Mantener las llamadas GLES en el hilo dueño del contexto.
-- Mantener workers de meshing limitados y basados en snapshots inmutables.
-- Medir builds release/profileables para rendimiento; los builds debug distorsionan las mediciones.
-- No borrar versiones, ramas ni ejecuciones históricas de Actions como parte de la limpieza de herramientas.
+- No borrar versiones, ramas ni ejecuciones históricas de Actions.
