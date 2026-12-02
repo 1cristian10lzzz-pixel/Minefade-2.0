@@ -33,6 +33,7 @@ add_custom_command(
     DEPENDS
         "${MINEFADE_RUST_MANIFEST}"
         "${MINEFADE_NATIVE_ROOT}/rust-core/src/lib.rs"
+        "${MINEFADE_NATIVE_ROOT}/rust-core/src/mod_package.rs"
         "${MINEFADE_NATIVE_ROOT}/rust-core/src/terrain.rs"
         "${MINEFADE_NATIVE_ROOT}/rust-core/include/minefade_core.h"
     WORKING_DIRECTORY "${MINEFADE_NATIVE_ROOT}"
