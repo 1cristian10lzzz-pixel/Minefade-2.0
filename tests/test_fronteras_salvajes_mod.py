@@ -3,6 +3,8 @@
 from __future__ import annotations
 import hashlib, json, struct, sys, zipfile, zlib
 from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 from tools.mfmod3 import validate_package
 
 package = Path(sys.argv[1] if len(sys.argv) > 1 else "dist/Fronteras_Salvajes_1.0.0.mfmod3")
