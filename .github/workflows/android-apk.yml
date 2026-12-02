@@ -172,6 +172,14 @@ jobs:
           sha256sum dist/*.apk > dist/SHA256SUMS.txt
           ls -lh dist
 
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Minefade-1.0.0-APK-${{ github.run_number }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Build x86_64 emulator smoke APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug -PminefadeEmulator=true
 
@@ -202,13 +210,6 @@ jobs:
             fi
             echo "Minefade remained running in Android emulator (PID $PID)."
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: Minefade-1.0.0-APK-${{ github.run_number }}
-          path: dist/*
-          if-no-files-found: error
-          retention-days: 90
 
   draft-prerelease:
     name: Draft Android prerelease
