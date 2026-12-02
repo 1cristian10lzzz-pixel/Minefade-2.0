@@ -346,7 +346,12 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
                 resolverInput += "{\"id\":";
                 AppendJsonString(resolverInput, dependency.first);
                 resolverInput += ",\"version\":";
-                AppendJsonString(resolverInput, requirement->empty() ? "*" : *requirement);
+                std::string versionRequirement = requirement->empty() ? "*" : *requirement;
+                // Legacy v3 stored a minimum version, not a caret range.
+                if (versionRequirement != "*" &&
+                    versionRequirement.find_first_of("<>=^~*") == std::string::npos)
+                    versionRequirement = ">=" + versionRequirement;
+                AppendJsonString(resolverInput, versionRequirement);
                 resolverInput += ",\"optional\":false}";
             }
         }
@@ -423,7 +428,7 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
                 // The Rust resolver has already validated full SemVer requirements.
                 // Keep this exact-version guard as a second check for legacy v3 manifests.
                 if (minimum != nullptr && !minimum->empty() &&
-                    minimum->find_first_of("<>=^~*") == std::string::npos &&
+                    minimum->find_first_of("<>=^~*+-") == std::string::npos &&
                     !VersionAtLeast(installed->second, *minimum)) {
                     error = "versión insuficiente de " + dependency.first +
                             " para el mod " + modId + " (requiere " + *minimum + ")";
