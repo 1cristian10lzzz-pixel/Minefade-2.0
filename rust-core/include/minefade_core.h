@@ -134,6 +134,14 @@ typedef int32_t (*MfSurfaceHeightCallback)(int32_t x, int32_t z, void* user_data
 
 uint32_t minefade_core_abi_version(void);
 
+/* Rust-owned conservative chunk frustum visibility. */
+uint8_t minefade_render_aabb_visible(const float* bounds_minmax, const float* frustum_planes_6x4, uint8_t frustum_valid, float margin);
+
+/* Rust-owned LAN packet validation and interpolation. */
+uint8_t minefade_lan_validate_state(int32_t id, float x, float y, float z, float yaw, float move_x, float move_y);
+uint8_t minefade_lan_validate_block(int32_t x, int32_t y, int32_t z, int32_t block_id);
+void minefade_lan_interpolate(const float* a, const float* b, float alpha, float* output);
+
 /* MFMod v1 validation: 0 valid, 1 invalid package, 2 invalid arguments. */
 uint32_t minefade_mod_validate_v1(
     const uint8_t* data, size_t length, uint8_t* error_buffer, size_t error_capacity);
