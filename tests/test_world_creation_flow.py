@@ -322,7 +322,8 @@ def test_terrain_noise_biomes_height_and_cave_fields_are_generated_in_rust_batch
     assert "fn noise2d(" in rust
     assert "minefade_terrain_generate_chunk" in abi
     assert "MINEFADE_CORE_ABI_VERSION 3u" in abi
-    assert 'minefade_core_abi_version() -> u32 {' in core\n    assert '\n    3\n}' in core
+    assert 'minefade_core_abi_version() -> u32 {' in core
+    assert '\n    3\n}' in core
     assert "rust-core/src/terrain.rs" in cmake
 
 
