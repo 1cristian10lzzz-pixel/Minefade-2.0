@@ -10,6 +10,7 @@ def test_phase3_rust_content_registry_is_exposed_through_native_abi():
     jni = (ROOT / "app/src/main/cpp/mods/ModPackageJNI.cpp").read_text(encoding="utf-8")
     bridge = (ROOT / "app/src/main/java/com/minefade/nativeengine/NativeBridge.java").read_text(encoding="utf-8")
     cmake = (ROOT / "app/src/main/cpp/CMakeLists.txt").read_text(encoding="utf-8")
+    manager = (ROOT / "app/src/main/java/com/minefade/nativeengine/ModManager.java").read_text(encoding="utf-8")
 
     assert "mod mod_content;" in core
     assert "minefade_mod_validate_content_v1" in core
@@ -20,3 +21,4 @@ def test_phase3_rust_content_registry_is_exposed_through_native_abi():
     assert "nativeValidateModContent" in jni
     assert "nativeValidateModContent" in bridge
     assert "rust-core/src/mod_content.rs" in cmake
+    assert "NativeBridge.nativeValidateModContent" in manager
