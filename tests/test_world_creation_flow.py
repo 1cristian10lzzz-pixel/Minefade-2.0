@@ -124,6 +124,7 @@ def test_every_native_bridge_method_has_a_matching_jni_export():
     bridge = (JAVA / "NativeBridge.java").read_text(encoding="utf-8")
     native = (CPP / "NativeEngine.cpp").read_text(encoding="utf-8")
     native += (CPP / "mods/ModPackageJNI.cpp").read_text(encoding="utf-8")
+    native += (CPP / "lan/LanRustJNI.cpp").read_text(encoding="utf-8")
     java_methods = set(re.findall(
         r"public\s+static\s+native\s+[\w\[\]]+\s+(\w+)\s*\(",
         bridge,
