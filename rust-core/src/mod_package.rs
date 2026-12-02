@@ -60,7 +60,8 @@ pub fn validate_package(bytes: &[u8]) -> Result<(), String> {
     for index in 0..zip.len() {
         let mut entry = zip.by_index(index).map_err(|_| "Entrada ZIP ilegible.".to_string())?;
         let name = entry.name().to_owned();
-        if !safe_path(&name) || !names.insert(name.clone()) {
+        let checked_name = if entry.is_dir() { name.trim_end_matches('/') } else { name.as_str() };
+        if !safe_path(checked_name) || !names.insert(name.clone()) {
             return Err(format!("Ruta insegura o duplicada: {name}"));
         }
         if entry.unix_mode().map(|m| m & 0o170000 == 0o120000).unwrap_or(false) {
@@ -73,7 +74,7 @@ pub fn validate_package(bytes: &[u8]) -> Result<(), String> {
             .ok_or_else(|| "Desbordamiento de tamaño expandido.".to_string())?;
         if expanded > MAX_EXPANDED { return Err("El paquete expandido supera 64 MiB.".into()); }
         let compressed = entry.compressed_size();
-        if announced > 0 && (compressed == 0 || announced / compressed.max(1) > MAX_RATIO) {
+        if announced > 0 && (compressed == 0 || announced > compressed.saturating_mul(MAX_RATIO)) {
             return Err(format!("Ratio de compresión sospechoso: {name}"));
         }
         if name == "manifest.json" {
