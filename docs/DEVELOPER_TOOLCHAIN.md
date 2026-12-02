@@ -50,7 +50,7 @@ No actives sanitizers en el APK release; úsalos en configuraciones de diagnóst
 
 - **pytest**: pruebas de contratos, importadores, catálogos y regresiones.
   https://docs.pytest.org/
-- **Cargo test**: pruebas unitarias del núcleo Rust.
+- **Cargo test**: pruebas unitarias del núcleo Rust.\n- **cargo-audit**: revisar dependencias Rust contra la base de avisos RustSec; incorporarlo cuando el proyecto mantenga un `Cargo.lock` versionado y reproducible.\n  https://github.com/rustsec/rustsec/tree/main/cargo-audit\n- **cargo-deny**: revisar avisos, licencias y fuentes de dependencias; requiere una política `deny.toml` revisada para las licencias reales del proyecto.\n  https://github.com/EmbarkStudios/cargo-deny\n- **cargo-nextest**: ejecutor alternativo de pruebas Rust con aislamiento por test; opcional hasta que la suite justifique su coste adicional.\n  https://nexte.st/
 - **C++ smoke tests**: integración de mundo, jugador, modelos y registro de mods.
 - **GitHub Actions**: ejecución reproducible de suites y APK por commit.
   https://docs.github.com/actions
