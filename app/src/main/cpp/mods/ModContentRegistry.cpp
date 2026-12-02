@@ -1,6 +1,7 @@
 #include "ModContentRegistry.h"
 
 #include "../blocks/BlockAtlasManifest.h"
+#include "minefade_core.h"
 
 #include <algorithm>
 #include <array>
@@ -180,6 +181,28 @@ bool ReadEnabled(const std::filesystem::path& gameplayPath) {
     return false;
 }
 
+void AppendJsonString(std::string& output, std::string_view value) {
+    static constexpr char hex[] = "0123456789abcdef";
+    output.push_back('"');
+    for (const unsigned char character : value) {
+        switch (character) {
+            case '"': output += "\\\""; break;
+            case '\\': output += "\\\\"; break;
+            case '\n': output += "\\n"; break;
+            case '\r': output += "\\r"; break;
+            case '\t': output += "\\t"; break;
+            default:
+                if (character < 0x20u) {
+                    output += "\\u00";
+                    output.push_back(hex[(character >> 4u) & 0x0fu]);
+                    output.push_back(hex[character & 0x0fu]);
+                } else output.push_back(static_cast<char>(character));
+                break;
+        }
+    }
+    output.push_back('"');
+}
+
 std::uint32_t HashText(std::string_view text) {
     std::uint32_t hash = 2166136261u;
     for (const unsigned char value : text) {
@@ -278,6 +301,9 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
     // with a missing or too-old dependency is rejected before it can partially
     // mutate block/entity registries.
     std::map<std::string, std::string> enabledPackageVersions;
+    std::map<std::string, std::filesystem::path> packageById;
+    std::string resolverInput = "[";
+    bool firstResolverPackage = true;
     for (const auto& package : packages) {
         std::vector<std::uint8_t> bytes;
         JsonValue manifest;
@@ -290,10 +316,74 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
         if (formatValue == nullptr || !formatValue->Number(format) || format != 3.0) continue;
         const std::string id = GetString(manifest, "id");
         const std::string version = GetString(manifest, "version", "0.0.0");
-        if (id.empty() || !enabledPackageVersions.emplace(id, version).second) {
+        if (id.empty() || !enabledPackageVersions.emplace(id, version).second ||
+            !packageById.emplace(id, package).second) {
             error = "hay IDs de mods duplicados o manifiestos inválidos";
             return false;
         }
+        if (!firstResolverPackage) resolverInput.push_back(',');
+        firstResolverPackage = false;
+        resolverInput += "{\"id\":";
+        AppendJsonString(resolverInput, id);
+        resolverInput += ",\"version\":";
+        AppendJsonString(resolverInput, version);
+        resolverInput += ",\"dependencies\":[";
+        bool firstDependency = true;
+        if (const JsonValue* dependencies = manifest.Find("dependencies")) {
+            const auto* required = dependencies->Members();
+            if (required == nullptr || required->size() > 64u) {
+                error = "tabla de dependencias de mod inválida: " + id;
+                return false;
+            }
+            for (const auto& dependency : *required) {
+                const std::string* requirement = dependency.second.String();
+                if (requirement == nullptr) {
+                    error = "versión de dependencia inválida en " + id;
+                    return false;
+                }
+                if (!firstDependency) resolverInput.push_back(',');
+                firstDependency = false;
+                resolverInput += "{\"id\":";
+                AppendJsonString(resolverInput, dependency.first);
+                resolverInput += ",\"version\":";
+                AppendJsonString(resolverInput, requirement->empty() ? "*" : *requirement);
+                resolverInput += ",\"optional\":false}";
+            }
+        }
+        resolverInput += "]}";
+    }
+    resolverInput.push_back(']');
+    if (!packageById.empty()) {
+        std::vector<std::uint8_t> resolvedBytes(64u * 1024u, 0u);
+        const std::uint32_t resolverStatus = minefade_mod_resolve_v1(
+            reinterpret_cast<const std::uint8_t*>(resolverInput.data()), resolverInput.size(),
+            resolvedBytes.data(), resolvedBytes.size());
+        if (resolverStatus != 0u) {
+            const auto end = std::find(resolvedBytes.begin(), resolvedBytes.end(), 0u);
+            error = "no se pudo resolver el orden de carga MFMod: " +
+                std::string(resolvedBytes.begin(), end);
+            return false;
+        }
+        JsonValue resolvedOrder;
+        std::string orderError;
+        const auto end = std::find(resolvedBytes.begin(), resolvedBytes.end(), 0u);
+        if (!ParseJson(std::string_view(reinterpret_cast<const char*>(resolvedBytes.data()),
+                                        static_cast<std::size_t>(end - resolvedBytes.begin())),
+                       resolvedOrder, orderError) || resolvedOrder.Items() == nullptr ||
+            resolvedOrder.Items()->size() != packageById.size()) {
+            error = "el resolver Rust devolvió un orden de mods inválido";
+            return false;
+        }
+        std::vector<std::filesystem::path> orderedPackages;
+        orderedPackages.reserve(packageById.size());
+        for (const JsonValue& item : *resolvedOrder.Items()) {
+            const std::string* id = item.String();
+            if (id == nullptr) { error = "ID inválido en el orden MFMod"; return false; }
+            const auto found = packageById.find(*id);
+            if (found == packageById.end()) { error = "mod ausente en el orden MFMod: " + *id; return false; }
+            orderedPackages.push_back(found->second);
+        }
+        packages = std::move(orderedPackages);
     }
 
     std::uint16_t nextTile = static_cast<std::uint16_t>(kBlockAtlasTileCount);
@@ -330,7 +420,10 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
                     error = "el mod " + modId + " necesita " + dependency.first + " activo";
                     return false;
                 }
+                // The Rust resolver has already validated full SemVer requirements.
+                // Keep this exact-version guard as a second check for legacy v3 manifests.
                 if (minimum != nullptr && !minimum->empty() &&
+                    minimum->find_first_of("<>=^~*") == std::string::npos &&
                     !VersionAtLeast(installed->second, *minimum)) {
                     error = "versión insuficiente de " + dependency.first +
                             " para el mod " + modId + " (requiere " + *minimum + ")";
