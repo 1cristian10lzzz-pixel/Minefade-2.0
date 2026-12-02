@@ -540,6 +540,10 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         customSurfaceBlocks.data(), customFillerBlocks.data(),
         static_cast<std::uint32_t>(customSurfaceBlocks.size()),
         rustBlocks.data(), static_cast<std::uint32_t>(rustBlocks.size())) != 0u;
+    const bool rustVegetationReady = rustBuildReady && minefade_terrain_place_vegetation(
+        seed_, chunkX, chunkZ, terrainColumns.data(),
+        static_cast<std::uint32_t>(terrainColumns.size()), rustBlocks.data(),
+        static_cast<std::uint32_t>(rustBlocks.size())) != 0u;
     if (rustBuildReady) {
         for (std::size_t i = 0; i < rustBlocks.size(); ++i) {
             chunk.blocks[i] = static_cast<BlockId>(rustBlocks[i]);
@@ -653,15 +657,16 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
             for(int y=height+1;y<=kSeaLevel;++y)chunk.blocks[Index(x,y,z)]=BlockId::Water;
         }
         }
+        if (!rustVegetationReady) {
         const std::uint32_t cellHash=Hash(seed_^static_cast<std::uint32_t>((wx/7)*0x45d9f3bu)^static_cast<std::uint32_t>((wz/7)*0x119de1f3u));
         const bool treeCell=(cellHash%9u)==0u&&(x%7==3)&&(z%7==3);
         const bool forestBiome=biome==Biome::Forest||biome==Biome::Plains||biome==Biome::Swamp||
             biome==Biome::Taiga||biome==Biome::BirchForest||biome==Biome::DarkForest||
             biome==Biome::Jungle||biome==Biome::CherryGrove||biome==Biome::MangroveSwamp;
-        if(treeCell&&forestBiome&&height+9<kWorldHeight) {
+        const int trunkHeight=(biome==Biome::Jungle?7:4)+static_cast<int>((cellHash>>9u)%3u);
+        if(treeCell&&forestBiome&&height+trunkHeight+2<kWorldHeight) {
             const bool cherry=biome==Biome::CherryGrove;
             const bool mangrove=biome==Biome::MangroveSwamp;
-            const int trunkHeight=(biome==Biome::Jungle?7:4)+static_cast<int>((cellHash>>9u)%3u);
             const BlockId trunk=cherry?BlockId::CherryLog:(mangrove?BlockId::MangroveLog:BlockId::Log);
             const BlockId leaves=cherry?BlockId::CherryLeaves:(mangrove?BlockId::MangroveLeaves:
                 ((biome==Biome::Taiga||biome==Biome::DarkForest)?BlockId::Leaves2:BlockId::Leaves));
@@ -710,6 +715,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         if((biome==Biome::Desert || biome==Biome::Savanna) && height+4<kWorldHeight && (cellHash%47u)==0u) {
             const int cactusHeight=2+static_cast<int>((cellHash>>8u)%3u);
             for(int dy=1;dy<=cactusHeight;++dy)chunk.blocks[Index(x,height+dy,z)]=BlockId::Cactus;
+        }
         }
     }
 
