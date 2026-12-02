@@ -18,7 +18,7 @@ Los tags `v*` generan un borrador de prerelease con el APK y su SHA-256. Se publ
 
 ## Plan de estabilización de Minefade 1.0
 
-Auditoría integral del estado real del juego y hoja de ruta en tres fases: [auditoría y plan 1.9](docs/MINEFADE_1_9_AUDIT_AND_3_PHASE_ROADMAP.md). La Fase 1 prioriza estabilidad gráfica, rendimiento móvil, controles, guardados y pruebas de aceptación; las fases 2 y 3 completan jugabilidad, contenido, mods y LAN.
+Hoja de ruta de tres fases para la línea 1.0: [plan Minefade 1.0](docs/PHASES_MINEFADE_1_0.md). La Fase 1 establece contratos, versionado y seguridad; la Fase 2 aborda renderer, persistencia y rendimiento; la Fase 3 completa mundo, jugabilidad, contenido y LAN.
 
 Revisión técnica del renderizador voxel y correcciones de geometría de la versión 2.4.5: [auditoría del renderizador](docs/MINEFADE_2_4_5_RENDERER_AUDIT.md).
 
