@@ -203,8 +203,11 @@ private:
     mutable std::set<std::pair<int, int>> dirtyChunkMeshes_;
     std::deque<std::pair<int, int>> generationQueue_;
     std::set<std::pair<int, int>> queuedChunks_;
+    // Results from an older player streaming window must never enter the active world.
+    std::uint64_t generationRequestEpoch_{1};
     struct ChunkJob {
         std::pair<int, int> key;
+        std::uint64_t requestEpoch{0};
         std::future<Chunk> future;
     };
     // Reserve CPU for the renderer and the background mesher on mobile devices.
