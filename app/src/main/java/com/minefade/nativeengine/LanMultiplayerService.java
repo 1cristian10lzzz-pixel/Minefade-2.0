@@ -146,6 +146,14 @@ public final class LanMultiplayerService implements Closeable {
             if (renderTime >= b.timeNs) return values(b);
             final float alpha = Math.max(0.0f, Math.min(1.0f,
                     (renderTime - a.timeNs) / (float) Math.max(1L, b.timeNs - a.timeNs)));
+            try {
+                float[] rustResult = NativeBridge.nativeInterpolateLanState(
+                        values(a), values(b), alpha);
+                if (rustResult != null && rustResult.length == 6) return rustResult;
+            } catch (LinkageError ignored) {
+                // The Rust core is required for validated releases; retain safe interpolation
+                // only as a development fallback while native libraries are being rebuilt.
+            }
             float yawDelta = b.yaw - a.yaw;
             while (yawDelta > Math.PI) yawDelta -= (float) (Math.PI * 2.0);
             while (yawDelta < -Math.PI) yawDelta += (float) (Math.PI * 2.0);
@@ -844,10 +852,7 @@ public final class LanMultiplayerService implements Closeable {
             float yaw = Float.parseFloat(fields[6]);
             float moveX = Float.parseFloat(fields[7]);
             float moveY = Float.parseFloat(fields[8]);
-            if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z) || !Float.isFinite(yaw) ||
-                    !Float.isFinite(moveX) || !Float.isFinite(moveY) ||
-                    Math.abs(x) > 1_000_000f || y < -128f || y > 1024f || Math.abs(z) > 1_000_000f ||
-                    Math.abs(moveX) > 1.5f || Math.abs(moveY) > 1.5f) {
+            if (!NativeBridge.nativeValidateLanState(id, x, y, z, yaw, moveX, moveY)) {
                 return null;
             }
             return new RemotePlayer(id, name, x, y, z, yaw, moveX, moveY);
@@ -864,8 +869,7 @@ public final class LanMultiplayerService implements Closeable {
             int y = Integer.parseInt(fields[2]);
             int z = Integer.parseInt(fields[3]);
             int blockId = Integer.parseInt(fields[4]);
-            if (Math.abs(x) > 1_000_000 || y < 0 || y >= 96
-                    || Math.abs(z) > 1_000_000 || blockId < 0 || blockId > 65535) return null;
+            if (!NativeBridge.nativeValidateLanBlock(x, y, z, blockId)) return null;
             return new int[]{x, y, z, blockId};
         } catch (NumberFormatException error) {
             return null;
