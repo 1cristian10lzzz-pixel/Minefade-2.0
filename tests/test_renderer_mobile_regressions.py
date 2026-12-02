@@ -96,6 +96,19 @@ def test_renderer_draws_transparent_only_chunks_and_keeps_near_vegetation():
     assert "ShouldHideFace(block, getBlock(x + 1, y, z))" in WORLD
 
 
+
+
+def test_pause_menu_uses_mobile_first_hierarchy_and_large_touch_targets():
+    rml = (CPP / "ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
+    pause = rml[rml.index("/* Pause menu redesign"):rml.index("</style>", rml.index("/* Pause menu redesign"))]
+    assert "#pause-panel .pause-columns" in pause
+    assert "flex-direction: column" in pause
+    assert "#pause-panel .pause-main-actions" in pause and "width: 100%" in pause
+    assert "min-height: 54dp" in pause
+    assert "El mundo se reanuda cuando vuelvas a la partida" in rml
+    assert "Tu mundo está a salvo" not in rml
+
+
 if __name__ == "__main__":
     test_partial_opaque_voxels_do_not_cull_whole_cube_faces()
     test_mobile_single_chunk_meshing_uses_immutable_background_snapshot()
@@ -105,6 +118,7 @@ if __name__ == "__main__":
     test_world_creation_and_multiplayer_search_use_existing_world_and_lan_data()
     test_avatar_editor_uses_one_model_and_persistent_style_actions()
     test_renderer_draws_transparent_only_chunks_and_keeps_near_vegetation()
+    test_pause_menu_uses_mobile_first_hierarchy_and_large_touch_targets()
     print("Minefade renderer/mobile chunk regression checks passed.")
 
 
