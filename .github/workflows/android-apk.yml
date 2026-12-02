@@ -191,7 +191,7 @@ jobs:
       - name: Download validated APK artifact
         uses: actions/download-artifact@v7
         with:
-          name: Minefade-1.0.0-APK-${{ github.run_number }}
+          name: Minefade-2.0-APK-${{ github.run_number }}
           path: dist
 
       - name: Create draft prerelease
