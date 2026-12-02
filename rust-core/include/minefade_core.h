@@ -2,12 +2,13 @@
 #define MINEFADE_CORE_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define MINEFADE_CORE_ABI_VERSION 4u
+#define MINEFADE_CORE_ABI_VERSION 5u
 
 typedef struct MfPlayerState {
     float x, y, z;
@@ -132,6 +133,10 @@ typedef uint8_t (*MfIsSolidCallback)(int32_t x, int32_t y, int32_t z, void* user
 typedef int32_t (*MfSurfaceHeightCallback)(int32_t x, int32_t z, void* user_data);
 
 uint32_t minefade_core_abi_version(void);
+
+/* YAMALS 1.0: 0 valid, 1 invalid package, 2 invalid arguments. */
+uint32_t minefade_yamals_validate_package(
+    const uint8_t* data, size_t length, uint8_t* error_buffer, size_t error_capacity);
 
 #define MINEFADE_INVENTORY_SLOT_COUNT 36u
 
