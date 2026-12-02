@@ -56,4 +56,4 @@ La selección de materiales, reglas de colocación, árboles, vegetación, ruina
 - Rust FastNoise Lite (referencia de algoritmos disponibles; no sustituye las fórmulas compatibles de fase 1): https://docs.rs/fastnoise-lite/latest/fastnoise_lite/
 - Rust noise crate: https://docs.rs/noise/latest/noise/
 
-La fase 1 mantiene intencionadamente el generador v1 y no cambia el formato del mundo guardado. La comparación golden independiente contra el generador C++ anterior sigue pendiente y debe cerrarse antes de dar la fase por validada completamente. Las mejoras visuales y de distribución del terreno se introducen en la fase 2 con un identificador de versión por mundo.
+La fase 1 mantiene intencionadamente el generador v1 y no cambia el formato del mundo guardado. La comparación golden independiente entre el muestreador C++ anterior y Rust ya está implementada y pasó en CI para 16 combinaciones de semillas/coordenadas, incluidos negativos y bordes de chunk. La prueba física en Android/Mali sigue pendiente. Las mejoras visuales y de distribución del terreno se introducen en la fase 2 con un identificador de versión por mundo.
