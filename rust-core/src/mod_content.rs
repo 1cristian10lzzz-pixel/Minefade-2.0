@@ -151,9 +151,9 @@ fn ids(values: &[Value]) -> BTreeSet<String> {
     values.iter().filter_map(|v| v.get("id").and_then(Value::as_str).map(str::to_owned)).collect()
 }
 fn check_reference(value: &Value, namespace: &str, local: &BTreeSet<String>, field: &str) -> Result<(), String> {
-    let id = if value.is_string() { value.as_str() }
-        else { value.get("id").and_then(Value::as_str) }
-        .ok_or_else(|| format!("Referencia {field} sin ID."))?;
+    let maybe_id = if value.is_string() { value.as_str() }
+        else { value.get("id").and_then(Value::as_str) };
+    let id = maybe_id.ok_or_else(|| format!("Referencia {field} sin ID."))?;
     if !valid_namespaced_id(id, namespace) {
         return Err(format!("Referencia {field} con namespace inválido: {id}"));
     }
