@@ -9,6 +9,7 @@ HEADER = (CPP / "world/VoxelWorld.h").read_text(encoding="utf-8")
 RENDERER = (CPP / "render/WorldMeshRenderer.cpp").read_text(encoding="utf-8")
 ENGINE = (CPP / "engine/Engine.cpp").read_text(encoding="utf-8")
 NATIVE_TESTS = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
+RUST_TERRAIN = (ROOT / "rust-core/src/terrain.rs").read_text(encoding="utf-8")
 
 
 def test_partial_opaque_voxels_do_not_cull_whole_cube_faces():
@@ -123,10 +124,11 @@ def test_player_avatar_front_axis_matches_camera_forward_and_three_camera_modes_
 
 def test_surface_caves_keep_a_deep_roof_and_do_not_create_huge_exposed_voids():
     world = (CPP / "world/VoxelWorld.cpp").read_text(encoding="utf-8")
-    assert "const float caveGate=0.70f+fy*0.0007f;" in world
-    assert "columnNoise.cave_a[y]" in world and "columnNoise.cavern[y]" in world
-    assert "y>14&&y<height-10&&cavern>0.73f&&caveB>0.05f" in world
-    assert "y>8&&y<height-6&&caveA>caveGate&&caveB>0.16f" in world
+    assert "minefade_terrain_build_chunk(" in world
+    assert "let cave_gate = 0.70 + fy * 0.0007" in RUST_TERRAIN
+    assert "let broad_cavern = y > 14 && y < height - 10" in RUST_TERRAIN
+    assert "let winding_tunnel = y > 8 && y < height - 6" in RUST_TERRAIN
+    assert "noise.ore[y as usize]" in RUST_TERRAIN
 
 
 
