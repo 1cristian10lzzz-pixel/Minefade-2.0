@@ -128,7 +128,7 @@ Java_com_minefade_nativeengine_NativeBridge_nativeModDependsOn(
                     input.data(), input.size(),
                     reinterpret_cast<const std::uint8_t*>(candidate_chars), candidate_length,
                     reinterpret_cast<const std::uint8_t*>(dependency_chars), dependency_length);
-            result = resolved == 1 ? JNI_TRUE : JNI_FALSE;
+            result = resolved != 0 ? JNI_TRUE : JNI_FALSE;
         } else {
             env->ExceptionClear();
         }
