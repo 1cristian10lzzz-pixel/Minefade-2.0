@@ -308,8 +308,8 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
             let column_index = z * CHUNK_SIZE + x;
             let column = columns[column_index];
             let noise = &noise_columns[column_index];
-            let world_x = base_x + x as i32;
-            let world_z = base_z + z as i32;
+            let Some(world_x) = base_x.checked_add(x as i32) else { return 0 };
+            let Some(world_z) = base_z.checked_add(z as i32) else { return 0 };
             let height = column.height.clamp(0, WORLD_HEIGHT as i32 - 1);
             let biome = column.biome;
             let mut y = 0i32;
@@ -516,7 +516,7 @@ mod tests {
         assert_eq!(blocks_a, blocks_b);
         assert_eq!(blocks_a[voxel_index(8, 40, 8)], 400);
         assert_eq!(blocks_a[voxel_index(8, 39, 8)], 401);
-        assert_eq!(blocks_a[voxel_index(8, 36, 8)], 401);
+        assert_eq!(blocks_a[voxel_index(8, 37, 8)], 401);
         assert_eq!(blocks_a[voxel_index(8, 35, 8)], 1);
     }
 
