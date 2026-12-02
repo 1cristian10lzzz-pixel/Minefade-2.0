@@ -8,6 +8,13 @@ on:
       - "mods/minecraft_like/**"
       - "tools/mfmod3.py"
       - ".github/workflows/minecraft-like-mod.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "mods/minecraft_like/**"
+      - "tools/mfmod3.py"
+      - ".github/workflows/minecraft-like-mod.yml"
   workflow_dispatch:
 
 permissions:
