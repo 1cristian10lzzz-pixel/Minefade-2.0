@@ -1,0 +1,20 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_phase3_rust_content_registry_is_exposed_through_native_abi():
+    core = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
+    registry = (ROOT / "rust-core/src/mod_content.rs").read_text(encoding="utf-8")
+    header = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
+    jni = (ROOT / "app/src/main/cpp/mods/ModPackageJNI.cpp").read_text(encoding="utf-8")
+    bridge = (ROOT / "app/src/main/java/com/minefade/nativeengine/NativeBridge.java").read_text(encoding="utf-8")
+
+    assert "mod mod_content;" in core
+    assert "minefade_mod_validate_content_v1" in core
+    assert "validate_content" in registry
+    assert "valid_namespaced_id" in registry
+    assert "rejects_duplicate_ids_bad_namespace_and_missing_local_references" in registry
+    assert "minefade_mod_validate_content_v1" in header
+    assert "nativeValidateModContent" in jni
+    assert "nativeValidateModContent" in bridge
