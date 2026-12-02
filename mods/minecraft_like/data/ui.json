@@ -1,0 +1,11 @@
+{
+  "screens": [
+    {
+      "document": "assets/ui/guide.rml",
+      "style": "assets/ui/guide.rcss",
+      "actions": [
+        "close_screen"
+      ]
+    }
+  ]
+}
