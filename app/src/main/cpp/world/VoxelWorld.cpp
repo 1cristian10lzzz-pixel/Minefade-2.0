@@ -544,6 +544,67 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         seed_, chunkX, chunkZ, terrainColumns.data(),
         static_cast<std::uint32_t>(terrainColumns.size()), rustBlocks.data(),
         static_cast<std::uint32_t>(rustBlocks.size())) != 0u;
+
+    // Flatten the mod registry into a stable, numeric snapshot. The Rust core
+    // never receives C++ strings, vectors, or pointers into registry objects.
+    std::vector<MfTerrainStructureDefinition> rustStructures;
+    std::vector<MfTerrainStructureBlock> rustStructureBlocks;
+    if (rustVegetationReady && generateStructures_) {
+        for (const ModStructureDefinition& structure :
+             ModContentRegistry::Instance().Structures()) {
+            if (structure.blocks.empty() || structure.chance <= 0.0f ||
+                rustStructures.size() >= 4096u) continue;
+            const std::size_t firstBlock = rustStructureBlocks.size();
+            bool representable = true;
+            for (const ModStructureBlock& block : structure.blocks) {
+                if (block.x < std::numeric_limits<std::int16_t>::min() ||
+                    block.x > std::numeric_limits<std::int16_t>::max() ||
+                    block.y < std::numeric_limits<std::int16_t>::min() ||
+                    block.y > std::numeric_limits<std::int16_t>::max() ||
+                    block.z < std::numeric_limits<std::int16_t>::min() ||
+                    block.z > std::numeric_limits<std::int16_t>::max() ||
+                    rustStructureBlocks.size() >= 65536u) {
+                    representable = false;
+                    break;
+                }
+                const BlockId blockId = ResolveModBlockId(block.blockId);
+                rustStructureBlocks.push_back({
+                    static_cast<std::int16_t>(block.x),
+                    static_cast<std::int16_t>(block.y),
+                    static_cast<std::int16_t>(block.z),
+                    static_cast<std::uint16_t>(blockId),
+                });
+            }
+            if (!representable) {
+                rustStructureBlocks.resize(firstBlock);
+                continue;
+            }
+            std::uint32_t structureHash = seed_ ^
+                static_cast<std::uint32_t>(chunkX) * 0x9e3779b9u ^
+                static_cast<std::uint32_t>(chunkZ) * 0x85ebca6bu;
+            for (const unsigned char value : structure.id) {
+                structureHash ^= static_cast<std::uint32_t>(value);
+                structureHash *= 16777619u;
+            }
+            MfTerrainStructureDefinition snapshot{};
+            snapshot.structure_hash = structureHash;
+            snapshot.chance = structure.chance;
+            snapshot.first_block = static_cast<std::uint32_t>(firstBlock);
+            snapshot.block_count = static_cast<std::uint32_t>(
+                rustStructureBlocks.size() - firstBlock);
+            snapshot.replace_existing = structure.replaceExisting ? 1u : 0u;
+            rustStructures.push_back(snapshot);
+        }
+    }
+    const bool rustStructuresReady = rustVegetationReady &&
+        minefade_terrain_place_structures(
+            seed_, chunkX, chunkZ, terrainColumns.data(),
+            static_cast<std::uint32_t>(terrainColumns.size()),
+            rustStructures.data(), static_cast<std::uint32_t>(rustStructures.size()),
+            rustStructureBlocks.data(), static_cast<std::uint32_t>(rustStructureBlocks.size()),
+            rustBlocks.data(), static_cast<std::uint32_t>(rustBlocks.size()),
+            static_cast<std::uint8_t>(generateStructures_ ? 1u : 0u)) != 0u;
+
     if (rustBuildReady) {
         for (std::size_t i = 0; i < rustBlocks.size(); ++i) {
             chunk.blocks[i] = static_cast<BlockId>(rustBlocks[i]);
@@ -719,6 +780,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         }
     }
 
+    if (!rustStructuresReady) {
     // Deterministic surface ruins (phase 3). Each ruin is wholly contained in
     // its owning chunk, so loading chunks in a different order cannot leave
     // half-structures at borders. No existing block IDs or save formats change.
@@ -823,6 +885,8 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
                 chunk.blocks[Index(x, y, z)] = ResolveModBlockId(block.blockId);
             }
         }
+    }
+
     }
 
     return chunk;
