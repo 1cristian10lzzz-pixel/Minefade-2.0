@@ -36,6 +36,8 @@ add_custom_command(
         "${MINEFADE_NATIVE_ROOT}/rust-core/src/terrain.rs"
         "${MINEFADE_NATIVE_ROOT}/rust-core/src/mod_package.rs"
         "${MINEFADE_NATIVE_ROOT}/rust-core/src/mod_registry.rs"
+        "${MINEFADE_NATIVE_ROOT}/rust-core/src/render.rs"
+        "${MINEFADE_NATIVE_ROOT}/rust-core/src/lan.rs"
         "${MINEFADE_NATIVE_ROOT}/rust-core/include/minefade_core.h"
     WORKING_DIRECTORY "${MINEFADE_NATIVE_ROOT}"
     COMMENT "Building Minefade Rust gameplay/animation core for ${ANDROID_ABI}"
