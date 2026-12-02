@@ -861,18 +861,18 @@ mod tests {
 
     #[test]
     fn inventory_move_merge_split_and_durability_are_transactional() {
-        let mut slots = [2008u32, 20060, 0, 0];
+        let mut slots = [2008u32, 2060, 0, 0];
         let mut wear = [0u16; 4];
         assert_eq!(unsafe {
             minefade_inventory_move_or_merge(slots.as_mut_ptr(), wear.as_mut_ptr(), 4, 0, 1, 64, 0, 0)
         }, 1);
         assert_eq!(slots[0], 2004);
-        assert_eq!(slots[1], 20064);
+        assert_eq!(slots[1], 2064);
         assert_eq!(unsafe {
             minefade_inventory_split_stack(slots.as_mut_ptr(), wear.as_mut_ptr(), 4, 1, 2, 64, 0)
         }, 1);
-        assert_eq!(slots[1], 20032);
-        assert_eq!(slots[2], 20032);
+        assert_eq!(slots[1], 2032);
+        assert_eq!(slots[2], 2032);
 
         slots[0] = 3001;
         slots[1] = 3002;
