@@ -9,7 +9,7 @@ Cada subsistema se convierte con equivalencia verificable, se mejora y se conect
 - Portar a Rust el ruido Perlin 2D y el ruido fractal por octavas que usa la generación actual.
 - Portar clasificación climática/biomas y altura de superficie.
 - Portar los campos de ruido vertical usados por cuevas, cavernas y minerales.
-- Generar las 256 columnas de un chunk en una sola llamada FFI, evitando llamadas C++/Rust por bloque.
+- Generar las 256 columnas y sus campos de ruido por chunk mediante una llamada FFI; reutilizar muestras climáticas/continentales para reducir muestreos redundantes.
 - Mantener IDs de biomas, fórmulas, semilla y preset plano compatibles con el generador anterior.
 - Mantener fallback C++ si falla la llamada Rust para no convertir un error FFI en un chunk vacío.
 - Añadir pruebas Rust para determinismo, límites, preset plano, buffers inválidos y coordenadas negativas.
@@ -20,6 +20,10 @@ Cada subsistema se convierte con equivalencia verificable, se mejora y se conect
 La selección de materiales, reglas de colocación, árboles, vegetación, ruinas y estructuras todavía se ejecutan en C++. También la serialización MFVOX sigue en C++. Esto permite validar primero el mismo terreno base y las muestras de ruido antes de mover la mutación de bloques.
 
 ## Fase 2 — Construcción de chunks y contenido procedural
+
+**Primer bloque de Fase 2 integrado en esta rama:** el relleno de voxels, estratos, reglas de superficie por bioma, capa de agua, tallado de cuevas y distribución de minerales ya se ejecuta en Rust mediante `minefade_terrain_build_chunk`. Los bloques de superficie y relleno de biomas de mods se resuelven en C++ y cruzan la ABI como IDs numéricos validados, sin transferir punteros de strings. Si la ABI o el builder falla, el camino C++ anterior sigue disponible.
+
+**Pendiente dentro de Fase 2:** árboles, raíces, vegetación, formaciones especiales y estructuras siguen en C++ y se migrarán en los siguientes bloques.
 
 - Trasladar a Rust el relleno de bloques, estratos, agua, cuevas, minerales, árboles y vegetación.
 - Pasar registros de bloques y biomas de mods mediante snapshots/ABI versionada, sin punteros a strings de vida incierta.
@@ -52,4 +56,4 @@ La selección de materiales, reglas de colocación, árboles, vegetación, ruina
 - Rust FastNoise Lite (referencia de algoritmos disponibles; no sustituye las fórmulas compatibles de fase 1): https://docs.rs/fastnoise-lite/latest/fastnoise_lite/
 - Rust noise crate: https://docs.rs/noise/latest/noise/
 
-La fase 1 mantiene intencionadamente el generador v1 y no cambia la forma del mundo guardado. Las mejoras visuales y de distribución del terreno se introducen en la fase 2 con un identificador de versión por mundo.
+La fase 1 mantiene intencionadamente el generador v1 y no cambia el formato del mundo guardado. La comparación golden independiente contra el generador C++ anterior sigue pendiente y debe cerrarse antes de dar la fase por validada completamente. Las mejoras visuales y de distribución del terreno se introducen en la fase 2 con un identificador de versión por mundo.
