@@ -1,0 +1,1 @@
+El campo version del submódulo gameplay.mfmod conserva el formato legacy X.Y; la versión semántica completa del paquete está en manifest.json.
