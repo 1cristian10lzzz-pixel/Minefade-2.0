@@ -45,9 +45,19 @@ def test_android_version_and_release_documentation_match():
     assert "versionName 2.4.6" in WORKFLOW
 
 
+def test_prerelease_downloads_the_exact_artifact_uploaded_by_build_job():
+    uploaded = WORKFLOW.split("      - name: Upload APK artifact", 1)[1].split("  draft-prerelease:", 1)[0]
+    downloaded = WORKFLOW.split("      - name: Download validated APK artifact", 1)[1].split("      - name: Create draft prerelease", 1)[0]
+    import re
+    upload_name = re.search(r"name: (Minefade-[^\\s]+)", uploaded).group(1)
+    download_name = re.search(r"name: (Minefade-[^\\s]+)", downloaded).group(1)
+    assert upload_name == download_name
+
+
 if __name__ == "__main__":
     test_pull_requests_build_and_generated_assets_are_verified()
     test_write_permission_is_isolated_to_tag_prerelease_job()
     test_release_uses_persistent_signing_key_and_tags_build_production()
     test_android_version_and_release_documentation_match()
+    test_prerelease_downloads_the_exact_artifact_uploaded_by_build_job()
     print("Minefade repository workflow checks passed.")
