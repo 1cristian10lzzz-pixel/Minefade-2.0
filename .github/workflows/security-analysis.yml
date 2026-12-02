@@ -1,0 +1,32 @@
+name: Minefade workflow security
+
+on:
+  pull_request:
+    branches: ["**"]
+  push:
+    branches:
+      - main
+      - phase1-minefade-1.0-rust-core
+      - maintenance/audit-docs-and-tooling
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  zizmor:
+    name: Audit GitHub Actions security
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Analyze workflow security
+        uses: zizmorcore/zizmor-action@53290badfa369cb0bf7ad16342cb62c2fa47ac7b # v0.8.0
