@@ -1,0 +1,89 @@
+[
+  {
+    "id": "minecraft_like:copper_ingot",
+    "name": "Lingote de cobre",
+    "type": "item",
+    "icon": "assets/textures/copper_ingot.rgba",
+    "stack_limit": 64
+  },
+  {
+    "id": "minecraft_like:tin_ingot",
+    "name": "Lingote de estaño",
+    "type": "item",
+    "icon": "assets/textures/tin_ingot.rgba",
+    "stack_limit": 64
+  },
+  {
+    "id": "minecraft_like:steel_ingot",
+    "name": "Lingote de acero",
+    "type": "item",
+    "icon": "assets/textures/steel_ingot.rgba",
+    "stack_limit": 64
+  },
+  {
+    "id": "minecraft_like:steel_sword",
+    "name": "Espada de acero",
+    "type": "weapon",
+    "icon": "assets/textures/steel_sword.rgba",
+    "damage": 7,
+    "durability": 850,
+    "stack_limit": 1
+  },
+  {
+    "id": "minecraft_like:steel_pickaxe",
+    "name": "Pico de acero",
+    "type": "tool",
+    "tool": "pickaxe",
+    "icon": "assets/textures/steel_pickaxe.rgba",
+    "damage": 5,
+    "durability": 950,
+    "stack_limit": 1
+  },
+  {
+    "id": "minecraft_like:steel_helmet",
+    "name": "Casco de acero",
+    "type": "armor",
+    "icon": "assets/textures/steel_armor.rgba",
+    "armor_slot": "helmet",
+    "protection": 3,
+    "durability": 620,
+    "stack_limit": 1
+  },
+  {
+    "id": "minecraft_like:steel_chestplate",
+    "name": "Pechera de acero",
+    "type": "armor",
+    "icon": "assets/textures/steel_armor.rgba",
+    "armor_slot": "chestplate",
+    "protection": 8,
+    "durability": 900,
+    "stack_limit": 1
+  },
+  {
+    "id": "minecraft_like:steel_leggings",
+    "name": "Grebas de acero",
+    "type": "armor",
+    "icon": "assets/textures/steel_armor.rgba",
+    "armor_slot": "leggings",
+    "protection": 6,
+    "durability": 820,
+    "stack_limit": 1
+  },
+  {
+    "id": "minecraft_like:steel_boots",
+    "name": "Botas de acero",
+    "type": "armor",
+    "icon": "assets/textures/steel_armor.rgba",
+    "armor_slot": "boots",
+    "protection": 3,
+    "durability": 700,
+    "stack_limit": 1
+  },
+  {
+    "id": "minecraft_like:lantern",
+    "name": "Farol",
+    "type": "item",
+    "icon": "assets/textures/lantern.rgba",
+    "stack_limit": 64
+  }
+]
