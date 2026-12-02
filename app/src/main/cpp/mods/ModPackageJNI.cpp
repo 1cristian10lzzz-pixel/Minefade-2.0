@@ -1,8 +1,10 @@
 #include "minefade_core.h"
 
 #include <jni.h>
+#include <algorithm>
 #include <cstdint>
 #include <string>
+#include <new>
 #include <vector>
 
 namespace {
