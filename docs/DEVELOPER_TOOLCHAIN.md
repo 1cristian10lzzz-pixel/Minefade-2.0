@@ -1,72 +1,96 @@
-# Herramientas de desarrollo recomendadas
+# Herramientas de desarrollo y diagnóstico de Minefade
 
-Esta lista prioriza herramientas que aportan diagnósticos medibles a Minefade. No todas deben añadirse como dependencias del APK: varias son utilidades de desarrollo o diagnóstico.
+Esta guía separa las herramientas que ya se ejecutan en CI de las que requieren un ordenador y un dispositivo Android físico. Ninguna herramienta de perfilado se añade al APK de producción.
 
-## Núcleo Rust
+## Herramientas integradas en el repositorio
 
-- **rustup**: mantener Rust stable y targets `aarch64-linux-android` y `armv7-linux-androideabi`.
-- **Cargo**: compilar, resolver dependencias y ejecutar pruebas.
-- **rustfmt**: formato reproducible de código Rust.
-- **Clippy**: detectar errores frecuentes y patrones ineficientes.
+- **Rust stable + rustfmt**: formato y toolchain reproducibles, con targets Android `aarch64-linux-android` y `armv7-linux-androideabi`.
+- **Clippy**: análisis estático del núcleo Rust.
+- **Cargo test**: pruebas unitarias del núcleo Rust; se ejecutan desde `tests/run-world-tests.sh`.
+- **pytest**: regresiones de catálogos, importadores, entidades, renderizador y arranque.
+- **C++ smoke tests**: integración de mundo, jugador, modelos y registro de mods.
+- **zizmor**: análisis de seguridad de workflows de GitHub Actions.
+- **actionlint 1.7.12**: valida sintaxis YAML, expresiones, entradas/salidas de acciones, dependencias y errores habituales en workflows.
+- **Dependabot**: actualizaciones semanales agrupadas para Gradle, Cargo y GitHub Actions.
 
-Enlace: https://www.rust-lang.org/tools
+El workflow `.github/workflows/security-analysis.yml` ejecuta actionlint y zizmor en PR, pushes seleccionados y ejecución programada.
 
 Comandos locales:
 ```bash
-rustc --version
-cargo --version
+cargo fmt --manifest-path rust-core/Cargo.toml --all -- --check
+cargo clippy --manifest-path rust-core/Cargo.toml --all-targets --no-deps
 cargo test --manifest-path rust-core/Cargo.toml
-cargo fmt --manifest-path rust-core/Cargo.toml -- --check
-cargo clippy --manifest-path rust-core/Cargo.toml --all-targets -- -D warnings
+python3 -m pytest -q tests
+bash tests/run-world-tests.sh
 ```
 
-Ejecuta fmt/Clippy como tareas de mantenimiento y corrige sus avisos antes de convertirlos en bloqueos CI, para evitar romper el flujo por advertencias heredadas.
+## Perfilado Android y GPU
 
-## Android y GPU
+### Recomendado para diagnóstico de rendimiento
 
-- **Android Studio Profiler**: CPU, memoria, energía, hilos y trazas del proceso. Úsalo para medir carga de chunks, pausas y fugas.
+- **Android Performance Analyzer (APA)**: primera opción para perfilado de sistema Android; permite analizar CPU, GPU, memoria y consumo. Está en beta abierta, así que conviene registrar la versión utilizada en cada medición.
+  https://developer.android.com/agi
+- **Perfetto**: trazas de sistema para investigar planificación de CPU, frecuencia, procesos, memoria y pausas. Especialmente útil para tirones que no se explican mirando solo el proceso del juego.
+  https://perfetto.dev/
+- **Android Studio Profiler + Simpleperf**: inspección de memoria, hilos y perfiles de CPU, incluidos procesos nativos.
   https://developer.android.com/studio/profile
-- **Android GPU Inspector (AGI)**: análisis de frames, comandos GPU y métricas compatibles con el dispositivo.
-  https://gpuinspector.dev/
-- **RenderDoc**: capturas de frames y recursos gráficos cuando el driver/dispositivo ofrece soporte.
+
+### Diagnóstico gráfico especializado
+
+- **Android GPU Inspector (AGI)**: capturas y análisis de frames y llamadas Vulkan/OpenGL ES. Conserva como herramienta complementaria para el análisis GPU detallado; comprueba compatibilidad con la GPU Mali y su controlador concreto.
+  https://developer.android.com/agi
+- **RenderDoc**: captura de frames y recursos gráficos para OpenGL ES/Vulkan cuando el dispositivo, el driver y la configuración de depuración lo permiten.
   https://renderdoc.org/
-- **Android NDK + CMake**: toolchain nativa reproducible para ARM64/ARMv7.
-  https://developer.android.com/ndk
 
-Para Mali/Android de gama baja, registra modelo de GPU, versión del controlador, resolución, ABI, FPS, tiempo de frame, memoria y escena exacta. No compares perfiles usando solo FPS promedio: mide también percentiles p95/p99 y stutter.
+### Medición automatizada futura
 
-## CPU y código nativo
+- **Macrobenchmark / Microbenchmark**: medir arranque, navegación, animaciones y operaciones concretas de forma repetible. Requiere añadir un módulo de instrumentación Android y ejecutar en dispositivo/emulador compatible; no se activa como puerta de CI hasta que exista ese módulo.
+  https://developer.android.com/topic/performance/benchmarking/benchmarking-overview
 
-- **Tracy Profiler**: trazas de CPU, zonas, tareas y sincronización.
+Para comparar versiones, utiliza la misma escena, semilla, resolución, dispositivo, temperatura aproximada y configuración gráfica. Guarda trazas y registra FPS, tiempos de frame p50/p95/p99, stutter, memoria y consumo. No aceptes una optimización basándote solo en FPS promedio.
+
+## Herramientas nativas C/C++
+
+- **Tracy Profiler**: zonas de CPU, tareas y sincronización. Integrarlo solo detrás de una opción de compilación de diagnóstico, nunca por defecto en release.
   https://github.com/wolfpld/tracy
-- **clang-tidy**: análisis estático C++ y reglas de mantenibilidad.
+- **clang-tidy**: análisis estático C++; requiere una base de compilación/compile_commands.json fiable para evitar diagnósticos engañosos.
   https://clang.llvm.org/extra/clang-tidy/
-- **AddressSanitizer y UBSan**: localizar errores de memoria y comportamiento indefinido en builds compatibles.
+- **AddressSanitizer y UBSan**: detectar errores de memoria y comportamiento indefinido en builds de diagnóstico compatibles. No medir rendimiento ni distribuir APK release con sanitizers.
   https://clang.llvm.org/docs/AddressSanitizer.html
 
-No actives sanitizers en el APK release; úsalos en configuraciones de diagnóstico compatibles y conserva builds normales para medir rendimiento.
+## Herramientas Rust evaluadas
 
-## Pruebas y calidad
+- **cargo-audit**: avisos de seguridad RustSec. No se activa como puerta bloqueante mientras el proyecto no tenga un `rust-core/Cargo.lock` versionado.
+  https://github.com/rustsec/rustsec/tree/main/cargo-audit
+- **cargo-deny**: avisos, licencias, fuentes y dependencias duplicadas. Requiere primero revisar licencias reales y crear una política `deny.toml`; no inventar una lista blanca.
+  https://github.com/EmbarkStudios/cargo-deny
+- **cargo-nextest**: ejecutor alternativo de pruebas con aislamiento por test. La suite actual ya usa Cargo test y no justifica añadir otra capa todavía.
+  https://nexte.st/
+- **cargo-llvm-cov**: cobertura de líneas/regiones para localizar código sin pruebas. Incorporarlo cuando se establezca una línea base y umbral realista.
+  https://github.com/taiki-e/cargo-llvm-cov
+- **cargo-mutants**: pruebas de mutación para comprobar si las pruebas detectan cambios de comportamiento. Es una tarea profunda/manual, no una ejecución por cada commit.
+  https://github.com/sourcefrog/cargo-mutants
 
-- **pytest**: pruebas de contratos, importadores, catálogos y regresiones.
-  https://docs.pytest.org/
-- **Cargo test**: pruebas unitarias del núcleo Rust.\n- **cargo-audit**: revisar dependencias Rust contra la base de avisos RustSec; incorporarlo cuando el proyecto mantenga un `Cargo.lock` versionado y reproducible.\n  https://github.com/rustsec/rustsec/tree/main/cargo-audit\n- **cargo-deny**: revisar avisos, licencias y fuentes de dependencias; requiere una política `deny.toml` revisada para las licencias reales del proyecto.\n  https://github.com/EmbarkStudios/cargo-deny\n- **cargo-nextest**: ejecutor alternativo de pruebas Rust con aislamiento por test; opcional hasta que la suite justifique su coste adicional.\n  https://nexte.st/
-- **C++ smoke tests**: integración de mundo, jugador, modelos y registro de mods.
-- **GitHub Actions**: ejecución reproducible de suites y APK por commit.
-  https://docs.github.com/actions
+## Herramientas de seguridad evaluadas
 
-## Orden recomendado de incorporación
+- **Trivy**: escaneo de dependencias con lockfiles, secretos y configuraciones. Puede aportar más cobertura cuando se mantengan lockfiles reproducibles y se establezca una línea base de hallazgos.
+  https://trivy.dev/
+- **Betterleaks**: alternativa activa para buscar secretos en archivos e historial Git. Evaluar primero en modo informe para evitar falsos positivos; no se incorpora como bloqueo hasta revisar el historial.
+  https://github.com/betterleaks/betterleaks
 
-1. Mantener pytest + Cargo test + pruebas C++ como puerta obligatoria.
-2. Añadir métricas de profiling detrás de una build de diagnóstico.
-3. Incorporar clang-tidy en un perfil incremental, empezando por archivos modificados.
-4. Añadir AGI/RenderDoc como procedimiento manual reproducible, no como requisito de cada PR.
-5. Publicar informes comparables de escenas y dispositivos antes de aceptar optimizaciones.
+## Orden de adopción
 
-## Reglas
+1. Mantener pruebas existentes, rustfmt, Clippy, actionlint y zizmor.
+2. Crear y revisar el lockfile Rust antes de activar cargo-audit, cargo-deny o análisis de vulnerabilidades de dependencias como puerta obligatoria.
+3. Preparar un perfil de diagnóstico Android con APA y Perfetto; usar AGI/RenderDoc para capturas GPU específicas.
+4. Añadir Macrobenchmark cuando exista módulo de instrumentación y un dispositivo/emulador de pruebas estable.
+5. Añadir cobertura y mutación cuando haya una línea base que permita interpretar los resultados.
 
-- Medir antes y después con la misma escena, semilla, resolución y dispositivo.
-- No sacrificar corrección geométrica ni persistencia para ganar FPS.
-- Mantener todas las llamadas GLES en el hilo dueño del contexto.
+## Reglas de seguridad y rendimiento
+
+- No subir keystores, contraseñas, tokens, capturas con datos personales ni trazas sin revisar.
+- No añadir herramientas de diagnóstico como dependencias del APK release salvo necesidad demostrada.
+- Mantener las llamadas GLES en el hilo dueño del contexto.
 - Mantener workers de meshing limitados y basados en snapshots inmutables.
-- No introducir dependencias de profiling en el paquete release salvo necesidad justificada.
+- Medir builds release/profileables para rendimiento; los builds debug distorsionan las mediciones.
+- No borrar versiones, ramas ni ejecuciones históricas como parte de la limpieza de herramientas.
