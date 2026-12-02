@@ -223,7 +223,7 @@ def main():
 
     recipes=[]
     def recipe(key,name,out,count,ingredients,station="crafting_table"):
-        recipes.append({"id":f"{MOD}:{key}","name":name,
+        recipes.append({"id":f"{MOD}:recipe_{key}","name":name,
             "output":{"id":f"{MOD}:{out}","count":count},
             "ingredients":[{"id":i,"count":n} for i,n in ingredients],"station":station})
     recipe("smelt_cobalt","Fundir cobalto","cobalt_ingot",1,[(f"{MOD}:cobalt_raw",1)],"furnace")
