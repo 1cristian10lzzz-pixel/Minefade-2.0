@@ -298,3 +298,42 @@ def test_crafting_uses_distinct_furnace_and_stonecutter_stations_and_expanded_re
     assert 'findId("minefade_raw_" + metal)' in engine
     assert "HasNearbyBlock(const std::string& blockKey) const;" in header
     assert "iron_bars" in activity and "redstone_lamp" in activity
+
+def test_terrain_noise_biomes_height_and_cave_fields_are_generated_in_rust_batches():
+    world = (CPP / "world/VoxelWorld.cpp").read_text(encoding="utf-8")
+    rust = (ROOT / "rust-core/src/terrain.rs").read_text(encoding="utf-8")
+    core = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
+    abi = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
+    cmake = (CPP / "CMakeLists.txt").read_text(encoding="utf-8")
+    make_chunk = world[world.index("VoxelWorld::Chunk VoxelWorld::MakeChunk"):
+                       world.index("void VoxelWorld::StartNextChunkJob")]
+    assert "mod terrain;" in core
+    assert "minefade_terrain_generate_chunk(" in make_chunk
+    assert "terrainColumns.data()" in make_chunk
+    assert "terrainNoise.data()" in make_chunk
+    assert "columnNoise.cave_a[y]" in make_chunk
+    assert "columnNoise.cave_b[y]" in make_chunk
+    assert "columnNoise.cavern[y]" in make_chunk
+    assert "columnNoise.ore[y]" in make_chunk
+    assert "columnNoise.cave_climate" in make_chunk
+    assert "minefade_terrain_sample_column(" in world
+    assert "fn sample_column(" in rust
+    assert "fn fractal_noise2d(" in rust
+    assert "fn noise2d(" in rust
+    assert "minefade_terrain_generate_chunk" in abi
+    assert "MINEFADE_CORE_ABI_VERSION 3u" in abi
+    assert 'minefade_core_abi_version() -> u32 {\\n    3\\n}' in core
+    assert "rust-core/src/terrain.rs" in cmake
+
+
+def test_rust_terrain_migration_preserves_seed_and_flat_world_contract():
+    rust = (ROOT / "rust-core/src/terrain.rs").read_text(encoding="utf-8")
+    world = (CPP / "world/VoxelWorld.cpp").read_text(encoding="utf-8")
+    tests = (ROOT / "rust-core/src/terrain.rs").read_text(encoding="utf-8")
+    assert "0x9e37_79b9" in rust and "0x85eb_ca6b" in rust
+    assert "flat_world" in rust and "height: 3" in rust
+    assert "chunk_x.checked_mul(CHUNK_SIZE as i32)" in rust
+    assert "chunk_z.checked_mul(CHUNK_SIZE as i32)" in rust
+    assert "terrain_sampling_is_seeded_stable_and_bounded" in tests
+    assert "chunk_batch_matches_single_column_at_negative_and_positive_edges" in tests
+    assert "MFVOX003" in world
