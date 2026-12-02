@@ -27,10 +27,14 @@
 - Hecho en integración: ABI 5, declaración C, adaptadores JNI para validación y resolución de dependencias, CMake y declaraciones Java; ModManager ya delega la validación de dependencias al núcleo Rust.
 - Hecho en versión: versionName 1.0.0 y versionCode 38.
 - Integración reconciliada en la rama candidata: inventario y operaciones de slots en Rust (Player.cpp); worldgen por columnas/chunks, vegetación y estructuras en Rust (VoxelWorld.cpp); culling AABB del renderer en Rust con GLES aún en C++; validación de paquetes MFMod v1 y dependencias en Rust; validación/interpolación LAN en Rust mediante JNI.
-- Pendiente para cerrar Fase 1: conectar SAF importer con el validador e instalador transaccional; convertir loaders heredados en import-only; migrador v1/v2/v3; registry/lockfile y consumo end-to-end; validar MFVOX; CI verde en el SHA final y pruebas físicas de instalación.
+- Pendiente para cerrar Fase 1: conectar SAF importer con el validador e instalador transaccional; convertir loaders heredados en import-only; migrador v1/v2/v3; registry/lockfile y consumo end-to-end; validar MFVOX; CI verde en el SHA final y pruebas físicas de instalación. Esta actualización todavía no cierra estos puntos.
 - No se declara terminado el sistema de mods ni se anuncia un APK 1.0 estable: falta completar SAF/migración/lockfile, CI de la rama integrada y pruebas físicas.
 
 ## Fase 2 — Renderer, mundo grande y rendimiento Android (P0/P1)
+
+### Corrección aplicada en esta actualización
+
+- Cada ventana de streaming recibe un epoch. Los resultados de generación de chunks pertenecientes a una ventana anterior se consumen y descartan; no pueden añadirse al mundo ni borrar la solicitud nueva del mismo chunk. El límite de workers sigue siendo dos y no se aumenta la carga de CPU.
 
 1. Meshing por secciones 16×16×16 con snapshots inmutables y halo versionado.
 2. Oráculo geométrico para caras faltantes/duplicadas, formas parciales, cavidades y límites XYZ.
@@ -45,6 +49,11 @@
 **Cierre de fase:** tests geométricos sin caras incorrectas; cero resultados obsoletos publicados; recuperación tras interrupciones; sesiones largas sin crecimiento no acotado; métricas p50/p95/p99 comparadas con baseline en Mali y Adreno.
 
 ## Fase 3 — Mundo, jugabilidad, contenido y multijugador (P1/P2)
+
+### Primer cimiento añadido en esta actualización
+
+- Nuevo validador Rust de definiciones declarativas con IDs namespaced, límites por categoría, referencias internas verificables, estaciones/atributos acotados y rutas de recursos seguras.
+- ABI C y JNI exponen la validación a Android. Esto prepara el registro de contenido, pero todavía no registra ni activa bloques/ítems nuevos en el motor.
 
 1. Worldgen Rust completo por etapas, generationVersion efectivo, golden seeds, coordenadas negativas y estructuras trans-chunk.
 2. Bloques/objetos con forma, orientación, colisión, interacción, receta, sonido, luz, drops y serialización coherentes.
