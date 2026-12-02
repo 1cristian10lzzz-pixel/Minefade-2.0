@@ -79,6 +79,22 @@ typedef struct MfTerrainNoiseColumn {
     float cave_climate;
 } MfTerrainNoiseColumn;
 
+typedef struct MfTerrainStructureDefinition {
+    uint32_t structure_hash;
+    float chance;
+    uint32_t first_block;
+    uint32_t block_count;
+    uint8_t replace_existing;
+    uint8_t reserved[3];
+} MfTerrainStructureDefinition;
+
+typedef struct MfTerrainStructureBlock {
+    int16_t x;
+    int16_t y;
+    int16_t z;
+    uint16_t block_id;
+} MfTerrainStructureBlock;
+
 uint8_t minefade_terrain_sample_column(
     uint32_t seed, int32_t world_x, int32_t world_z,
     uint8_t flat_world, MfTerrainColumn* output);
@@ -98,6 +114,13 @@ uint8_t minefade_terrain_place_vegetation(
     uint32_t seed, int32_t chunk_x, int32_t chunk_z,
     const MfTerrainColumn* columns, uint32_t column_capacity,
     uint16_t* output_blocks, uint32_t output_capacity);
+
+uint8_t minefade_terrain_place_structures(
+    uint32_t seed, int32_t chunk_x, int32_t chunk_z,
+    const MfTerrainColumn* columns, uint32_t column_capacity,
+    const MfTerrainStructureDefinition* structures, uint32_t structure_count,
+    const MfTerrainStructureBlock* structure_blocks, uint32_t structure_block_count,
+    uint16_t* output_blocks, uint32_t output_capacity, uint8_t generate_structures);
 
 typedef struct MfDroppedItemState {
     float x, y, z;
