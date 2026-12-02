@@ -55,6 +55,49 @@ Java_com_minefade_nativeengine_NativeBridge_nativeValidateModPackage(
 }
 
 
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_minefade_nativeengine_NativeBridge_nativeValidateModContent(
+        JNIEnv* env, jclass, jstring mod_id, jbyteArray content_json) {
+    if (mod_id == nullptr || content_json == nullptr)
+        return env->NewStringUTF("Faltan el namespace o las definiciones del mod.");
+    const jsize id_length = env->GetStringUTFLength(mod_id);
+    const jsize input_length = env->GetArrayLength(content_json);
+    constexpr jsize kMaxInput = 4 * 1024 * 1024;
+    constexpr std::size_t kOutputCapacity = 4096u;
+    if (id_length <= 0 || id_length > 64 || input_length <= 0 || input_length > kMaxInput)
+        return env->NewStringUTF("Namespace o tamaño de definiciones fuera del límite.");
+    const char* id_chars = env->GetStringUTFChars(mod_id, nullptr);
+    if (id_chars == nullptr) return env->NewStringUTF("No se pudo leer el namespace.");
+    try {
+        std::vector<std::uint8_t> input(static_cast<std::size_t>(input_length));
+        std::vector<std::uint8_t> output(kOutputCapacity, 0);
+        env->GetByteArrayRegion(content_json, 0, input_length,
+                                reinterpret_cast<jbyte*>(input.data()));
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            env->ReleaseStringUTFChars(mod_id, id_chars);
+            return env->NewStringUTF("No se pudieron leer las definiciones.");
+        }
+        const std::uint32_t status = minefade_mod_validate_content_v1(
+            reinterpret_cast<const std::uint8_t*>(id_chars),
+            static_cast<std::size_t>(id_length), input.data(), input.size(),
+            output.data(), output.size());
+        env->ReleaseStringUTFChars(mod_id, id_chars);
+        if (status == 0) return env->NewStringUTF("");
+        if (status == 2) return env->NewStringUTF("Argumentos inválidos al validar el contenido.");
+        if (status == 3) return env->NewStringUTF("El informe de validación supera el límite.");
+        return env->NewStringUTF(reinterpret_cast<const char*>(output.data()));
+    } catch (const std::bad_alloc&) {
+        env->ReleaseStringUTFChars(mod_id, id_chars);
+        return env->NewStringUTF("Memoria insuficiente para validar el contenido.");
+    } catch (...) {
+        env->ReleaseStringUTFChars(mod_id, id_chars);
+        return env->NewStringUTF("Error inesperado al validar el contenido.");
+    }
+}
+
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_minefade_nativeengine_NativeBridge_nativeResolveModLoadOrder(
         JNIEnv* env, jclass, jbyteArray descriptors_json) {
