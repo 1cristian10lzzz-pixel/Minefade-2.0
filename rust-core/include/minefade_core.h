@@ -148,6 +148,10 @@ uint32_t minefade_mod_validate_v1(
 /* Writes a JSON array of MFMod IDs in deterministic dependency order. */
 uint32_t minefade_mod_resolve_v1(
     const uint8_t* input, size_t input_length, uint8_t* output, size_t output_capacity);
+uint32_t minefade_mod_validate_content_v1(
+    const uint8_t* mod_id, size_t mod_id_length,
+    const uint8_t* input, size_t input_length,
+    uint8_t* output, size_t output_capacity);
 uint8_t minefade_mod_has_dependency_v1(
     const uint8_t* input, size_t input_length,
     const uint8_t* candidate_id, size_t candidate_length,
