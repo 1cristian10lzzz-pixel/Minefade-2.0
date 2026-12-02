@@ -5,6 +5,7 @@
 //! live here and are exposed through a stable C ABI for the existing engine.
 
 mod terrain;
+mod mod_package;
 
 use core::ffi::c_void;
 use core::f32::consts::PI;
