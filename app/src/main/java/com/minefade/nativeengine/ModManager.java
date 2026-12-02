@@ -594,6 +594,27 @@ public final class ModManager {
     private static boolean validateMod3Definitions(Map<String, byte[]> files, String modId,
                                                     Set<String> capabilities) {
         try {
+            // Rust is the second, authoritative schema/reference check. Java keeps
+            // the Android asset-byte checks below; it does not own content semantics.
+            JSONObject registry = new JSONObject();
+            String[][] categories = {
+                    {"blocks", "data/blocks.json"}, {"items", "data/items.json"},
+                    {"recipes", "data/recipes.json"}, {"entities", "data/entities.json"},
+                    {"biomes", "data/biomes.json"}, {"structures", "data/structures.json"}
+            };
+            for (String[] category : categories) {
+                byte[] definitions = files.get(category[1]);
+                if (definitions != null)
+                    registry.put(category[0], new JSONArray(new String(definitions, StandardCharsets.UTF_8)));
+            }
+            JSONArray resources = new JSONArray();
+            for (String path : files.keySet()) if (path.startsWith("assets/")) resources.put(path);
+            registry.put("resources", resources);
+            String rustError = NativeBridge.nativeValidateModContent(
+                    modId, registry.toString().getBytes(StandardCharsets.UTF_8));
+            if (rustError == null || !rustError.isEmpty()) {
+                return false;
+            }
             byte[] raw = files.get("data/blocks.json");
             if (raw != null) {
                 if (!capabilities.contains("blocks")) return false;
