@@ -489,6 +489,43 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
         terrainNoise.data(), static_cast<std::uint32_t>(terrainNoise.size())) != 0u;
 
+    // Resolve mod-biome surface blocks on the C++ side, then pass only stable
+    // numeric block IDs into Rust. No string pointers cross the FFI boundary.
+    std::array<std::uint16_t, MINEFADE_TERRAIN_COLUMN_COUNT> customSurfaceBlocks{};
+    std::array<std::uint16_t, MINEFADE_TERRAIN_COLUMN_COUNT> customFillerBlocks{};
+    if (rustTerrainReady) {
+        for (std::size_t i = 0; i < terrainColumns.size(); ++i) {
+            const ModBiomeDefinition* customBiome = FindModBiomeForClimate(
+                terrainColumns[i].temperature, terrainColumns[i].humidity);
+            if (customBiome == nullptr) continue;
+            const auto resolveOpaqueCube = [](const std::string& key) -> std::uint16_t {
+                if (key.empty()) return 0u;
+                const BlockId id = ResolveModBlockId(key);
+                const BlockDefinition* definition = GetBlockDefinition(id);
+                if (id == BlockId::Air || definition == nullptr ||
+                    definition->shape != BlockShape::Cube ||
+                    (definition->flags & BlockOpaque) == 0u) return 0u;
+                return static_cast<std::uint16_t>(id);
+            };
+            customSurfaceBlocks[i] = resolveOpaqueCube(customBiome->surfaceBlock);
+            customFillerBlocks[i] = resolveOpaqueCube(customBiome->fillerBlock);
+        }
+    }
+
+    std::vector<std::uint16_t> rustBlocks(kChunkVolume, 0u);
+    const bool rustBuildReady = rustTerrainReady && minefade_terrain_build_chunk(
+        seed_, chunkX, chunkZ,
+        terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
+        terrainNoise.data(), static_cast<std::uint32_t>(terrainNoise.size()),
+        customSurfaceBlocks.data(), customFillerBlocks.data(),
+        static_cast<std::uint32_t>(customSurfaceBlocks.size()),
+        rustBlocks.data(), static_cast<std::uint32_t>(rustBlocks.size())) != 0u;
+    if (rustBuildReady) {
+        for (std::size_t i = 0; i < rustBlocks.size(); ++i) {
+            chunk.blocks[i] = static_cast<BlockId>(rustBlocks[i]);
+        }
+    }
+
     for(int z=0;z<kChunkSize;++z)for(int x=0;x<kChunkSize;++x) {
         const int wx=chunkX*kChunkSize+x,wz=chunkZ*kChunkSize+z;
         const std::size_t columnIndex = static_cast<std::size_t>(z * kChunkSize + x);
@@ -506,6 +543,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         const MfTerrainNoiseColumn& columnNoise = terrainNoise[columnIndex];
         const ModBiomeDefinition* customBiome =
             FindModBiomeForClimate(climateTemperature, climateHumidity);
+        if (!rustBuildReady) {
         for(int y=0;y<=height;++y) {
             BlockId block = y < 17 ? BlockId::Deepslate : BlockId::Stone;
             if(y==height) {
@@ -593,6 +631,7 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         // Oceans and low-lying wetlands fill to the common water table.
         if(height<kSeaLevel && (biome==Biome::Ocean || biome==Biome::Swamp || biome==Biome::MangroveSwamp || biome==Biome::River || biome==Biome::Beach)) {
             for(int y=height+1;y<=kSeaLevel;++y)chunk.blocks[Index(x,y,z)]=BlockId::Water;
+        }
         }
         const std::uint32_t cellHash=Hash(seed_^static_cast<std::uint32_t>((wx/7)*0x45d9f3bu)^static_cast<std::uint32_t>((wz/7)*0x119de1f3u));
         const bool treeCell=(cellHash%9u)==0u&&(x%7==3)&&(z%7==3);
