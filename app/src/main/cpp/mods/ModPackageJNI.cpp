@@ -53,3 +53,45 @@ Java_com_minefade_nativeengine_NativeBridge_nativeValidateModPackage(
         return env->NewStringUTF("Error inesperado al validar el paquete MFMod.");
     }
 }
+
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_minefade_nativeengine_NativeBridge_nativeResolveModLoadOrder(
+        JNIEnv* env, jclass, jbyteArray descriptors_json) {
+    if (descriptors_json == nullptr) {
+        return env->NewStringUTF("No se recibió la lista de dependencias.");
+    }
+    const jsize length = env->GetArrayLength(descriptors_json);
+    constexpr jsize kMaxInput = 1024 * 1024;
+    constexpr std::size_t kOutputCapacity = 64u * 1024u;
+    if (length <= 0 || length > kMaxInput) {
+        return env->NewStringUTF("La lista de dependencias está vacía o supera 1 MiB.");
+    }
+    try {
+        std::vector<std::uint8_t> input(static_cast<std::size_t>(length));
+        env->GetByteArrayRegion(descriptors_json, 0, length,
+                                reinterpret_cast<jbyte*>(input.data()));
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            return env->NewStringUTF("No se pudo leer la lista de dependencias.");
+        }
+        std::vector<std::uint8_t> output(kOutputCapacity, 0);
+        const std::uint32_t result = minefade_mod_resolve_v1(
+                input.data(), input.size(), output.data(), output.size());
+        if (result == 0) {
+            return env->NewStringUTF(reinterpret_cast<const char*>(output.data()));
+        }
+        if (result == 3) {
+            return env->NewStringUTF("La lista resuelta supera el límite de salida.");
+        }
+        const auto terminator = std::find(output.begin(), output.end(), 0);
+        const std::string message(output.begin(), terminator);
+        return env->NewStringUTF(message.empty()
+                ? "No se pudieron resolver las dependencias MFMod v1."
+                : message.c_str());
+    } catch (const std::bad_alloc&) {
+        return env->NewStringUTF("Memoria insuficiente para resolver dependencias.");
+    } catch (...) {
+        return env->NewStringUTF("Error inesperado al resolver dependencias MFMod.");
+    }
+}
