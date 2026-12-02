@@ -907,6 +907,8 @@ mod tests {
 
     #[test]
     fn structure_stage_places_seeded_ruins_and_mod_snapshot_blocks() {
+        assert_eq!(core::mem::size_of::<MfTerrainStructureDefinition>(), 20);
+        assert_eq!(core::mem::size_of::<MfTerrainStructureBlock>(), 8);
         let mut columns = [MfTerrainColumn::default(); COLUMN_COUNT];
         let mut blocks = vec![0u16; BLOCK_COUNT];
         for column in &mut columns {
