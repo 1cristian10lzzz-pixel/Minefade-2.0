@@ -4,6 +4,8 @@
 //! directly to GLES/RmlUi. Player motion, environment clocks and pose evaluation
 //! live here and are exposed through a stable C ABI for the existing engine.
 
+mod terrain;
+
 use core::ffi::c_void;
 use core::f32::consts::PI;
 
@@ -171,7 +173,7 @@ fn quality_scale(quality: u8) -> f32 {
 
 #[no_mangle]
 pub extern "C" fn minefade_core_abi_version() -> u32 {
-    2
+    3
 }
 
 /// Check that an encoded inventory can accept an item without mutating it.
