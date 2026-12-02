@@ -1,0 +1,25 @@
+<rml>
+  <head>
+    <title>Minefade Minecraft Like</title>
+    <link type="text/rcss" href="guide.rcss"/>
+  </head>
+  <body>
+    <div class="panel">
+      <h1>Minefade: mundo ampliado</h1>
+      <p>Una expansión de construcción, exploración y supervivencia.</p>
+      <div class="section">
+        <h2>Construcción</h2>
+        <p>Granito, diorita, andesita, pizarra profunda, mármol, ladrillos musgosos, losas, escaleras, paneles y rejas.</p>
+      </div>
+      <div class="section">
+        <h2>Minería y equipo</h2>
+        <p>Busca cobre y estaño, fúndelos para fabricar acero y crea herramientas y armadura.</p>
+      </div>
+      <div class="section">
+        <h2>Exploración</h2>
+        <p>Explora bosques otoñales, tierras altas y praderas; busca ruinas y entradas de minas.</p>
+      </div>
+      <button id="minefade-close">Volver al juego</button>
+    </div>
+  </body>
+</rml>
