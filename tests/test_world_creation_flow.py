@@ -349,4 +349,6 @@ def test_rust_terrain_migration_preserves_seed_and_flat_world_contract():
     assert "LegacyTerrainSampleForTesting" in world
     assert "terrainParityCases" in (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
     assert "MINEFADE_TEST_LEGACY_TERRAIN=1" in (ROOT / "tests/run-world-tests.sh").read_text(encoding="utf-8")
-    assert "MFVOX003" in world
+    assert "MFVOX003" in world and "MFVOX004" in world
+    assert "loadedGenerationVersion" in world
+    assert "GenerationVersion()" in (ROOT / "app/src/main/cpp/world/VoxelWorld.h").read_text(encoding="utf-8")
