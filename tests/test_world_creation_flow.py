@@ -325,6 +325,7 @@ def test_terrain_noise_biomes_height_and_cave_fields_are_generated_in_rust_batch
     assert "fn fractal_noise2d(" in rust
     assert "fn noise2d(" in rust
     assert "minefade_terrain_generate_chunk" in abi
+    assert "minefade_terrain_place_vegetation" in abi
     assert "MINEFADE_CORE_ABI_VERSION 4u" in abi
     assert 'minefade_core_abi_version() -> u32 {' in core
     assert '\n    4\n}' in core
@@ -341,4 +342,7 @@ def test_rust_terrain_migration_preserves_seed_and_flat_world_contract():
     assert "chunk_z.checked_mul(CHUNK_SIZE as i32)" in rust
     assert "terrain_sampling_is_seeded_stable_and_bounded" in tests
     assert "chunk_batch_matches_single_column_at_negative_and_positive_edges" in tests
+    assert "LegacyTerrainSampleForTesting" in world
+    assert "terrainParityCases" in (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
+    assert "MINEFADE_TEST_LEGACY_TERRAIN=1" in (ROOT / "tests/run-world-tests.sh").read_text(encoding="utf-8")
     assert "MFVOX003" in world
