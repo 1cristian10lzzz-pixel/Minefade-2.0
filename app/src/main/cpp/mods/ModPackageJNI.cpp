@@ -105,8 +105,12 @@ Java_com_minefade_nativeengine_NativeBridge_nativeModDependsOn(
         return JNI_FALSE;
     }
     const jsize input_length = env->GetArrayLength(descriptors_json);
+    const jsize candidate_length = env->GetStringUTFLength(candidate_id);
+    const jsize dependency_length = env->GetStringUTFLength(dependency_id);
     constexpr jsize kMaxInput = 1024 * 1024;
-    if (input_length <= 0 || input_length > kMaxInput) return JNI_FALSE;
+    if (input_length <= 0 || input_length > kMaxInput ||
+        candidate_length <= 0 || candidate_length > 64 ||
+        dependency_length <= 0 || dependency_length > 64) return JNI_FALSE;
 
     const char* candidate_chars = env->GetStringUTFChars(candidate_id, nullptr);
     if (candidate_chars == nullptr) return JNI_FALSE;
@@ -122,12 +126,12 @@ Java_com_minefade_nativeengine_NativeBridge_nativeModDependsOn(
         env->GetByteArrayRegion(descriptors_json, 0, input_length,
                                 reinterpret_cast<jbyte*>(input.data()));
         if (!env->ExceptionCheck()) {
-            const auto candidate_length = std::char_traits<char>::length(candidate_chars);
-            const auto dependency_length = std::char_traits<char>::length(dependency_chars);
             const std::uint8_t resolved = minefade_mod_has_dependency_v1(
                     input.data(), input.size(),
-                    reinterpret_cast<const std::uint8_t*>(candidate_chars), candidate_length,
-                    reinterpret_cast<const std::uint8_t*>(dependency_chars), dependency_length);
+                    reinterpret_cast<const std::uint8_t*>(candidate_chars),
+                    static_cast<std::size_t>(candidate_length),
+                    reinterpret_cast<const std::uint8_t*>(dependency_chars),
+                    static_cast<std::size_t>(dependency_length));
             result = resolved != 0 ? JNI_TRUE : JNI_FALSE;
         } else {
             env->ExceptionClear();
