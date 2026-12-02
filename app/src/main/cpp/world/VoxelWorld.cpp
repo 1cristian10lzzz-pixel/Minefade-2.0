@@ -1497,6 +1497,54 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
         result.lod = SelectChunkLod(chunk.x, chunk.z,
             centerChunkX, centerChunkZ, lodEnabled);
 
+        // Rust now owns the production greedy mesher for full opaque cubes.
+        // C++ remains the fallback and still builds partial/cutout/transparent geometry.
+        bool rustMesherSucceeded = false;
+        std::array<std::uint16_t, 18u * kWorldHeight * 18u> rustHalo{};
+        std::set<std::uint16_t> usedBlockIds;
+        for (int haloY = 0; haloY < kWorldHeight; ++haloY) {
+            for (int haloZ = -1; haloZ <= kChunkSize; ++haloZ) {
+                for (int haloX = -1; haloX <= kChunkSize; ++haloX) {
+                    const BlockId block = getMeshBlock(baseX + haloX, haloY, baseZ + haloZ);
+                    const std::uint16_t rawId = static_cast<std::uint16_t>(block);
+                    const std::size_t haloIndex =
+                        (static_cast<std::size_t>(haloY) * 18u + static_cast<std::size_t>(haloZ + 1)) * 18u +
+                        static_cast<std::size_t>(haloX + 1);
+                    rustHalo[haloIndex] = rawId;
+                    if (rawId != static_cast<std::uint16_t>(BlockId::Air)) usedBlockIds.insert(rawId);
+                }
+            }
+        }
+        std::vector<MfRenderBlockInfo> rustDefinitions;
+        rustDefinitions.reserve(usedBlockIds.size());
+        for (const std::uint16_t rawId : usedBlockIds) {
+            const BlockDefinition* definition = GetBlockDefinition(static_cast<BlockId>(rawId));
+            if (definition == nullptr) continue;
+            const bool opaqueCube = definition->shape == BlockShape::Cube &&
+                (definition->flags & BlockOpaque) != 0u &&
+                (definition->flags & (BlockTransparent | BlockFluid)) == 0u;
+            rustDefinitions.push_back(MfRenderBlockInfo{
+                rawId, static_cast<std::uint16_t>(opaqueCube ? 1u : 0u),
+                definition->tileTop, definition->tileSide, definition->tileBottom
+            });
+        }
+        MfRenderMeshBuffer rustMesh{};
+        const std::uint8_t rustStatus = minefade_render_build_opaque_mesh(
+            rustHalo.data(), rustHalo.size(), rustDefinitions.data(), rustDefinitions.size(),
+            chunk.x, chunk.z, &rustMesh);
+        if (rustStatus != 0u && rustMesh.length <= rustMesh.capacity &&
+            (rustMesh.length == 0u || rustMesh.vertices != nullptr)) {
+            static_assert(sizeof(WorldVertex) == sizeof(MfRenderVertex),
+                          "Rust/C++ mesh vertex ABI must stay identical");
+            result.opaque.resize(rustMesh.length);
+            if (rustMesh.length != 0u) {
+                std::memcpy(result.opaque.data(), rustMesh.vertices,
+                            rustMesh.length * sizeof(WorldVertex));
+            }
+            rustMesherSucceeded = true;
+        }
+        minefade_render_free_mesh(&rustMesh);
+
         struct FaceCell { std::uint16_t tile{0}; bool visible{false}; };
         const auto coordinates = [&](int face,int slice,int u,int v) {
             if (face<=1) return std::array<int,3>{{slice,u,v}};
@@ -1504,6 +1552,7 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
             return std::array<int,3>{{v,u,slice}};
         };
 
+        if (!rustMesherSucceeded) {
         // Greedy meshing: all full opaque cube faces are merged into maximal
         // coplanar rectangles that share the same atlas tile and face lighting.
         // Local UVs repeat inside the atlas tile, so large surfaces keep their
@@ -1600,6 +1649,7 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                     }
                 }
             }
+        }
         }
 
         // Non-cube geometry and transparent cube surfaces retain their original
