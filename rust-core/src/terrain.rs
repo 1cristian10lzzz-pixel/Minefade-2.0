@@ -259,6 +259,152 @@ pub unsafe extern "C" fn minefade_terrain_generate_chunk(
     1
 }
 
+
+/// Build the block volume from stable terrain samples.
+/// This stage owns strata, biome surface rules, cave carving, ore placement,
+/// and the water table. Trees, vegetation and structures remain separate stages.
+const BLOCK_COUNT: usize = CHUNK_SIZE * WORLD_HEIGHT * CHUNK_SIZE;
+const SEA_LEVEL: i32 = 34;
+
+#[inline]
+fn voxel_index(x: usize, y: usize, z: usize) -> usize {
+    (y * CHUNK_SIZE + z) * CHUNK_SIZE + x
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn minefade_terrain_build_chunk(
+    seed: u32,
+    chunk_x: i32,
+    chunk_z: i32,
+    columns: *const MfTerrainColumn,
+    column_capacity: u32,
+    noise_columns: *const MfTerrainNoiseColumn,
+    noise_capacity: u32,
+    custom_surface_blocks: *const u16,
+    custom_filler_blocks: *const u16,
+    custom_capacity: u32,
+    output_blocks: *mut u16,
+    output_capacity: u32,
+) -> u8 {
+    if columns.is_null() || column_capacity < COLUMN_COUNT as u32
+        || noise_columns.is_null() || noise_capacity < COLUMN_COUNT as u32
+        || custom_surface_blocks.is_null() || custom_filler_blocks.is_null()
+        || custom_capacity < COLUMN_COUNT as u32
+        || output_blocks.is_null() || output_capacity < BLOCK_COUNT as u32 {
+        return 0;
+    }
+    let Some(base_x) = chunk_x.checked_mul(CHUNK_SIZE as i32) else { return 0 };
+    let Some(base_z) = chunk_z.checked_mul(CHUNK_SIZE as i32) else { return 0 };
+
+    let columns = unsafe { slice::from_raw_parts(columns, COLUMN_COUNT) };
+    let noise_columns = unsafe { slice::from_raw_parts(noise_columns, COLUMN_COUNT) };
+    let custom_surface = unsafe { slice::from_raw_parts(custom_surface_blocks, COLUMN_COUNT) };
+    let custom_filler = unsafe { slice::from_raw_parts(custom_filler_blocks, COLUMN_COUNT) };
+    let output = unsafe { slice::from_raw_parts_mut(output_blocks, BLOCK_COUNT) };
+    output.fill(0);
+
+    for z in 0..CHUNK_SIZE {
+        for x in 0..CHUNK_SIZE {
+            let column_index = z * CHUNK_SIZE + x;
+            let column = columns[column_index];
+            let noise = &noise_columns[column_index];
+            let world_x = base_x + x as i32;
+            let world_z = base_z + z as i32;
+            let height = column.height.clamp(0, WORLD_HEIGHT as i32 - 1);
+            let biome = column.biome;
+            let mut y = 0i32;
+
+            while y <= height {
+                let mut block: u16 = if y < 17 { 285 } else { 1 }; // deepslate / stone
+                if y == height {
+                    block = match biome {
+                        DESERT | OCEAN | BEACH => 12,
+                        RIVER => 13,
+                        BADLANDS => 210,
+                        MUSHROOM_FIELDS => 137,
+                        MANGROVE_SWAMP => 321,
+                        ICE_SPIKES => 212,
+                        SNOW => 98,
+                        MOUNTAINS if height > 69 => 98,
+                        STONY_PEAKS if height > 63 => 1,
+                        _ => 2,
+                    };
+                } else if y >= height - 3 {
+                    block = match biome {
+                        DESERT | SAVANNA | BEACH => 12,
+                        BADLANDS => 217,
+                        MANGROVE_SWAMP => 321,
+                        _ => 3,
+                    };
+                } else {
+                    let fy = y as f32;
+                    let cave_a = noise.cave_a[y as usize];
+                    let cave_b = noise.cave_b[y as usize];
+                    let cavern = noise.cavern[y as usize];
+                    let cave_gate = 0.70 + fy * 0.0007;
+                    let broad_cavern = y > 14 && y < height - 10 && cavern > 0.73 && cave_b > 0.05;
+                    let winding_tunnel = y > 8 && y < height - 6 && cave_a > cave_gate && cave_b > 0.16;
+                    if broad_cavern || winding_tunnel {
+                        block = 0;
+                        let cave_climate = noise.cave_climate;
+                        let cave_hash = |a: i32, b: i32, c: i32| -> u32 {
+                            let coordinates = world_x.wrapping_mul(a)
+                                .wrapping_add(world_z.wrapping_mul(b))
+                                .wrapping_add(y.wrapping_mul(c)) as u32;
+                            hash(seed ^ coordinates)
+                        };
+                        if y < 38 && biome == JUNGLE && cave_climate > 0.68
+                            && cave_hash(31, 17, 7) % 17 == 0 {
+                            block = 62;
+                        } else if y < 30 && cave_climate > 0.77 && cavern > 0.62
+                            && cave_hash(13, 29, 11) % 29 == 0 {
+                            block = 298;
+                        } else if y < 14 && cave_climate < -0.70 && cavern > 0.60
+                            && cave_hash(19, 23, 5) % 31 == 0 {
+                            block = 326;
+                        }
+                    } else {
+                        let ore = noise.ore[y as usize];
+                        if y < 17 {
+                            if ore > 0.91 { block = 293; }
+                            else if ore < -0.90 { block = 289; }
+                            else if ore > 0.82 { block = 287; }
+                            else if ore < -0.78 { block = 286; }
+                            else if y < 14 && ore > 0.76 && cave_b < -0.4 { block = 290; }
+                            else if ore < -0.83 && cave_b > 0.55 { block = 292; }
+                            else if ore > 0.75 && cave_b > 0.55 { block = 291; }
+                            else if ore > -0.74 && ore < -0.70 && cave_b < -0.25 { block = 288; }
+                        } else {
+                            if y < 18 && ore > 0.91 { block = 69; }
+                            else if y < 27 && ore < -0.90 { block = 14; }
+                            else if y < 42 && ore > 0.82 { block = 15; }
+                            else if y < 55 && ore < -0.78 { block = 16; }
+                            else if y < 31 && ore > 0.76 && cave_b < -0.4 { block = 91; }
+                            else if y < 39 && ore < -0.83 && cave_b > 0.55 { block = 27; }
+                            else if y < 58 && ore > 0.69 && ore < 0.73 { block = 284; }
+                        }
+                    }
+                }
+
+                if y == height && custom_surface[column_index] != 0 {
+                    block = custom_surface[column_index];
+                } else if y >= height - 3 && y < height && custom_filler[column_index] != 0 {
+                    block = custom_filler[column_index];
+                }
+                output[voxel_index(x, y as usize, z)] = block;
+                y += 1;
+            }
+
+            if height < SEA_LEVEL && matches!(biome, OCEAN | SWAMP | MANGROVE_SWAMP | RIVER | BEACH) {
+                for water_y in (height + 1)..=SEA_LEVEL {
+                    output[voxel_index(x, water_y as usize, z)] = 9;
+                }
+            }
+        }
+    }
+    1
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -336,4 +482,88 @@ mod tests {
             minefade_terrain_sample_column(1, 0, 0, 0, core::ptr::null_mut())
         }, 0);
     }
+
+    #[test]
+    fn block_builder_is_deterministic_and_applies_surface_filler_and_water_rules() {
+        let mut columns = [MfTerrainColumn::default(); COLUMN_COUNT];
+        let noise = vec![MfTerrainNoiseColumn::default(); COLUMN_COUNT];
+        let mut surface = [0u16; COLUMN_COUNT];
+        let mut filler = [0u16; COLUMN_COUNT];
+        let mut blocks_a = vec![0u16; BLOCK_COUNT];
+        let mut blocks_b = vec![0u16; BLOCK_COUNT];
+        for index in 0..COLUMN_COUNT {
+            columns[index] = MfTerrainColumn {
+                biome: PLAINS, reserved: [0; 3], height: 40,
+                temperature: 0.0, humidity: 0.0,
+            };
+            surface[index] = 400;
+            filler[index] = 401;
+        }
+        assert_eq!(unsafe {
+            minefade_terrain_build_chunk(
+                77, -1, 2, columns.as_ptr(), COLUMN_COUNT as u32,
+                noise.as_ptr(), COLUMN_COUNT as u32, surface.as_ptr(), filler.as_ptr(),
+                COLUMN_COUNT as u32, blocks_a.as_mut_ptr(), BLOCK_COUNT as u32,
+            )
+        }, 1);
+        assert_eq!(unsafe {
+            minefade_terrain_build_chunk(
+                77, -1, 2, columns.as_ptr(), COLUMN_COUNT as u32,
+                noise.as_ptr(), COLUMN_COUNT as u32, surface.as_ptr(), filler.as_ptr(),
+                COLUMN_COUNT as u32, blocks_b.as_mut_ptr(), BLOCK_COUNT as u32,
+            )
+        }, 1);
+        assert_eq!(blocks_a, blocks_b);
+        assert_eq!(blocks_a[voxel_index(8, 40, 8)], 400);
+        assert_eq!(blocks_a[voxel_index(8, 39, 8)], 401);
+        assert_eq!(blocks_a[voxel_index(8, 36, 8)], 401);
+        assert_eq!(blocks_a[voxel_index(8, 35, 8)], 1);
+    }
+
+    #[test]
+    fn block_builder_fills_ocean_to_the_shared_waterline() {
+        let mut columns = [MfTerrainColumn::default(); COLUMN_COUNT];
+        let noise = vec![MfTerrainNoiseColumn::default(); COLUMN_COUNT];
+        let surface = [0u16; COLUMN_COUNT];
+        let filler = [0u16; COLUMN_COUNT];
+        let mut blocks = vec![0u16; BLOCK_COUNT];
+        for column in &mut columns {
+            column.biome = OCEAN;
+            column.height = 20;
+        }
+        assert_eq!(unsafe {
+            minefade_terrain_build_chunk(
+                12, 0, 0, columns.as_ptr(), COLUMN_COUNT as u32,
+                noise.as_ptr(), COLUMN_COUNT as u32, surface.as_ptr(), filler.as_ptr(),
+                COLUMN_COUNT as u32, blocks.as_mut_ptr(), BLOCK_COUNT as u32,
+            )
+        }, 1);
+        assert_eq!(blocks[voxel_index(4, 20, 4)], 12);
+        assert_eq!(blocks[voxel_index(4, 21, 4)], 9);
+        assert_eq!(blocks[voxel_index(4, 34, 4)], 9);
+    }
+
+    #[test]
+    fn block_builder_rejects_short_or_null_buffers() {
+        let columns = [MfTerrainColumn::default(); COLUMN_COUNT];
+        let noise = vec![MfTerrainNoiseColumn::default(); COLUMN_COUNT];
+        let surface = [0u16; COLUMN_COUNT];
+        let filler = [0u16; COLUMN_COUNT];
+        let mut blocks = vec![0u16; BLOCK_COUNT];
+        assert_eq!(unsafe {
+            minefade_terrain_build_chunk(
+                1, 0, 0, columns.as_ptr(), 1, noise.as_ptr(), COLUMN_COUNT as u32,
+                surface.as_ptr(), filler.as_ptr(), COLUMN_COUNT as u32,
+                blocks.as_mut_ptr(), BLOCK_COUNT as u32,
+            )
+        }, 0);
+        assert_eq!(unsafe {
+            minefade_terrain_build_chunk(
+                1, 0, 0, columns.as_ptr(), COLUMN_COUNT as u32, noise.as_ptr(),
+                COLUMN_COUNT as u32, surface.as_ptr(), filler.as_ptr(),
+                COLUMN_COUNT as u32, core::ptr::null_mut(), 0,
+            )
+        }, 0);
+    }
+
 }
