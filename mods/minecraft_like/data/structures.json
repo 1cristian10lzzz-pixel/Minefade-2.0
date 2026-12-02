@@ -1,0 +1,215 @@
+[
+  {
+    "id": "minecraft_like:ruined_watchtower",
+    "chance": 0.025,
+    "replace_existing": false,
+    "blocks": [
+      {
+        "pos": [
+          0,
+          0,
+          0
+        ],
+        "block": "minecraft_like:mossy_brick"
+      },
+      {
+        "pos": [
+          1,
+          0,
+          0
+        ],
+        "block": "minecraft_like:mossy_brick"
+      },
+      {
+        "pos": [
+          -1,
+          0,
+          0
+        ],
+        "block": "minecraft_like:mossy_brick"
+      },
+      {
+        "pos": [
+          0,
+          0,
+          1
+        ],
+        "block": "minecraft_like:mossy_brick"
+      },
+      {
+        "pos": [
+          0,
+          0,
+          -1
+        ],
+        "block": "minecraft_like:mossy_brick"
+      },
+      {
+        "pos": [
+          0,
+          1,
+          0
+        ],
+        "block": "minecraft_like:mossy_brick"
+      },
+      {
+        "pos": [
+          0,
+          2,
+          0
+        ],
+        "block": "minecraft_like:mossy_brick"
+      },
+      {
+        "pos": [
+          0,
+          3,
+          0
+        ],
+        "block": "minecraft_like:mossy_brick"
+      },
+      {
+        "pos": [
+          1,
+          3,
+          0
+        ],
+        "block": "minecraft_like:stone_stairs"
+      },
+      {
+        "pos": [
+          -1,
+          3,
+          0
+        ],
+        "block": "minecraft_like:stone_stairs"
+      }
+    ]
+  },
+  {
+    "id": "minecraft_like:stone_shrine",
+    "chance": 0.018,
+    "replace_existing": false,
+    "blocks": [
+      {
+        "pos": [
+          0,
+          0,
+          0
+        ],
+        "block": "minecraft_like:marble"
+      },
+      {
+        "pos": [
+          1,
+          0,
+          0
+        ],
+        "block": "minecraft_like:marble"
+      },
+      {
+        "pos": [
+          -1,
+          0,
+          0
+        ],
+        "block": "minecraft_like:marble"
+      },
+      {
+        "pos": [
+          0,
+          0,
+          1
+        ],
+        "block": "minecraft_like:marble"
+      },
+      {
+        "pos": [
+          0,
+          0,
+          -1
+        ],
+        "block": "minecraft_like:marble"
+      },
+      {
+        "pos": [
+          0,
+          1,
+          0
+        ],
+        "block": "minecraft_like:glowstone_bricks"
+      },
+      {
+        "pos": [
+          0,
+          2,
+          0
+        ],
+        "block": "minecraft_like:marble"
+      }
+    ]
+  },
+  {
+    "id": "minecraft_like:abandoned_mine_entrance",
+    "chance": 0.012,
+    "replace_existing": false,
+    "blocks": [
+      {
+        "pos": [
+          0,
+          0,
+          0
+        ],
+        "block": "minecraft_like:deepslate"
+      },
+      {
+        "pos": [
+          1,
+          0,
+          0
+        ],
+        "block": "minecraft_like:deepslate"
+      },
+      {
+        "pos": [
+          -1,
+          0,
+          0
+        ],
+        "block": "minecraft_like:deepslate"
+      },
+      {
+        "pos": [
+          0,
+          1,
+          0
+        ],
+        "block": "minecraft_like:oak_planks"
+      },
+      {
+        "pos": [
+          0,
+          2,
+          0
+        ],
+        "block": "minecraft_like:oak_planks"
+      },
+      {
+        "pos": [
+          1,
+          1,
+          0
+        ],
+        "block": "minecraft_like:oak_planks"
+      },
+      {
+        "pos": [
+          -1,
+          1,
+          0
+        ],
+        "block": "minecraft_like:oak_planks"
+      }
+    ]
+  }
+]
