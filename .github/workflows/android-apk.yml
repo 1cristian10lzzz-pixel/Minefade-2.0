@@ -76,6 +76,12 @@ jobs:
           rustup target list --installed
           sdkmanager --list_installed
 
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path rust-core/Cargo.toml --all -- --check
+
+      - name: Run Rust Clippy analysis
+        run: cargo clippy --manifest-path rust-core/Cargo.toml --all-targets --no-deps
+
       - name: Install Python test runner
         run: |
           python3 -m pip install --upgrade pip
