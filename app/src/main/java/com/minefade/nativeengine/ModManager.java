@@ -1346,7 +1346,8 @@ public final class ModManager {
                     packages.toString().getBytes(StandardCharsets.UTF_8),
                     candidate.id, dependencyId);
         } catch (Exception ignored) {
-            return false;
+            // A malformed dependency manifest must never permit unsafe removal.
+            return true;
         }
     }
 
