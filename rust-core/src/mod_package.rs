@@ -68,7 +68,7 @@ pub fn validate_package(bytes: &[u8]) -> Result<(), String> {
     }
     let mut zip = ZipArchive::new(Cursor::new(bytes))
         .map_err(|_| "El archivo no es un ZIP válido.".to_string())?;
-    if zip.is_empty() || zip.len() > MAX_ENTRIES {
+    if zip.len() == 0 || zip.len() > MAX_ENTRIES {
         return Err("Cantidad de entradas ZIP fuera del límite.".into());
     }
 
