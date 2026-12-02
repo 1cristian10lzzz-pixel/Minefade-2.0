@@ -5,7 +5,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const MAX_INPUT: usize = 1024 * 1024;
 const MAX_PACKAGES: usize = 512;
-const MAX_OUTPUT: usize = 64 * 1024;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -58,7 +57,7 @@ pub fn resolve_load_order(json: &[u8]) -> Result<Vec<String>, String> {
     for (id, (_, package)) in &by_id {
         let mut seen_dependencies = BTreeSet::new();
         for dependency in &package.dependencies {
-            if !valid_id(&dependency.id) || !seen_dependencies.insert(dependency.id.clone()) {
+            if !valid_id(&dependency.id) || dependency.id == *id || !seen_dependencies.insert(dependency.id.clone()) {
                 return Err(format!("Dependencia inválida o duplicada en {id}."));
             }
             let Some((dependency_version, _)) = by_id.get(&dependency.id) else {
