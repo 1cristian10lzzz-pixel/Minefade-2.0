@@ -405,6 +405,145 @@ pub unsafe extern "C" fn minefade_terrain_build_chunk(
     1
 }
 
+
+/// Deterministically place trees, roots and biome ground cover after the base
+/// voxel volume has been built. The chunk-local bounds prevent cross-chunk writes.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_terrain_place_vegetation(
+    seed: u32,
+    chunk_x: i32,
+    chunk_z: i32,
+    columns: *const MfTerrainColumn,
+    column_capacity: u32,
+    output_blocks: *mut u16,
+    output_capacity: u32,
+) -> u8 {
+    if columns.is_null() || column_capacity < COLUMN_COUNT as u32
+        || output_blocks.is_null() || output_capacity < BLOCK_COUNT as u32 {
+        return 0;
+    }
+    let Some(base_x) = chunk_x.checked_mul(CHUNK_SIZE as i32) else { return 0 };
+    let Some(base_z) = chunk_z.checked_mul(CHUNK_SIZE as i32) else { return 0 };
+    if base_x.checked_add(CHUNK_SIZE as i32 - 1).is_none()
+        || base_z.checked_add(CHUNK_SIZE as i32 - 1).is_none() {
+        return 0;
+    }
+    let columns = unsafe { slice::from_raw_parts(columns, COLUMN_COUNT) };
+    let blocks = unsafe { slice::from_raw_parts_mut(output_blocks, BLOCK_COUNT) };
+
+    for z in 0..CHUNK_SIZE {
+        for x in 0..CHUNK_SIZE {
+            let column_index = z * CHUNK_SIZE + x;
+            let column = columns[column_index];
+            let height = column.height.clamp(0, WORLD_HEIGHT as i32 - 1);
+            let biome = column.biome;
+            let world_x = base_x + x as i32;
+            let world_z = base_z + z as i32;
+            // Signed division intentionally matches C++ integer division toward zero.
+            let hash_x = ((world_x / 7) as u32).wrapping_mul(0x45d9_f3b);
+            let hash_z = ((world_z / 7) as u32).wrapping_mul(0x119d_e1f3);
+            let cell_hash = hash(seed ^ hash_x ^ hash_z);
+            let tree_cell = cell_hash % 9 == 0 && x % 7 == 3 && z % 7 == 3;
+            let forest_biome = matches!(
+                biome, FOREST | PLAINS | SWAMP | TAIGA | BIRCH_FOREST
+                    | DARK_FOREST | JUNGLE | CHERRY_GROVE | MANGROVE_SWAMP
+            );
+
+            if tree_cell && forest_biome {
+                let trunk_height = (if biome == JUNGLE { 7 } else { 4 })
+                    + ((cell_hash >> 9) % 3) as i32;
+                // The crown extends two blocks above the trunk; check its real
+                // maximum rather than the old, too-small height+9 estimate.
+                if height + trunk_height + 2 < WORLD_HEIGHT as i32 {
+                    let cherry = biome == CHERRY_GROVE;
+                    let mangrove = biome == MANGROVE_SWAMP;
+                    let trunk: u16 = if cherry { 306 } else if mangrove { 314 } else { 17 };
+                    let leaves: u16 = if cherry { 309 } else if mangrove { 317 }
+                        else if biome == TAIGA || biome == DARK_FOREST { 202 } else { 24 };
+                    for dy in 1..=trunk_height {
+                        blocks[voxel_index(x, (height + dy) as usize, z)] = trunk;
+                    }
+                    let crown_radius: i32 = if biome == JUNGLE { 3 } else { 2 };
+                    for dy in (trunk_height - 1)..=(trunk_height + 2) {
+                        for dz in -crown_radius..=crown_radius {
+                            for dx in -crown_radius..=crown_radius {
+                                let radius = dx.abs() + dz.abs()
+                                    + if dy == trunk_height + 2 { 1 } else { 0 };
+                                if radius > crown_radius * 2 { continue; }
+                                let lx = x as i32 + dx;
+                                let lz = z as i32 + dz;
+                                let ly = height + dy;
+                                if lx >= 0 && lx < CHUNK_SIZE as i32
+                                    && lz >= 0 && lz < CHUNK_SIZE as i32
+                                    && ly >= 0 && ly < WORLD_HEIGHT as i32 {
+                                    let index = voxel_index(lx as usize, ly as usize, lz as usize);
+                                    if blocks[index] == 0 { blocks[index] = leaves; }
+                                }
+                            }
+                        }
+                    }
+                    if mangrove && height > SEA_LEVEL - 1 {
+                        for dx in -1i32..=1 {
+                            for dz in -1i32..=1 {
+                                if (dx == 0) != (dz == 0) {
+                                    let lx = x as i32 + dx;
+                                    let lz = z as i32 + dz;
+                                    if lx >= 0 && lx < CHUNK_SIZE as i32
+                                        && lz >= 0 && lz < CHUNK_SIZE as i32 {
+                                        blocks[voxel_index(lx as usize, (height - 1) as usize, lz as usize)] = 320;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if height + 1 < WORLD_HEIGHT as i32 {
+                let above = voxel_index(x, (height + 1) as usize, z);
+                if cell_hash % 31 == 0
+                    && matches!(biome, FOREST | PLAINS | BIRCH_FOREST | CHERRY_GROVE)
+                    && blocks[above] == 0 {
+                    blocks[above] = if cell_hash & 0x100 != 0 { 50 } else { 51 };
+                }
+                if biome == MUSHROOM_FIELDS && cell_hash % 23 == 0 && blocks[above] == 0 {
+                    blocks[above] = if cell_hash & 0x200 != 0 { 53 } else { 52 };
+                }
+            }
+
+            if biome == ICE_SPIKES && height + 7 < WORLD_HEIGHT as i32 && cell_hash % 41 == 0 {
+                let spike = 3 + ((cell_hash >> 10) % 5) as i32;
+                for dy in 1..=spike {
+                    blocks[voxel_index(x, (height + dy) as usize, z)] =
+                        if dy % 3 == 0 { 213 } else { 212 };
+                }
+            }
+            if biome == BADLANDS && height + 4 < WORLD_HEIGHT as i32 && cell_hash % 39 == 0 {
+                for dy in 1..=3 {
+                    blocks[voxel_index(x, (height + dy) as usize, z)] = 210;
+                }
+            }
+            if cell_hash % 127 == 0 && biome == MOUNTAINS && height + 2 < WORLD_HEIGHT as i32 {
+                blocks[voxel_index(x, (height + 1) as usize, z)] = 4;
+                if x + 1 < CHUNK_SIZE {
+                    blocks[voxel_index(x + 1, (height + 1) as usize, z)] = 1;
+                }
+                if z + 1 < CHUNK_SIZE {
+                    blocks[voxel_index(x, (height + 1) as usize, z + 1)] = 4;
+                }
+            }
+            if matches!(biome, DESERT | SAVANNA)
+                && height + 4 < WORLD_HEIGHT as i32 && cell_hash % 47 == 0 {
+                let cactus_height = 2 + ((cell_hash >> 8) % 3) as i32;
+                for dy in 1..=cactus_height {
+                    blocks[voxel_index(x, (height + dy) as usize, z)] = 99;
+                }
+            }
+        }
+    }
+    1
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -562,6 +701,57 @@ mod tests {
                 1, 0, 0, columns.as_ptr(), COLUMN_COUNT as u32, noise.as_ptr(),
                 COLUMN_COUNT as u32, surface.as_ptr(), filler.as_ptr(),
                 COLUMN_COUNT as u32, core::ptr::null_mut(), 0,
+            )
+        }, 0);
+    }
+
+
+    #[test]
+    fn vegetation_is_seeded_stable_and_stays_inside_the_chunk_volume() {
+        let mut columns = [MfTerrainColumn::default(); COLUMN_COUNT];
+        let mut first = vec![0u16; BLOCK_COUNT];
+        let mut second = vec![0u16; BLOCK_COUNT];
+        for column in &mut columns {
+            column.biome = PLAINS;
+            column.height = 40;
+        }
+        for blocks in [&mut first, &mut second] {
+            for z in 0..CHUNK_SIZE {
+                for x in 0..CHUNK_SIZE {
+                    blocks[voxel_index(x, 40, z)] = 2;
+                }
+            }
+        }
+        assert_eq!(unsafe {
+            minefade_terrain_place_vegetation(
+                77, -1, 2, columns.as_ptr(), COLUMN_COUNT as u32,
+                first.as_mut_ptr(), BLOCK_COUNT as u32,
+            )
+        }, 1);
+        assert_eq!(unsafe {
+            minefade_terrain_place_vegetation(
+                77, -1, 2, columns.as_ptr(), COLUMN_COUNT as u32,
+                second.as_mut_ptr(), BLOCK_COUNT as u32,
+            )
+        }, 1);
+        assert_eq!(first, second);
+        assert!(first.iter().any(|block| *block == 50 || *block == 51));
+        assert_eq!(first.len(), BLOCK_COUNT);
+    }
+
+    #[test]
+    fn vegetation_rejects_invalid_buffers_and_overflowing_chunk_coordinates() {
+        let columns = [MfTerrainColumn::default(); COLUMN_COUNT];
+        let mut blocks = vec![0u16; BLOCK_COUNT];
+        assert_eq!(unsafe {
+            minefade_terrain_place_vegetation(
+                1, 0, 0, columns.as_ptr(), 1, blocks.as_mut_ptr(), BLOCK_COUNT as u32,
+            )
+        }, 0);
+        assert_eq!(unsafe {
+            minefade_terrain_place_vegetation(
+                1, i32::MAX / CHUNK_SIZE as i32, 0, columns.as_ptr(),
+                COLUMN_COUNT as u32, blocks.as_mut_ptr(), BLOCK_COUNT as u32,
             )
         }, 0);
     }
