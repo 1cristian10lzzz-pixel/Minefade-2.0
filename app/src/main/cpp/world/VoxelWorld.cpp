@@ -1810,9 +1810,10 @@ bool VoxelWorld::Save(const std::string& filePath,const Vec3& playerPosition,
         const std::filesystem::path path(filePath);if(path.has_parent_path())std::filesystem::create_directories(path.parent_path());
         const std::filesystem::path temp=path.string()+".tmp";
         std::ofstream file(temp,std::ios::binary|std::ios::trunc);if(!file)return false;
-        constexpr char magic[8]={'M','F','V','O','X','0','0','3'};
+        constexpr char magic[8]={'M','F','V','O','X','0','0','4'};
         const std::uint32_t count=static_cast<std::uint32_t>(chunks_.size());
         file.write(magic,sizeof(magic));file.write(reinterpret_cast<const char*>(&seed_),sizeof(seed_));
+        file.write(reinterpret_cast<const char*>(&generationVersion_),sizeof(generationVersion_));
         file.write(reinterpret_cast<const char*>(&playerPosition),sizeof(playerPosition));
         file.write(reinterpret_cast<const char*>(inventory.data()),static_cast<std::streamsize>(inventory.size()*sizeof(inventory[0])));
         file.write(reinterpret_cast<const char*>(&count),sizeof(count));
@@ -1865,9 +1866,12 @@ bool VoxelWorld::Load(const std::string& filePath,Vec3& playerPosition,
     const bool legacy=std::memcmp(magic,"MFVOX001",8)==0;
     const bool version2=std::memcmp(magic,"MFVOX002",8)==0;
     const bool version3=std::memcmp(magic,"MFVOX003",8)==0;
-    if(!legacy&&!version2&&!version3)return false;
-    std::uint32_t loadedSeed=0,count=0;Vec3 loadedPlayer{};std::array<std::uint32_t,36> loadedInventory{};
-    file.read(reinterpret_cast<char*>(&loadedSeed),sizeof(loadedSeed));file.read(reinterpret_cast<char*>(&loadedPlayer),sizeof(loadedPlayer));
+    const bool version4=std::memcmp(magic,"MFVOX004",8)==0;
+    if(!legacy&&!version2&&!version3&&!version4)return false;
+    std::uint32_t loadedSeed=0,loadedGenerationVersion=kCurrentGenerationVersion,count=0;Vec3 loadedPlayer{};std::array<std::uint32_t,36> loadedInventory{};
+    file.read(reinterpret_cast<char*>(&loadedSeed),sizeof(loadedSeed));
+    if(version4)file.read(reinterpret_cast<char*>(&loadedGenerationVersion),sizeof(loadedGenerationVersion));
+    file.read(reinterpret_cast<char*>(&loadedPlayer),sizeof(loadedPlayer));
     if(legacy) {
         std::array<std::uint16_t,9> old{};file.read(reinterpret_cast<char*>(old.data()),static_cast<std::streamsize>(sizeof(old)));
         for(std::size_t i=0;i<old.size();++i){const std::uint16_t oldId=old[i]/1000u,amount=old[i]%1000u;loadedInventory[i]=static_cast<std::uint32_t>(RemapLegacyInventoryId(oldId))*1000u+amount;}
@@ -1878,7 +1882,7 @@ bool VoxelWorld::Load(const std::string& filePath,Vec3& playerPosition,
         file.read(reinterpret_cast<char*>(loadedInventory.data()),static_cast<std::streamsize>(sizeof(loadedInventory)));
     }
     file.read(reinterpret_cast<char*>(&count),sizeof(count));
-    if(!file||count>kMaxSavedChunks||!std::isfinite(loadedPlayer.x)||!std::isfinite(loadedPlayer.y)||!std::isfinite(loadedPlayer.z))return false;
+    if(!file||count>kMaxSavedChunks||loadedGenerationVersion==0u||loadedGenerationVersion>kCurrentGenerationVersion||!std::isfinite(loadedPlayer.x)||!std::isfinite(loadedPlayer.y)||!std::isfinite(loadedPlayer.z))return false;
     std::map<std::pair<int,int>,Chunk> loadedChunks;
     for(std::uint32_t i=0;i<count;++i) {
         Chunk chunk;file.read(reinterpret_cast<char*>(&chunk.x),sizeof(chunk.x));file.read(reinterpret_cast<char*>(&chunk.z),sizeof(chunk.z));if(!file)return false;
@@ -1908,7 +1912,7 @@ bool VoxelWorld::Load(const std::string& filePath,Vec3& playerPosition,
             encoded = 0u;
         }
     }
-    seed_=loadedSeed;chunks_=std::move(loadedChunks);chunkMeshCache_.clear();dirtyChunkMeshes_.clear();playerPosition=loadedPlayer;inventory=loadedInventory;return true;
+    seed_=loadedSeed;generationVersion_=loadedGenerationVersion;chunks_=std::move(loadedChunks);chunkMeshCache_.clear();dirtyChunkMeshes_.clear();playerPosition=loadedPlayer;inventory=loadedInventory;return true;
 }
 
 bool VoxelWorld::HasPendingMeshBuild(int centerWorldX, int centerWorldZ,
