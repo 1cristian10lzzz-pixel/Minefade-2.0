@@ -34,6 +34,7 @@ add_custom_command(
         "${MINEFADE_RUST_MANIFEST}"
         "${MINEFADE_NATIVE_ROOT}/rust-core/src/lib.rs"
         "${MINEFADE_NATIVE_ROOT}/rust-core/src/terrain.rs"
+        "${MINEFADE_NATIVE_ROOT}/rust-core/src/mod_package.rs"
         "${MINEFADE_NATIVE_ROOT}/rust-core/include/minefade_core.h"
     WORKING_DIRECTORY "${MINEFADE_NATIVE_ROOT}"
     COMMENT "Building Minefade Rust gameplay/animation core for ${ANDROID_ABI}"
@@ -94,6 +95,7 @@ endif()
 
 add_library(minefade_native SHARED
     NativeEngine.cpp
+    mods/ModPackageJNI.cpp
     engine/Engine.cpp
     world/ProtectionManager.cpp
     render/WorldMeshRenderer.cpp
