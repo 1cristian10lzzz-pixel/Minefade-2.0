@@ -385,11 +385,13 @@ float VoxelWorld::FractalNoise2D(float x,float z,int octaves,float persistence,f
 }
 
 VoxelWorld::Biome VoxelWorld::GetBiome(int x,int z) const {
+#ifndef MINEFADE_TEST_LEGACY_TERRAIN
     MfTerrainColumn rustSample{};
     if (minefade_terrain_sample_column(seed_, x, z, flatWorld_ ? 1u : 0u, &rustSample) != 0u &&
         rustSample.biome <= static_cast<std::uint8_t>(Biome::StonyPeaks)) {
         return static_cast<Biome>(rustSample.biome);
     }
+#endif
     if (flatWorld_) return Biome::Plains;
     // Climate, erosion and continentalness are sampled at independent scales.
     // Broad fields define biome provinces; ridged and detail fields only modify
@@ -429,10 +431,12 @@ VoxelWorld::Biome VoxelWorld::GetBiome(int x,int z) const {
 }
 
 int VoxelWorld::TerrainHeight(int x,int z) const {
+#ifndef MINEFADE_TEST_LEGACY_TERRAIN
     MfTerrainColumn rustSample{};
     if (minefade_terrain_sample_column(seed_, x, z, flatWorld_ ? 1u : 0u, &rustSample) != 0u) {
         return rustSample.height;
     }
+#endif
     if (flatWorld_) return 3;
     const float fx=static_cast<float>(x),fz=static_cast<float>(z);
     const float continental=FractalNoise2D(fx*0.0019f+901.0f,fz*0.0019f+401.0f,4,0.56f,2.0f);
@@ -462,6 +466,22 @@ int VoxelWorld::TerrainHeight(int x,int z) const {
     if(biome==Biome::Ocean)height=22.5f+continental*4.5f+erosion*1.8f;
     return std::clamp(static_cast<int>(std::lround(height)),5,kWorldHeight-7);
 }
+
+
+#ifdef MINEFADE_TEST_LEGACY_TERRAIN
+VoxelWorld::LegacyTerrainSample VoxelWorld::LegacyTerrainSampleForTesting(int x, int z) const {
+    LegacyTerrainSample sample{};
+    sample.biome = static_cast<std::uint8_t>(GetBiome(x, z));
+    sample.height = TerrainHeight(x, z);
+    sample.temperature = FractalNoise2D(
+        static_cast<float>(x) * 0.0028f + 217.0f,
+        static_cast<float>(z) * 0.0028f - 71.0f, 3, 0.52f, 2.0f);
+    sample.humidity = FractalNoise2D(
+        static_cast<float>(x) * 0.0042f - 493.0f,
+        static_cast<float>(z) * 0.0042f + 119.0f, 3, 0.54f, 2.0f);
+    return sample;
+}
+#endif
 
 VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
     Chunk chunk; chunk.x=chunkX;chunk.z=chunkZ;chunk.blocks.fill(BlockId::Air);
