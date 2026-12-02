@@ -29,6 +29,27 @@ pub struct MfTerrainNoiseColumn {
     pub cave_climate: f32,
 }
 
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MfTerrainStructureDefinition {
+    pub structure_hash: u32,
+    pub chance: f32,
+    pub first_block: u32,
+    pub block_count: u32,
+    pub replace_existing: u8,
+    pub reserved: [u8; 3],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MfTerrainStructureBlock {
+    pub x: i16,
+    pub y: i16,
+    pub z: i16,
+    pub block_id: u16,
+}
+
 impl Default for MfTerrainNoiseColumn {
     fn default() -> Self {
         Self {
@@ -544,6 +565,132 @@ pub unsafe extern "C" fn minefade_terrain_place_vegetation(
     1
 }
 
+
+/// Place deterministic natural ruins and mod-defined structures from a flat
+/// snapshot. C++ resolves mod names to validated numeric IDs before crossing FFI.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_terrain_place_structures(
+    seed: u32,
+    chunk_x: i32,
+    chunk_z: i32,
+    columns: *const MfTerrainColumn,
+    column_capacity: u32,
+    structures: *const MfTerrainStructureDefinition,
+    structure_count: u32,
+    structure_blocks: *const MfTerrainStructureBlock,
+    structure_block_count: u32,
+    output_blocks: *mut u16,
+    output_capacity: u32,
+    generate_structures: u8,
+) -> u8 {
+    if columns.is_null() || column_capacity < COLUMN_COUNT as u32
+        || output_blocks.is_null() || output_capacity < BLOCK_COUNT as u32 {
+        return 0;
+    }
+    let Some(base_x) = chunk_x.checked_mul(CHUNK_SIZE as i32) else { return 0 };
+    let Some(base_z) = chunk_z.checked_mul(CHUNK_SIZE as i32) else { return 0 };
+    if base_x.checked_add(CHUNK_SIZE as i32 - 1).is_none()
+        || base_z.checked_add(CHUNK_SIZE as i32 - 1).is_none() {
+        return 0;
+    }
+    if generate_structures == 0 { return 1; }
+    if structure_count > 0 && structures.is_null() { return 0; }
+    if structure_block_count > 0 && structure_blocks.is_null() { return 0; }
+
+    let columns = unsafe { slice::from_raw_parts(columns, COLUMN_COUNT) };
+    let structures: &[MfTerrainStructureDefinition] = if structure_count == 0 {
+        &[]
+    } else {
+        unsafe { slice::from_raw_parts(structures, structure_count as usize) }
+    };
+    let structure_blocks: &[MfTerrainStructureBlock] = if structure_block_count == 0 {
+        &[]
+    } else {
+        unsafe { slice::from_raw_parts(structure_blocks, structure_block_count as usize) }
+    };
+    let output = unsafe { slice::from_raw_parts_mut(output_blocks, BLOCK_COUNT) };
+
+    // Validate snapshot ranges before modifying any voxel so malformed mod data
+    // cannot leave a half-placed structure behind.
+    for definition in structures {
+        let Some(end) = (definition.first_block as usize)
+            .checked_add(definition.block_count as usize) else { return 0 };
+        if end > structure_blocks.len() { return 0; }
+    }
+
+    let center_index = (CHUNK_SIZE / 2) * CHUNK_SIZE + CHUNK_SIZE / 2;
+    let center = columns[center_index];
+    let dry_land = !matches!(
+        center.biome, OCEAN | RIVER | BEACH | SWAMP | MANGROVE_SWAMP
+    );
+    let ruin_hash = hash(
+        seed
+            ^ (chunk_x as u32).wrapping_mul(0x9e37_79b9)
+            ^ (chunk_z as u32).wrapping_mul(0x85eb_ca6b)
+            ^ 0x5255_494e,
+    );
+    let ruin_base_y = center.height;
+    if dry_land && ruin_base_y > SEA_LEVEL + 2
+        && ruin_hash % 9 == 0
+        && ruin_base_y + 4 < WORLD_HEIGHT as i32 {
+        for z in 5..=11 {
+            for x in 5..=11 {
+                let north_south_wall = z == 5 || z == 11;
+                let east_west_wall = x == 5 || x == 11;
+                if !north_south_wall && !east_west_wall { continue; }
+                let entrance = (north_south_wall && x == 8)
+                    || (east_west_wall && z == 8);
+                if entrance { continue; }
+                let surface_y = columns[z * CHUNK_SIZE + x].height;
+                if surface_y <= SEA_LEVEL || surface_y + 3 >= WORLD_HEIGHT as i32 { continue; }
+                let wall_hash = hash(ruin_hash ^ (x as u32 * 31 + z as u32 * 17));
+                let wall: u16 = if wall_hash % 5 == 0 { 62 } else { 126 };
+                output[voxel_index(x, (surface_y + 1) as usize, z)] = wall;
+                let corner = (x == 5 || x == 11) && (z == 5 || z == 11);
+                if corner && wall_hash & 1 == 0 {
+                    output[voxel_index(x, (surface_y + 2) as usize, z)] = 62;
+                }
+            }
+        }
+        let altar_y = center.height;
+        if altar_y > SEA_LEVEL && altar_y + 2 < WORLD_HEIGHT as i32 {
+            output[voxel_index(8, (altar_y + 1) as usize, 8)] = 126;
+            output[voxel_index(7, (altar_y + 1) as usize, 8)] = 62;
+            output[voxel_index(9, (altar_y + 1) as usize, 8)] = 62;
+            if ruin_hash & 2 != 0 {
+                output[voxel_index(8, (altar_y + 1) as usize, 7)] = 126;
+            }
+        }
+    }
+
+    let anchor_y = center.height;
+    for definition in structures {
+        if definition.block_count == 0 || definition.chance <= 0.0 { continue; }
+        let roll = hash(definition.structure_hash) as f32 / u32::MAX as f32;
+        if roll >= definition.chance { continue; }
+        let start = definition.first_block as usize;
+        let end = start + definition.block_count as usize;
+        let blocks = &structure_blocks[start..end];
+        let fits_chunk = blocks.iter().all(|block| {
+            block.x >= -7 && block.x <= 7
+                && block.z >= -7 && block.z <= 7
+                && anchor_y + block.y as i32 >= 0
+                && anchor_y + block.y as i32 < WORLD_HEIGHT as i32
+                && block.block_id != 0
+        });
+        if !fits_chunk { continue; }
+        for block in blocks {
+            let x = (CHUNK_SIZE as i32 / 2 + block.x as i32) as usize;
+            let z = (CHUNK_SIZE as i32 / 2 + block.z as i32) as usize;
+            let y = (anchor_y + block.y as i32) as usize;
+            let index = voxel_index(x, y, z);
+            if output[index] != 0 && definition.replace_existing == 0 { continue; }
+            output[index] = block.block_id;
+        }
+    }
+    1
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -754,6 +901,66 @@ mod tests {
                 COLUMN_COUNT as u32, blocks.as_mut_ptr(), BLOCK_COUNT as u32,
             )
         }, 0);
+    }
+
+
+    #[test]
+    fn structure_stage_places_seeded_ruins_and_mod_snapshot_blocks() {
+        let mut columns = [MfTerrainColumn::default(); COLUMN_COUNT];
+        let mut blocks = vec![0u16; BLOCK_COUNT];
+        for column in &mut columns {
+            column.biome = PLAINS;
+            column.height = 40;
+        }
+        for z in 0..CHUNK_SIZE {
+            for x in 0..CHUNK_SIZE {
+                blocks[voxel_index(x, 40, z)] = 2;
+            }
+        }
+        let definitions = [MfTerrainStructureDefinition {
+            structure_hash: 0,
+            chance: 1.0,
+            first_block: 0,
+            block_count: 1,
+            replace_existing: 0,
+            reserved: [0; 3],
+        }];
+        let structure_blocks = [MfTerrainStructureBlock {
+            x: 0, y: 2, z: 0, block_id: 500,
+        }];
+        assert_eq!(unsafe {
+            minefade_terrain_place_structures(
+                1, -20, -18, columns.as_ptr(), COLUMN_COUNT as u32,
+                definitions.as_ptr(), definitions.len() as u32,
+                structure_blocks.as_ptr(), structure_blocks.len() as u32,
+                blocks.as_mut_ptr(), BLOCK_COUNT as u32, 1,
+            )
+        }, 1);
+        assert!(matches!(blocks[voxel_index(5, 41, 5)], 62 | 126));
+        assert_eq!(blocks[voxel_index(8, 42, 8)], 500);
+    }
+
+    #[test]
+    fn structure_stage_rejects_invalid_snapshot_ranges_without_writing() {
+        let columns = [MfTerrainColumn::default(); COLUMN_COUNT];
+        let mut blocks = vec![0u16; BLOCK_COUNT];
+        let definitions = [MfTerrainStructureDefinition {
+            structure_hash: 0,
+            chance: 1.0,
+            first_block: 4,
+            block_count: 2,
+            replace_existing: 0,
+            reserved: [0; 3],
+        }];
+        let structure_blocks = [MfTerrainStructureBlock::default(); 1];
+        assert_eq!(unsafe {
+            minefade_terrain_place_structures(
+                1, 0, 0, columns.as_ptr(), COLUMN_COUNT as u32,
+                definitions.as_ptr(), 1, structure_blocks.as_ptr(), 1,
+                blocks.as_mut_ptr(), BLOCK_COUNT as u32, 1,
+            )
+        }, 0);
+        assert!(blocks.iter().all(|block| *block == 0));
     }
 
 }
