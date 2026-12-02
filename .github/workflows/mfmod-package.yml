@@ -33,7 +33,7 @@ jobs:
       - name: Build MFMod3
         run: python tools/build_fronteras_salvajes.py --output-dir dist
       - name: Validate with repository MFMod3 validator
-        run: python tools/mfmod3.py validate dist/Fronteras_Salvajes_1.0.0.mfmod3 --engine-version 2.4.6
+        run: PYTHONPATH=. python tools/mfmod3.py validate dist/Fronteras_Salvajes_1.0.0.mfmod3 --engine-version 2.4.6
       - name: Run package and model regression tests
         run: python tests/test_fronteras_salvajes_mod.py dist/Fronteras_Salvajes_1.0.0.mfmod3
       - name: Upload installable mod
