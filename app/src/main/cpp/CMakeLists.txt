@@ -16,6 +16,10 @@ elseif(ANDROID_ABI STREQUAL "armeabi-v7a")
     set(MINEFADE_RUST_TARGET "armv7-linux-androideabi")
     set(MINEFADE_RUST_TARGET_TOKEN "ARMV7_LINUX_ANDROIDEABI")
     set(MINEFADE_RUST_LINKER "${CMAKE_ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi24-clang")
+elseif(ANDROID_ABI STREQUAL "x86_64")
+    set(MINEFADE_RUST_TARGET "x86_64-linux-android")
+    set(MINEFADE_RUST_TARGET_TOKEN "X86_64_LINUX_ANDROID")
+    set(MINEFADE_RUST_LINKER "${CMAKE_ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android24-clang")
 else()
     message(FATAL_ERROR "Minefade Rust core has no Android target mapping for ABI: ${ANDROID_ABI}")
 endif()
@@ -33,6 +37,11 @@ add_custom_command(
     DEPENDS
         "${MINEFADE_RUST_MANIFEST}"
         "${MINEFADE_NATIVE_ROOT}/rust-core/src/lib.rs"
+        "${MINEFADE_NATIVE_ROOT}/rust-core/src/terrain.rs"
+        "${MINEFADE_NATIVE_ROOT}/rust-core/src/mod_package.rs"
+        "${MINEFADE_NATIVE_ROOT}/rust-core/src/mod_registry.rs"
+        "${MINEFADE_NATIVE_ROOT}/rust-core/src/render.rs"
+        "${MINEFADE_NATIVE_ROOT}/rust-core/src/lan.rs"
         "${MINEFADE_NATIVE_ROOT}/rust-core/include/minefade_core.h"
     WORKING_DIRECTORY "${MINEFADE_NATIVE_ROOT}"
     COMMENT "Building Minefade Rust gameplay/animation core for ${ANDROID_ABI}"
@@ -93,6 +102,8 @@ endif()
 
 add_library(minefade_native SHARED
     NativeEngine.cpp
+    mods/ModPackageJNI.cpp
+    lan/LanRustJNI.cpp
     engine/Engine.cpp
     world/ProtectionManager.cpp
     render/WorldMeshRenderer.cpp

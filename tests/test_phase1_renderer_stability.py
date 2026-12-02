@@ -54,7 +54,8 @@ def test_world_and_mesh_memory_metrics_are_saturating_and_runtime_only():
     save_start = WORLD.index("bool VoxelWorld::Save(")
     save_end = WORLD.index("bool VoxelWorld::Load(", save_start)
     save = WORLD[save_start:save_end]
-    assert "'3'}" in save
+    assert "'4'}" in save
+    assert "generationVersion_" in save
     assert "chunk.revision" not in save
     assert "chunk.blocks.data()" in save
 

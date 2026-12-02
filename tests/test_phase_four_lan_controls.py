@@ -5,6 +5,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 JAVA = ROOT / "app/src/main/java/com/minefade/nativeengine"
 LAN = (JAVA / "LanMultiplayerService.java").read_text(encoding="utf-8")
+BRIDGE = (JAVA / "NativeBridge.java").read_text(encoding="utf-8")
+RUST_LAN = (ROOT / "rust-core/src/lan.rs").read_text(encoding="utf-8")
 MAIN = (JAVA / "MainActivity.java").read_text(encoding="utf-8")
 HOME = (JAVA / "MinefadeHomeScreen.java").read_text(encoding="utf-8")
 RML = (ROOT / "app/src/main/cpp/ui/RmlUiRuntime.cpp").read_text(encoding="utf-8")
@@ -29,9 +31,10 @@ def test_local_menu_starts_real_nsd_discovery_and_join_flow():
 
 def test_lan_protocol_checks_bounds_and_cleans_up():
     assert "parseInt(helloFields[1], -1) != PROTOCOL_VERSION" in LAN
-    assert "Math.abs(x) > 1_000_000" in LAN
-    assert "Math.abs(moveX) > 1.5f" in LAN
-    assert "blockId < 0 || blockId > 65535" in LAN
+    assert "NativeBridge.nativeValidateLanState" in LAN
+    assert "NativeBridge.nativeValidateLanBlock" in LAN
+    assert "nativeValidateLanState" in BRIDGE and "nativeValidateLanBlock" in BRIDGE
+    assert "validate_player_state" in RUST_LAN and "validate_block_edit" in RUST_LAN
     assert "MAX_PLAYERS = 8" in LAN
     assert "releaseMulticastLock();" in LAN
     assert "io.shutdownNow();" in LAN

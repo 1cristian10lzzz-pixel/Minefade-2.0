@@ -4,6 +4,49 @@
 //! directly to GLES/RmlUi. Player motion, environment clocks and pose evaluation
 //! live here and are exposed through a stable C ABI for the existing engine.
 
+mod terrain;
+mod mod_package;
+mod mod_registry;
+
+mod render;
+mod lan;
+
+#[no_mangle]
+pub unsafe extern "C" fn minefade_render_aabb_visible(
+    bounds: *const f32, planes: *const f32, frustum_valid: u8, margin: f32,
+) -> u8 {
+    unsafe { render::render_aabb_visible_ffi(bounds, planes, frustum_valid, margin) }
+}
+
+#[no_mangle]
+pub extern "C" fn minefade_lan_validate_state(
+    id: i32, x: f32, y: f32, z: f32, yaw: f32, move_x: f32, move_y: f32,
+) -> u8 {
+    lan::validate_player_state(id, lan::PlayerState { x, y, z, yaw, move_x, move_y }) as u8
+}
+
+#[no_mangle]
+pub extern "C" fn minefade_lan_validate_block(x: i32, y: i32, z: i32, block_id: i32) -> u8 {
+    lan::validate_block_edit(x, y, z, block_id) as u8
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn minefade_lan_interpolate(
+    a: *const f32, b: *const f32, alpha: f32, output: *mut f32,
+) {
+    if a.is_null() || b.is_null() || output.is_null() { return; }
+    let av = unsafe { core::slice::from_raw_parts(a, 6) };
+    let bv = unsafe { core::slice::from_raw_parts(b, 6) };
+    let result = lan::interpolate(
+        lan::PlayerState { x: av[0], y: av[1], z: av[2], yaw: av[3], move_x: av[4], move_y: av[5] },
+        lan::PlayerState { x: bv[0], y: bv[1], z: bv[2], yaw: bv[3], move_x: bv[4], move_y: bv[5] },
+        alpha,
+    );
+    let values = [result.x, result.y, result.z, result.yaw, result.move_x, result.move_y];
+    unsafe { core::ptr::copy_nonoverlapping(values.as_ptr(), output, values.len()) };
+}
+
+
 use core::ffi::c_void;
 use core::f32::consts::PI;
 
@@ -171,7 +214,7 @@ fn quality_scale(quality: u8) -> f32 {
 
 #[no_mangle]
 pub extern "C" fn minefade_core_abi_version() -> u32 {
-    2
+    5
 }
 
 /// Check that an encoded inventory can accept an item without mutating it.
@@ -241,6 +284,91 @@ pub unsafe extern "C" fn minefade_inventory_add(
         if remaining == 0 { return 1; }
     }
     0
+}
+
+
+/// Move two inventory slots or merge compatible stacks. Durable tools never merge.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_inventory_move_or_merge(
+    counts: *mut u32,
+    durability: *mut u16,
+    slot_count: u32,
+    source: u32,
+    destination: u32,
+    stack_limit: u16,
+    source_durable: u8,
+    destination_durable: u8,
+) -> u8 {
+    if counts.is_null() || durability.is_null() || source >= slot_count ||
+        destination >= slot_count || source == destination {
+        return 0;
+    }
+    let slots = unsafe { core::slice::from_raw_parts_mut(counts, slot_count as usize) };
+    let wear = unsafe { core::slice::from_raw_parts_mut(durability, slot_count as usize) };
+    let src = source as usize;
+    let dst = destination as usize;
+    let source_encoded = slots[src];
+    let destination_encoded = slots[dst];
+    let source_id = source_encoded / 1000;
+    let source_amount = source_encoded % 1000;
+    let destination_id = destination_encoded / 1000;
+    let destination_amount = destination_encoded % 1000;
+
+    if source_id == 0 || source_amount == 0 {
+        if destination_id == 0 || destination_amount == 0 { return 0; }
+        slots.swap(src, dst);
+        wear.swap(src, dst);
+        return 1;
+    }
+    if destination_id == source_id && destination_amount > 0 {
+        let maximum = if stack_limit == 0 { 64u32 } else { (stack_limit as u32).min(999) };
+        if source_durable != 0 || destination_durable != 0 || destination_amount >= maximum {
+            return 0;
+        }
+        let moved = source_amount.min(maximum - destination_amount);
+        if moved == 0 { return 0; }
+        let remaining = source_amount - moved;
+        slots[dst] = source_id * 1000 + destination_amount + moved;
+        slots[src] = if remaining == 0 { 0 } else { source_id * 1000 + remaining };
+        if remaining == 0 { wear[src] = 0; }
+        return 1;
+    }
+    slots.swap(src, dst);
+    wear.swap(src, dst);
+    1
+}
+
+/// Split a stack into an empty destination slot, keeping all item counts exact.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_inventory_split_stack(
+    counts: *mut u32,
+    durability: *mut u16,
+    slot_count: u32,
+    source: u32,
+    destination: u32,
+    stack_limit: u16,
+    source_durable: u8,
+) -> u8 {
+    if counts.is_null() || durability.is_null() || source >= slot_count ||
+        destination >= slot_count || source == destination || source_durable != 0 {
+        return 0;
+    }
+    let slots = unsafe { core::slice::from_raw_parts_mut(counts, slot_count as usize) };
+    let wear = unsafe { core::slice::from_raw_parts_mut(durability, slot_count as usize) };
+    let src = source as usize;
+    let dst = destination as usize;
+    if slots[dst] != 0 { return 0; }
+    let encoded = slots[src];
+    let item_id = encoded / 1000;
+    let amount = encoded % 1000;
+    let maximum = if stack_limit == 0 { 64u32 } else { (stack_limit as u32).min(999) };
+    if item_id == 0 || amount < 2 || maximum <= 1 { return 0; }
+    let moved = amount / 2;
+    if moved == 0 { return 0; }
+    slots[src] = item_id * 1000 + (amount - moved);
+    slots[dst] = item_id * 1000 + moved;
+    wear[dst] = 0;
+    1
 }
 
 #[no_mangle]
@@ -770,6 +898,40 @@ mod tests {
         assert_eq!(restricted[1], 69009);
         assert_eq!(unsafe { minefade_inventory_consume_selected(restricted.as_mut_ptr(), 9, 0, 17) }, 0);
         assert_eq!(restricted[0], 69016);
+    }
+
+    #[test]
+    fn inventory_move_merge_split_and_durability_are_transactional() {
+        let mut slots = [2008u32, 2060, 0, 0];
+        let mut wear = [0u16; 4];
+        assert_eq!(unsafe {
+            minefade_inventory_move_or_merge(slots.as_mut_ptr(), wear.as_mut_ptr(), 4, 0, 1, 64, 0, 0)
+        }, 1);
+        assert_eq!(slots[0], 2004);
+        assert_eq!(slots[1], 2064);
+        assert_eq!(unsafe {
+            minefade_inventory_split_stack(slots.as_mut_ptr(), wear.as_mut_ptr(), 4, 1, 2, 64, 0)
+        }, 1);
+        assert_eq!(slots[1], 2032);
+        assert_eq!(slots[2], 2032);
+
+        slots[0] = 3001;
+        slots[1] = 3002;
+        wear[0] = 17;
+        wear[1] = 9;
+        assert_eq!(unsafe {
+            minefade_inventory_move_or_merge(slots.as_mut_ptr(), wear.as_mut_ptr(), 4, 0, 1, 1, 1, 1)
+        }, 0);
+        assert_eq!(slots[0], 3001);
+        assert_eq!(wear[0], 17);
+        assert_eq!(unsafe {
+            minefade_inventory_move_or_merge(slots.as_mut_ptr(), wear.as_mut_ptr(), 4, 0, 3, 1, 1, 0)
+        }, 1);
+        assert_eq!(slots[3], 3001);
+        assert_eq!(wear[3], 17);
+        assert_eq!(unsafe {
+            minefade_inventory_split_stack(slots.as_mut_ptr(), wear.as_mut_ptr(), 4, 3, 0, 64, 1)
+        }, 0);
     }
 
     #[test]
