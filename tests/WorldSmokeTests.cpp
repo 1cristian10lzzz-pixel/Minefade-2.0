@@ -83,7 +83,7 @@ int main() {
         customFiller[i] = 401u;
     }
     assert(minefade_terrain_build_chunk(
-        77u, -1, 2, terrainColumns.data(),
+        42u, 0, 0, terrainColumns.data(),
         static_cast<std::uint32_t>(terrainColumns.size()), terrainNoise.data(),
         static_cast<std::uint32_t>(terrainNoise.size()), customSurface.data(),
         customFiller.data(), static_cast<std::uint32_t>(customSurface.size()),
