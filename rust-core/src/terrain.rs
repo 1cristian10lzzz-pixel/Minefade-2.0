@@ -750,7 +750,7 @@ mod tests {
         }, 0);
         assert_eq!(unsafe {
             minefade_terrain_place_vegetation(
-                1, i32::MAX / CHUNK_SIZE as i32, 0, columns.as_ptr(),
+                1, i32::MAX / CHUNK_SIZE as i32 + 1, 0, columns.as_ptr(),
                 COLUMN_COUNT as u32, blocks.as_mut_ptr(), BLOCK_COUNT as u32,
             )
         }, 0);
