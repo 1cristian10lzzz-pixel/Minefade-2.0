@@ -730,7 +730,7 @@ mod tests {
         }, 1);
         assert_eq!(unsafe {
             minefade_terrain_place_vegetation(
-                77, -1, 2, columns.as_ptr(), COLUMN_COUNT as u32,
+                42, 0, 0, columns.as_ptr(), COLUMN_COUNT as u32,
                 second.as_mut_ptr(), BLOCK_COUNT as u32,
             )
         }, 1);
