@@ -123,7 +123,8 @@ def test_player_avatar_front_axis_matches_camera_forward_and_three_camera_modes_
 
 def test_surface_caves_keep_a_deep_roof_and_do_not_create_huge_exposed_voids():
     world = (CPP / "world/VoxelWorld.cpp").read_text(encoding="utf-8")
-    assert "const float caveGate=0.70f+fy*0.0007f;" in world\n    assert "columnNoise.cave_a[y]" in world and "columnNoise.cavern[y]" in world
+    assert "const float caveGate=0.70f+fy*0.0007f;" in world
+    assert "columnNoise.cave_a[y]" in world and "columnNoise.cavern[y]" in world
     assert "y>14&&y<height-10&&cavern>0.73f&&caveB>0.05f" in world
     assert "y>8&&y<height-6&&caveA>caveGate&&caveB>0.16f" in world
 
