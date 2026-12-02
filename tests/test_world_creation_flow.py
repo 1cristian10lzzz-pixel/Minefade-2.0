@@ -320,12 +320,16 @@ def test_terrain_noise_biomes_height_and_cave_fields_are_generated_in_rust_batch
     assert "block_builder_is_deterministic_and_applies_surface_filler_and_water_rules" in rust
     assert "minefade_terrain_place_vegetation(" in rust
     assert "vegetation_is_seeded_stable_and_stays_inside_the_chunk_volume" in rust
+    assert "minefade_terrain_place_structures(" in rust
+    assert "structure_stage_places_seeded_ruins_and_mod_snapshot_blocks" in rust
     assert "minefade_terrain_sample_column(" in world
     assert "fn sample_column(" in rust
     assert "fn fractal_noise2d(" in rust
     assert "fn noise2d(" in rust
     assert "minefade_terrain_generate_chunk" in abi
     assert "minefade_terrain_place_vegetation" in abi
+    assert "MfTerrainStructureDefinition" in abi and "MfTerrainStructureBlock" in abi
+    assert "minefade_terrain_place_structures" in abi
     assert "MINEFADE_CORE_ABI_VERSION 4u" in abi
     assert 'minefade_core_abi_version() -> u32 {' in core
     assert '\n    4\n}' in core
