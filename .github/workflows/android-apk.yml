@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - "minefade-*"
     tags:
       - "v*"
   pull_request:
@@ -58,7 +59,7 @@ jobs:
       - name: Set up Rust stable and Android targets
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
 
       - name: Set up Gradle 9.6.0
         uses: gradle/actions/setup-gradle@v6
@@ -167,14 +168,40 @@ jobs:
           fi
           sed -n "1,8p" dist/apk-badging.txt
           echo "$BUILD_KIND" > dist/build-type.txt
-          cp "$APK" "dist/Minefade-2.0-$BUILD_KIND-${GITHUB_RUN_NUMBER}.apk"
+          cp "$APK" "dist/Minefade-1.0.0-$BUILD_KIND-${GITHUB_RUN_NUMBER}.apk"
           sha256sum dist/*.apk > dist/SHA256SUMS.txt
           ls -lh dist
+
+      - name: Build x86_64 emulator smoke APK
+        run: gradle --no-daemon --stacktrace :app:assembleDebug -PminefadeEmulator=true
+
+      - name: Install and launch APK in Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb shell am force-stop com.minefade.nativeengine || true
+            adb shell am start -W -n com.minefade.nativeengine/.MainActivity
+            sleep 20
+            PID="$(adb shell pidof -s com.minefade.nativeengine | tr -d '\\r')"
+            test -n "$PID"
+            adb logcat -d -t 5000 > dist/emulator-logcat.txt
+            if grep -E "FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError" dist/emulator-logcat.txt; then
+              echo "::error::Minefade crashed during emulator startup."
+              exit 1
+            fi
+            echo "Minefade remained running in Android emulator (PID $PID)."
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-2.0-APK-${{ github.run_number }}
+          name: Minefade-1.0.0-APK-${{ github.run_number }}
           path: dist/*
           if-no-files-found: error
           retention-days: 90
@@ -190,13 +217,13 @@ jobs:
       - name: Download validated APK artifact
         uses: actions/download-artifact@v7
         with:
-          name: Minefade-2.0-APK-${{ github.run_number }}
+          name: Minefade-1.0.0-APK-${{ github.run_number }}
           path: dist
 
       - name: Create draft prerelease
         uses: softprops/action-gh-release@v3
         with:
-          name: Minefade ${{ github.ref_name }}
+          name: Minefade 1.0.0 (${{ github.ref_name }})
           tag_name: ${{ github.ref_name }}
           draft: true
           prerelease: true
