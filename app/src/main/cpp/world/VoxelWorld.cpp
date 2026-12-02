@@ -503,7 +503,10 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
     // A second Rust stage builds strata, caves, ores, surfaces and the water table;
     // C++ retains a fallback path and owns the remaining vegetation/structure stages.
     std::array<MfTerrainColumn, MINEFADE_TERRAIN_COLUMN_COUNT> terrainColumns{};
-    std::vector<MfTerrainNoiseColumn> terrainNoise(MINEFADE_TERRAIN_COLUMN_COUNT);
+    // Reuse per-worker scratch storage: chunk generation is parallel, so each
+    // worker owns its buffers without allocating ~450 KB for every chunk.
+    thread_local std::array<MfTerrainNoiseColumn, MINEFADE_TERRAIN_COLUMN_COUNT> terrainNoiseScratch{};
+    auto& terrainNoise = terrainNoiseScratch;
     const bool rustTerrainReady = minefade_terrain_generate_chunk(
         seed_, chunkX, chunkZ, 0u,
         terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
@@ -532,7 +535,8 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
         }
     }
 
-    std::vector<std::uint16_t> rustBlocks(kChunkVolume, 0u);
+    thread_local std::array<std::uint16_t, kChunkVolume> rustBlocksScratch{};
+    auto& rustBlocks = rustBlocksScratch;
     const bool rustBuildReady = rustTerrainReady && minefade_terrain_build_chunk(
         seed_, chunkX, chunkZ,
         terrainColumns.data(), static_cast<std::uint32_t>(terrainColumns.size()),
@@ -547,8 +551,12 @@ VoxelWorld::Chunk VoxelWorld::MakeChunk(int chunkX,int chunkZ) const {
 
     // Flatten the mod registry into a stable, numeric snapshot. The Rust core
     // never receives C++ strings, vectors, or pointers into registry objects.
-    std::vector<MfTerrainStructureDefinition> rustStructures;
-    std::vector<MfTerrainStructureBlock> rustStructureBlocks;
+    thread_local std::vector<MfTerrainStructureDefinition> rustStructuresScratch;
+    thread_local std::vector<MfTerrainStructureBlock> rustStructureBlocksScratch;
+    auto& rustStructures = rustStructuresScratch;
+    auto& rustStructureBlocks = rustStructureBlocksScratch;
+    rustStructures.clear();
+    rustStructureBlocks.clear();
     if (rustVegetationReady && generateStructures_) {
         for (const ModStructureDefinition& structure :
              ModContentRegistry::Instance().Structures()) {
