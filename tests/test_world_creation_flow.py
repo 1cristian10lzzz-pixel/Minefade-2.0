@@ -52,7 +52,8 @@ def test_new_and_existing_worlds_have_a_safe_native_load_path():
     assert 'std::memcmp(magic,"MFVOX001",8)==0' in world
     assert 'std::memcmp(magic,"MFVOX002",8)==0' in world
     assert 'std::memcmp(magic,"MFVOX003",8)==0' in world
-    assert "constexpr char magic[8]={'M','F','V','O','X','0','0','3'};" in world
+    assert "constexpr char magic[8]={'M','F','V','O','X','0','0','4'};" in world
+    assert "loadedGenerationVersion" in world
 
 
 def test_legacy_world_migration_keeps_original_until_metadata_is_written():
