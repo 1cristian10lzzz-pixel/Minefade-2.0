@@ -1244,6 +1244,7 @@ public final class ModManager {
     /**
      * Java only adapts installed manifest data to the Rust resolver.
      * Dependency validation and deterministic topological ordering live in Rust.
+     * Rust returns the deterministic topological load order for the registry.
      */
     private String dependencyError(ModInfo info) {
         if (info == null) return "No hay ningún mod seleccionado.";
