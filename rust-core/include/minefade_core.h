@@ -94,6 +94,11 @@ uint8_t minefade_terrain_build_chunk(
     const uint16_t* custom_surface_blocks, const uint16_t* custom_filler_blocks,
     uint32_t custom_capacity, uint16_t* output_blocks, uint32_t output_capacity);
 
+uint8_t minefade_terrain_place_vegetation(
+    uint32_t seed, int32_t chunk_x, int32_t chunk_z,
+    const MfTerrainColumn* columns, uint32_t column_capacity,
+    uint16_t* output_blocks, uint32_t output_capacity);
+
 typedef struct MfDroppedItemState {
     float x, y, z;
     float velocity_x, velocity_y, velocity_z;
