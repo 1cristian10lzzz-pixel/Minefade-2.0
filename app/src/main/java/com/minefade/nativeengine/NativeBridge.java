@@ -8,6 +8,7 @@ public final class NativeBridge {
 
     private NativeBridge() { }
 
+    public static native String nativeValidateYamals(byte[] packageBytes);
     public static native boolean nativeInit(float displayDensity, byte[] blockAtlasRgba, int atlasWidth, int atlasHeight, byte[] sheepModel, byte[] sheepTextureRgba);
     public static native boolean nativeRestoreGlContext(float displayDensity, byte[] blockAtlasRgba, int atlasWidth, int atlasHeight, byte[] sheepTextureRgba);
     public static native String nativeGetLastInitError();
