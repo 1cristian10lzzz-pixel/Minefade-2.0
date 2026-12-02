@@ -165,7 +165,7 @@ Java_com_minefade_nativeengine_NativeBridge_nativeRestoreGlContext(
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_minefade_nativeengine_NativeBridge_nativeGetLastInitError(JNIEnv* env, jclass) {
-    const std::string message = minefade::GetEngine().LastInitError();
+    const std::string& message = minefade::GetEngine().LastInitError();
     return env->NewStringUTF(message.c_str());
 }
 

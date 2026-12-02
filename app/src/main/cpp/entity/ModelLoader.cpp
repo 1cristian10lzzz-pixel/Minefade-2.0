@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -64,7 +65,7 @@ public:
     bool ReadF32(float& value) {
         std::uint32_t bits = 0;
         if (!ReadU32(bits)) return false;
-        std::memcpy(&value, &bits, sizeof(value));
+        value = std::bit_cast<float>(bits);
         return std::isfinite(value);
     }
 

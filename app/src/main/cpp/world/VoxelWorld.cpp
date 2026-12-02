@@ -815,8 +815,7 @@ bool VoxelWorld::PumpChunkGeneration() {
                 Chunk chunk = job.future.get();
                 queuedChunks_.erase(key);
                 const auto completedKey = std::make_pair(chunk.x, chunk.z);
-                if (chunks_.find(completedKey) == chunks_.end()) {
-                    chunks_.emplace(completedKey, std::move(chunk));
+                if (chunks_.try_emplace(completedKey, std::move(chunk)).second) {
                     InvalidateChunkAndNeighbors(completedKey.first, completedKey.second);
                     addedChunk = true;
                 }
@@ -824,9 +823,7 @@ bool VoxelWorld::PumpChunkGeneration() {
                 // A worker failure should not permanently stop terrain streaming.
                 asyncGenerationDisabled_ = true;
                 queuedChunks_.erase(key);
-                if (chunks_.find(key) == chunks_.end()) {
-                    Chunk chunk = MakeChunk(key.first, key.second);
-                    chunks_.emplace(key, std::move(chunk));
+                if (chunks_.try_emplace(key, MakeChunk(key.first, key.second)).second) {
                     InvalidateChunkAndNeighbors(key.first, key.second);
                     addedChunk = true;
                 }
@@ -841,9 +838,7 @@ bool VoxelWorld::PumpChunkGeneration() {
         const auto key = generationQueue_.front();
         generationQueue_.pop_front();
         queuedChunks_.erase(key);
-        if (chunks_.find(key) == chunks_.end()) {
-            Chunk chunk = MakeChunk(key.first, key.second);
-            chunks_.emplace(key, std::move(chunk));
+        if (chunks_.try_emplace(key, MakeChunk(key.first, key.second)).second) {
             InvalidateChunkAndNeighbors(key.first, key.second);
             addedChunk = true;
         }
@@ -873,16 +868,13 @@ void VoxelWorld::WaitForChunkGeneration() {
                 Chunk chunk = job.future.get();
                 queuedChunks_.erase(job.key);
                 const auto key = std::make_pair(chunk.x, chunk.z);
-                if (chunks_.find(key) == chunks_.end()) {
-                    chunks_.emplace(key, std::move(chunk));
+                if (chunks_.try_emplace(key, std::move(chunk)).second) {
                     InvalidateChunkAndNeighbors(key.first, key.second);
                 }
             } catch (...) {
                 asyncGenerationDisabled_ = true;
                 queuedChunks_.erase(job.key);
-                if (chunks_.find(job.key) == chunks_.end()) {
-                    Chunk chunk = MakeChunk(job.key.first, job.key.second);
-                    chunks_.emplace(job.key, std::move(chunk));
+                if (chunks_.try_emplace(job.key, MakeChunk(job.key.first, job.key.second)).second) {
                     InvalidateChunkAndNeighbors(job.key.first, job.key.second);
                 }
             }

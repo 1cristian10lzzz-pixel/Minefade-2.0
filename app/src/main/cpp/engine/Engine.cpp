@@ -142,7 +142,7 @@ Engine& GetEngine() {
     return engine;
 }
 
-std::string Engine::LastInitError() const { return lastInitError_; }
+const std::string& Engine::LastInitError() const noexcept { return lastInitError_; }
 
 bool Engine::IsUiReady() const { return ui_.IsReady(); }
 
