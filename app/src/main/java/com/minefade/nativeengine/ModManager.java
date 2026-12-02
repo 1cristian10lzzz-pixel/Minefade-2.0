@@ -1307,14 +1307,47 @@ public final class ModManager {
         }
     }
 
+    /** Java adapts the manifest; Rust answers whether the dependency edge exists. */
     private boolean dependsOn(ModInfo candidate, String dependencyId) {
-        File manifestFile = packageManifestFor(candidate.file);
-        if (manifestFile == null || !manifestFile.isFile()) return false;
+        if (candidate == null || dependencyId == null || dependencyId.trim().isEmpty()) return false;
         try {
-            JSONObject manifest = new JSONObject(new String(readBoundedFile(manifestFile, 65536), StandardCharsets.UTF_8));
-            JSONObject dependencies = manifest.optJSONObject("dependencies");
-            return dependencies != null && dependencies.has(dependencyId);
-        } catch (Exception ignored) { return false; }
+            JSONObject descriptor = new JSONObject();
+            descriptor.put("id", candidate.id);
+            descriptor.put("version", isSemanticVersion(candidate.version)
+                    ? candidate.version : "1.0.0");
+            JSONArray dependencies = new JSONArray();
+            File manifestFile = packageManifestFor(candidate.file);
+            if (manifestFile != null && manifestFile.isFile()) {
+                JSONObject manifest = new JSONObject(new String(
+                        readBoundedFile(manifestFile, 65536), StandardCharsets.UTF_8));
+                Object rawDependencies = manifest.opt("dependencies");
+                if (rawDependencies instanceof JSONArray) {
+                    JSONArray source = (JSONArray) rawDependencies;
+                    for (int i = 0; i < source.length(); i++) {
+                        JSONObject dependency = source.optJSONObject(i);
+                        if (dependency != null) dependencies.put(dependency);
+                    }
+                } else if (rawDependencies instanceof JSONObject) {
+                    JSONObject source = (JSONObject) rawDependencies;
+                    Iterator<String> ids = source.keys();
+                    while (ids.hasNext()) {
+                        String id = ids.next();
+                        JSONObject dependency = new JSONObject();
+                        dependency.put("id", id);
+                        dependency.put("version", source.optString(id, "*"));
+                        dependency.put("optional", false);
+                        dependencies.put(dependency);
+                    }
+                }
+            }
+            descriptor.put("dependencies", dependencies);
+            JSONArray packages = new JSONArray().put(descriptor);
+            return NativeBridge.nativeModDependsOn(
+                    packages.toString().getBytes(StandardCharsets.UTF_8),
+                    candidate.id, dependencyId);
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     public synchronized String dependencyReport() {
