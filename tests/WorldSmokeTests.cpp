@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <cstring>
 #include <cassert>
 #include <cmath>
 #include <filesystem>
@@ -721,6 +722,37 @@ int main() {
         static_cast<std::uint32_t>(BlockId::SeaLantern) * 1000u + 16u,
         static_cast<std::uint32_t>(BlockId::Dirt) * 1000u + 4u, 0u,0u,0u,0u,0u,0u,0u};
     assert(world.Save(path, savedPlayer, inventory));
+    assert(world.GenerationVersion() == VoxelWorld::kCurrentGenerationVersion);
+    std::ifstream savedFile(path, std::ios::binary);
+    assert(savedFile.good());
+    const std::vector<char> savedBytes(
+        (std::istreambuf_iterator<char>(savedFile)), std::istreambuf_iterator<char>());
+    assert(savedBytes.size() > 16u);
+    assert(std::memcmp(savedBytes.data(), "MFVOX004", 8u) == 0);
+    std::uint32_t persistedGenerationVersion = 0u;
+    std::memcpy(&persistedGenerationVersion, savedBytes.data() + 12u,
+                sizeof(persistedGenerationVersion));
+    assert(persistedGenerationVersion == VoxelWorld::kCurrentGenerationVersion);
+
+    // A v3 save is the v4 header with only the new generation-version field removed.
+    std::vector<char> v3Bytes;
+    constexpr char v3Magic[8] = {'M','F','V','O','X','0','0','3'};
+    v3Bytes.insert(v3Bytes.end(), std::begin(v3Magic), std::end(v3Magic));
+    v3Bytes.insert(v3Bytes.end(), savedBytes.begin() + 8, savedBytes.begin() + 12);
+    v3Bytes.insert(v3Bytes.end(), savedBytes.begin() + 16, savedBytes.end());
+    const std::string v3Path = path + ".v3";
+    {
+        std::ofstream v3File(v3Path, std::ios::binary | std::ios::trunc);
+        assert(v3File.good());
+        v3File.write(v3Bytes.data(), static_cast<std::streamsize>(v3Bytes.size()));
+        assert(v3File.good());
+    }
+    VoxelWorld legacyV3Loaded(2u);
+    Vec3 legacyV3Player{};
+    std::array<std::uint32_t, 36> legacyV3Inventory{};
+    assert(legacyV3Loaded.Load(v3Path, legacyV3Player, legacyV3Inventory));
+    assert(legacyV3Loaded.GenerationVersion() == VoxelWorld::kCurrentGenerationVersion);
+    std::filesystem::remove(v3Path);
 
     VoxelWorld loaded(1u);
     Vec3 loadedPlayer{};
