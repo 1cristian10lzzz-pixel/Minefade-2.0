@@ -143,6 +143,11 @@ fn validate_manifest(m: &Manifest) -> Result<(), String> {
     let max = Version::parse(&m.engine.max).map_err(|_| "engine.max inválido.".to_string())?;
     if min > max || m.api.min == 0 || m.api.min > m.api.max { return Err("Rango engine/API inválido.".into()); }
     if m.scope != "world" && m.scope != "global" { return Err("scope debe ser world o global.".into()); }
+    for optional_text in [&m.author, &m.description, &m.license] {
+        if optional_text.as_ref().map(|v| v.len() > 512).unwrap_or(false) {
+            return Err("Metadato de autor/descripción/licencia demasiado largo.".into());
+        }
+    }
 
     let mut deps = BTreeSet::new();
     for d in &m.dependencies {
@@ -168,7 +173,8 @@ fn validate_manifest(m: &Manifest) -> Result<(), String> {
     }
     if !m.permissions.is_empty() { return Err("YAMALS 1.0 no habilita scripts ni permisos de ejecución.".into()); }
     for path in m.files.keys() {
-        if !safe_path(path) || path == "manifest.json" || forbidden_executable(path) {
+        let supported_root = ["data/", "assets/", "locales/"].iter().any(|root| path.starts_with(root));
+        if !safe_path(path) || !supported_root || path == "manifest.json" || forbidden_executable(path) {
             return Err(format!("Ruta de recurso no permitida: {path}"));
         }
     }
