@@ -8,7 +8,6 @@ use core::slice;
 pub const CHUNK_SIZE: usize = 16;
 pub const WORLD_HEIGHT: usize = 96;
 pub const COLUMN_COUNT: usize = CHUNK_SIZE * CHUNK_SIZE;
-pub const NOISE_COUNT: usize = COLUMN_COUNT * WORLD_HEIGHT;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
