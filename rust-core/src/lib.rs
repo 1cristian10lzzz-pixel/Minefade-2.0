@@ -176,6 +176,8 @@ pub extern "C" fn minefade_core_abi_version() -> u32 {
 
 /// Check that an encoded inventory can accept an item without mutating it.
 /// Each non-empty slot stores item_id * 1000 + quantity.
+/// # Safety
+/// `counts` must point to at least `slot_count` readable `u32` elements for the duration of this call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_inventory_can_add(
     counts: *const u32,
@@ -208,6 +210,8 @@ pub unsafe extern "C" fn minefade_inventory_can_add(
     0
 }
 
+/// # Safety
+/// `counts` must point to at least `slot_count` writable `u32` elements for the duration of this call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_inventory_add(
     counts: *mut u32,
@@ -243,6 +247,8 @@ pub unsafe extern "C" fn minefade_inventory_add(
     0
 }
 
+/// # Safety
+/// `counts` must point to at least `slot_count` readable `u32` elements; `selected_slot` must be within that range.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_inventory_selected_item_id(
     counts: *const u32,
@@ -255,6 +261,8 @@ pub unsafe extern "C" fn minefade_inventory_selected_item_id(
     if encoded == 0 { 0 } else { (encoded / 1000).min(u16::MAX as u32) as u16 }
 }
 
+/// # Safety
+/// `counts` must point to at least `slot_count` writable `u32` elements; `selected_slot` must be within that range.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_inventory_consume_selected(
     counts: *mut u32,
@@ -274,6 +282,8 @@ pub unsafe extern "C" fn minefade_inventory_consume_selected(
     1
 }
 
+/// # Safety
+/// If non-null, `state` must point to a valid, writable `MfPlayerState` for the duration of this call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_player_set_movement(
     state: *mut MfPlayerState,
@@ -286,6 +296,8 @@ pub unsafe extern "C" fn minefade_player_set_movement(
     state.movement_y = y;
 }
 
+/// # Safety
+/// If non-null, `state` must point to a valid, writable `MfPlayerState` for the duration of this call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_player_rotate(
     state: *mut MfPlayerState,
@@ -300,6 +312,8 @@ pub unsafe extern "C" fn minefade_player_rotate(
     state.yaw = (state.yaw + PI).rem_euclid(2.0 * PI) - PI;
 }
 
+/// # Safety
+/// If non-null, `state` must point to a valid, writable `MfPlayerState` for the duration of this call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_player_jump(state: *mut MfPlayerState) {
     let Some(state) = (unsafe { state.as_mut() }) else { return };
@@ -309,6 +323,8 @@ pub unsafe extern "C" fn minefade_player_jump(state: *mut MfPlayerState) {
     }
 }
 
+/// # Safety
+/// If non-null, `state` must point to a valid, writable `MfPlayerState`. Any supplied `is_solid` callback and its `user_data` must remain valid for the call and must not unwind across the C ABI.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_player_update(
     state: *mut MfPlayerState,
@@ -412,6 +428,8 @@ pub unsafe extern "C" fn minefade_player_update(
     state.y = state.y.clamp(1.0, 94.0);
 }
 
+/// # Safety
+/// `output` must point to a writable `MfPlayerPose`. If animations are enabled and `state` is non-null, it must point to a readable `MfPlayerState`.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_player_compute_pose(
     state: *const MfPlayerState,
@@ -472,6 +490,8 @@ pub unsafe extern "C" fn minefade_player_compute_pose(
     };
 }
 
+/// # Safety
+/// If non-null, `state` must point to a valid, writable `MfEntityState`. Supplied callbacks and `user_data` must remain valid for the call and must not unwind across the C ABI.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_entity_update(
     state: *mut MfEntityState,
@@ -500,6 +520,8 @@ pub unsafe extern "C" fn minefade_entity_update(
     }
 }
 
+/// # Safety
+/// `output` must point to a writable `MfEntityPose` for the duration of this call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_entity_compute_pose(
     kind: i32,
@@ -613,6 +635,8 @@ pub unsafe extern "C" fn minefade_entity_compute_pose(
     }
 }
 
+/// # Safety
+/// If non-null, `state` must point to a valid, writable `MfDroppedItemState`. Any supplied `is_solid` callback and its `user_data` must remain valid for the call and must not unwind across the C ABI.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_dropped_item_update(
     state: *mut MfDroppedItemState,
@@ -667,6 +691,8 @@ pub unsafe extern "C" fn minefade_dropped_item_update(
     }
 }
 
+/// # Safety
+/// If non-null, `state` must point to a valid, writable `MfEnvironmentState` for the duration of this call.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_environment_update(
     state: *mut MfEnvironmentState,
@@ -679,6 +705,8 @@ pub unsafe extern "C" fn minefade_environment_update(
     state.daylight = (0.17 + (sun + 1.0) * 0.415).clamp(0.17, 1.0);
 }
 
+/// # Safety
+/// `output_rgb` must point to at least three writable `f32` values. If non-null, `state` must point to a readable `MfEnvironmentState`.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_environment_sky_color(
     state: *const MfEnvironmentState,
@@ -699,6 +727,8 @@ pub unsafe extern "C" fn minefade_environment_sky_color(
     }
 }
 
+/// # Safety
+/// `output_xyz` must point to at least three writable `f32` values. If non-null, `state` must point to a readable `MfEnvironmentState`.
 #[no_mangle]
 pub unsafe extern "C" fn minefade_environment_sun_direction(
     state: *const MfEnvironmentState,
