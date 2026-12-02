@@ -15,10 +15,13 @@ def test_mfmod_v1_is_owned_by_rust_and_exposed_through_jni():
     assert "mod mod_package;" in core and "mod mod_registry;" in core
     assert 'm.format != "MFMod" || m.format_version != 1' in package
     assert "minefade_mod_validate_v1" in package and "minefade_mod_resolve_v1" in registry
+    assert "minefade_mod_has_dependency_v1" in registry
     assert "MINEFADE_CORE_ABI_VERSION 5u" in header
     assert "minefade_mod_validate_v1" in header and "minefade_mod_resolve_v1" in header
     assert "nativeValidateModPackage" in bridge and "nativeResolveModLoadOrder" in bridge
+    assert "nativeModDependsOn" in bridge
     assert "minefade_mod_validate_v1" in jni and "minefade_mod_resolve_v1" in jni
+    assert "minefade_mod_has_dependency_v1" in jni
     assert "mods/ModPackageJNI.cpp" in cmake
     assert "rust-core/src/mod_package.rs" in cmake
     assert "rust-core/src/mod_registry.rs" in cmake
@@ -29,5 +32,7 @@ def test_java_mod_manager_delegates_dependency_validation_to_rust():
     method = manager[manager.index("private String dependencyError"):
                      manager.index("private boolean dependsOn")]
     assert "NativeBridge.nativeResolveModLoadOrder" in method
+    depends = manager[manager.index("private boolean dependsOn"):manager.index("public synchronized String dependencyReport")]
+    assert "NativeBridge.nativeModDependsOn" in depends
     assert "VersionReq" not in method
     assert "topological" in method.lower() or "deterministic" in method.lower()
