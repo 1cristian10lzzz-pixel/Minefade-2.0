@@ -58,6 +58,9 @@ int main() {
     static_assert(static_cast<std::uint16_t>(BlockId::DeepslateDiamondOre) == 293u);
     static_assert(static_cast<std::uint16_t>(BlockId::Mud) == 321u);
     static_assert(static_cast<std::uint16_t>(BlockId::Sculk) == 326u);
+    static_assert(sizeof(MfTerrainStructureDefinition) == 20u);
+    static_assert(sizeof(MfTerrainStructureBlock) == 8u);
+    static_assert(static_cast<std::uint16_t>(BlockId::Stonebrick) == 126u);
     static_assert(static_cast<std::uint16_t>(BlockId::Log) == 17u);
     static_assert(static_cast<std::uint16_t>(BlockId::Leaves) == 24u);
     static_assert(static_cast<std::uint16_t>(BlockId::Leaves2) == 202u);
@@ -107,6 +110,18 @@ int main() {
         }
     }
     assert(hasGroundCover);
+    const MfTerrainStructureDefinition structureDefinition{
+        0u, 1.0f, 0u, 1u, 0u, {0u, 0u, 0u}
+    };
+    const MfTerrainStructureBlock structureBlock{0, 2, 0, 500u};
+    assert(minefade_terrain_place_structures(
+        1u, -20, -18, terrainColumns.data(),
+        static_cast<std::uint32_t>(terrainColumns.size()),
+        &structureDefinition, 1u, &structureBlock, 1u,
+        builtBlocks.data(), static_cast<std::uint32_t>(builtBlocks.size()), 1u) == 1u);
+    assert(builtBlocks[voxelIndex(8u, 42u, 8u)] == 500u);
+    assert(builtBlocks[voxelIndex(5u, 41u, 5u)] == 62u ||
+           builtBlocks[voxelIndex(5u, 41u, 5u)] == 126u);
     for (std::size_t i = 0; i < terrainColumns.size(); ++i) {
         terrainColumns[i].biome = 4u; // ocean
         terrainColumns[i].height = 20;
