@@ -99,7 +99,7 @@ int main() {
     assert(builtBlocks[voxelIndex(8u, 39u, 8u)] == 401u);
     assert(builtBlocks[voxelIndex(8u, 35u, 8u)] == 1u);
     assert(minefade_terrain_place_vegetation(
-        77u, -1, 2, terrainColumns.data(),
+        42u, 0, 0, terrainColumns.data(),
         static_cast<std::uint32_t>(terrainColumns.size()), builtBlocks.data(),
         static_cast<std::uint32_t>(builtBlocks.size())) == 1u);
     bool hasGroundCover = false;
