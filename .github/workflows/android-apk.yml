@@ -199,9 +199,15 @@ jobs:
             adb shell am force-stop com.minefade.nativeengine || true
             timeout 30s adb shell am start -n com.minefade.nativeengine/.MainActivity
             sleep 20
-            PID="$(adb shell pidof -s com.minefade.nativeengine | tr -d '\\r')"
-            test -n "$PID"
-            adb logcat -d -t 5000 > dist/emulator-logcat.txt
+            # Collect diagnostics before asserting that the process survived.
+            # The previous order lost the only useful crash evidence on failure.
+            adb logcat -d -t 8000 > dist/emulator-logcat.txt
+            PID="$(adb shell pidof -s com.minefade.nativeengine | tr -d '\\r' || true)"
+            if [ -z "$PID" ]; then
+              echo "::error::Minefade process exited after launch; recent Android logcat follows."
+              tail -n 250 dist/emulator-logcat.txt || true
+              exit 1
+            fi
             if grep -A8 -B2 -E "FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError" dist/emulator-logcat.txt | grep -q "com.minefade.nativeengine"; then
               echo "::error::Minefade crashed during emulator startup."
               exit 1
@@ -211,6 +217,15 @@ jobs:
               exit 1
             fi
             echo "Minefade remained running in Android emulator (PID $PID)."
+
+      - name: Upload emulator startup diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Minefade-emulator-diagnostics-${{ github.run_number }}
+          path: dist/emulator-logcat.txt
+          if-no-files-found: warn
+          retention-days: 14
 
 
   draft-prerelease:
