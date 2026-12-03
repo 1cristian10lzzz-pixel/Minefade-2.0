@@ -378,11 +378,11 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
                     }
                     if (!firstDependency) resolverInput.push_back(',');
                     firstDependency = false;
-                    resolverInput += "{\\"id\\":";
+                    resolverInput += "{\"id\":";
                     AppendJsonString(resolverInput, dependencyId);
-                    resolverInput += ",\\"version\\":";
+                    resolverInput += ",\"version\":";
                     AppendJsonString(resolverInput, requirement);
-                    resolverInput += optional ? ",\\"optional\\":true}" : ",\\"optional\\":false}";
+                    resolverInput += optional ? ",\"optional\":true}" : ",\"optional\":false}";
                 }
             } else {
                 const auto* required = dependencies->Members();
@@ -398,19 +398,19 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
                     }
                     if (!firstDependency) resolverInput.push_back(',');
                     firstDependency = false;
-                    resolverInput += "{\\"id\\":";
+                    resolverInput += "{\"id\":";
                     AppendJsonString(resolverInput, dependency.first);
-                    resolverInput += ",\\"version\\":";
+                    resolverInput += ",\"version\":";
                     std::string versionRequirement = requirement->empty() ? "*" : *requirement;
                     if (versionRequirement != "*" &&
                         versionRequirement.find_first_of("<>=^~*") == std::string::npos)
                         versionRequirement = ">=" + versionRequirement;
                     AppendJsonString(resolverInput, versionRequirement);
-                    resolverInput += ",\\"optional\\":false}";
+                    resolverInput += ",\"optional\":false}";
                 }
             }
         }
-        resolverInput += "],\\"conflicts\\":[";
+        resolverInput += "],\"conflicts\":[";
         if (const JsonValue* conflicts = manifest.Find("conflicts")) {
             const auto* values = conflicts->Items();
             if (values == nullptr || values->size() > 128u) {
@@ -426,7 +426,7 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
                 AppendJsonString(resolverInput, *conflict);
             }
         }
-        resolverInput += "],\\"load_after\\":[";
+        resolverInput += "],\"load_after\":[";
         if (const JsonValue* after = manifest.Find("load_after")) {
             const auto* values = after->Items();
             if (values == nullptr || values->size() > 128u) {
