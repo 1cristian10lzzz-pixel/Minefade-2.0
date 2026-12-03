@@ -40,3 +40,16 @@ def test_world_fingerprint_verifies_every_v1_resource():
     assert 'manifest.optInt("format_version", -1) == 1' in manager
     assert "Un recurso MFMod v1 no coincide con su hash." in manager
     assert "calculateModHash" in manager
+
+
+def test_native_runtime_revalidates_installed_v1_hashes_before_loading():
+    rust = (ROOT / "rust-core/src/mod_package.rs").read_text(encoding="utf-8")
+    core = (ROOT / "rust-core/src/lib.rs").read_text(encoding="utf-8")
+    header = (ROOT / "rust-core/include/minefade_core.h").read_text(encoding="utf-8")
+    registry = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
+    assert "verify_installed_package" in rust
+    assert "SHA-256 incorrecto en archivo instalado" in rust
+    assert "minefade_mod_verify_installed_v1" in core
+    assert "minefade_mod_verify_installed_v1" in header
+    assert "integrityStatus != 0u" in registry
+    assert "MFMod v1 instalado rechazado por integridad" in registry
