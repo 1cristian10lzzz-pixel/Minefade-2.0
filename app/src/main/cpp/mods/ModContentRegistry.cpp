@@ -320,7 +320,7 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
         std::vector<std::uint8_t> manifestBytes;
         JsonValue manifest;
         std::string parseError;
-        if (!ReadFile(root / "manifest.json", 65536u, manifestBytes) ||
+        if (!ReadFile(root / "manifest.json", 256u * 1024u, manifestBytes) ||
             !ParseJson(std::string_view(reinterpret_cast<const char*>(manifestBytes.data()),
                                         manifestBytes.size()), manifest, parseError)) continue;
         if (!ReadPackageEnabled(root, manifest)) continue;
@@ -354,7 +354,7 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
         std::vector<std::uint8_t> bytes;
         JsonValue manifest;
         std::string parseError;
-        if (!ReadFile(package / "manifest.json", 65536u, bytes) ||
+        if (!ReadFile(package / "manifest.json", 256u * 1024u, bytes) ||
             !ParseJson(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()),
                        manifest, parseError)) continue;
         const bool isV1 = IsV1Manifest(manifest);
