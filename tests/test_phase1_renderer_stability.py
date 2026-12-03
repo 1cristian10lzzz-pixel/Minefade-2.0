@@ -167,3 +167,17 @@ def test_multiplayer_world_streams_initial_render_distance_and_uses_more_than_on
     multiplayer_end = engine.index("} else if (!storagePath_.empty())", multiplayer_start)
     branch = engine[multiplayer_start:multiplayer_end]
     assert "world_.RequestGenerateAround(generationX, generationZ, renderDistanceChunks_);" in branch
+
+
+def test_frame_loop_chunk_requests_do_not_invalidate_the_same_streaming_window():
+    request = WORLD[WORLD.index("void VoxelWorld::RequestGenerateAround("):
+                    WORLD.index("bool VoxelWorld::PumpChunkGeneration(")]
+    assert "generationWindowValid_" in request
+    assert "generationWindowCenterX_ == centerX" in request
+    assert "generationWindowCenterZ_ == centerZ" in request
+    assert "generationWindowRadius_ == radiusInChunks" in request
+    assert "StartNextChunkJob();" in request
+    assert "generationWindowValid_ = false;" in WORLD
+    native_tests = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
+    assert "pendingForWindow = asyncWorld.PendingChunkCount()" in native_tests
+    assert "asyncWorld.PendingChunkCount() == pendingForWindow" in native_tests
