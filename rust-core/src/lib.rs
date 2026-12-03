@@ -49,6 +49,29 @@ pub unsafe extern "C" fn minefade_lan_interpolate(
 
 
 
+
+/// Revalidates the complete installed MFMod v1 tree before runtime activation.
+/// Returns 0 on success, 1 on integrity/schema failure, 2 on invalid arguments,
+/// and 3 when the error message does not fit the supplied buffer.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_mod_verify_installed_v1(
+    root: *const u8, root_length: usize,
+    output: *mut u8, output_capacity: usize,
+) -> u32 {
+    if root.is_null() || output.is_null() || root_length == 0 || root_length > 4096
+        || output_capacity == 0 { return 2; }
+    let bytes = unsafe { core::slice::from_raw_parts(root, root_length) };
+    let path = match core::str::from_utf8(bytes) { Ok(value) => value, Err(_) => return 2 };
+    let result = mod_package::verify_installed_package(std::path::Path::new(path));
+    let (message, status) = match result { Ok(()) => (Vec::new(), 0u32), Err(error) => (error.into_bytes(), 1u32) };
+    if message.len() + 1 > output_capacity { return 3; }
+    unsafe {
+        if !message.is_empty() { core::ptr::copy_nonoverlapping(message.as_ptr(), output, message.len()); }
+        *output.add(message.len()) = 0;
+    }
+    status
+}
+
 /// Validates namespaced, declarative MFMod content before registry activation.
 /// Returns 0 on success, 1 on invalid content, 2 on invalid arguments, 3 on short output.
 #[no_mangle]
