@@ -80,6 +80,7 @@ public final class ModManager {
         new File(modsDirectory, "minefade_ultimate_core.mfmod.part").delete();
         new File(modsDirectory, "example_fauna.mfmod").delete();
         new File(modsDirectory, "example_fauna.mfmod.tmp").delete();
+        migrateInstalledLegacyPackages();
     }
 
     public File getDirectory() { return modsDirectory; }
@@ -1398,11 +1399,29 @@ public final class ModManager {
         return null;
     }
 
+    private void migrateInstalledLegacyPackages() {
+        File[] roots = modsDirectory.listFiles();
+        if (roots == null) return;
+        for (File root : roots) {
+            if (!root.isDirectory() || !new File(root, "manifest.json").isFile()) continue;
+            try {
+                JSONObject manifest = new JSONObject(new String(
+                        readModPackageFileBounded(new File(root, "manifest.json"), 65536),
+                        StandardCharsets.UTF_8));
+                int format = manifest.optInt("format", -1);
+                if (format == 2 || format == 3) convertLegacyPackageToV1(root, format);
+            } catch (Exception ignored) { }
+        }
+    }
+
     private boolean convertLegacyPackageToV1(File root, int legacyFormat) {
         try {
             File manifestFile = new File(root, "manifest.json");
             JSONObject legacy = new JSONObject(new String(
                     readModPackageFileBounded(manifestFile, 65536), StandardCharsets.UTF_8));
+            File legacyGameplay = new File(root, "data/gameplay.mfmod");
+            ModInfo previousInfo = read(legacyGameplay);
+            boolean wasEnabled = previousInfo != null && previousInfo.enabled;
             String id = legacy.getString("id");
             String name = legacy.getString("name");
             String version = legacy.getString("version");
@@ -1470,7 +1489,8 @@ public final class ModManager {
             canonical.put("files", files);
             if (!writeAtomically(manifestFile, canonical.toString().getBytes(StandardCharsets.UTF_8)))
                 return false;
-            if (!writeAtomically(new File(root, ".enabled"), "false\\n".getBytes(StandardCharsets.UTF_8)))
+            if (!writeAtomically(new File(root, ".enabled"),
+                    (wasEnabled ? "true\\n" : "false\\n").getBytes(StandardCharsets.UTF_8)))
                 return false;
             return true;
         } catch (Exception error) {
