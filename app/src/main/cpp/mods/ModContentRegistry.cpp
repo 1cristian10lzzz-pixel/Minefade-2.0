@@ -323,8 +323,22 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
         if (!ReadFile(root / "manifest.json", 65536u, manifestBytes) ||
             !ParseJson(std::string_view(reinterpret_cast<const char*>(manifestBytes.data()),
                                         manifestBytes.size()), manifest, parseError)) continue;
-        if ((IsV1Manifest(manifest) || IsV3Manifest(manifest)) &&
-            ReadPackageEnabled(root, manifest)) packages.push_back(root);
+        if (!ReadPackageEnabled(root, manifest)) continue;
+        if (IsV1Manifest(manifest)) {
+            const std::string rootPath = root.string();
+            std::array<std::uint8_t, 512u> integrityError{};
+            const std::uint32_t integrityStatus = minefade_mod_verify_installed_v1(
+                reinterpret_cast<const std::uint8_t*>(rootPath.data()), rootPath.size(),
+                integrityError.data(), integrityError.size());
+            if (integrityStatus != 0u) {
+                error = "MFMod v1 instalado rechazado por integridad: " +
+                    std::string(reinterpret_cast<const char*>(integrityError.data()));
+                return false;
+            }
+            packages.push_back(root);
+        } else if (IsV3Manifest(manifest)) {
+            packages.push_back(root);
+        }
     }
     if (fsError) { error = "no se pudo recorrer la carpeta de mods"; return false; }
     std::sort(packages.begin(), packages.end());
