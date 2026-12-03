@@ -1011,6 +1011,89 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
 .pad-arrow { background: #795a39dd; border-color: #d6b27e; color: #fff4e3; }
 #jump { background: #a8783d; border-color: #f2d59a; }
 #attack { background: #a45e48; border-color: #e6b59a; }
+/* Bright, unified Minefade sky-blue UI system. */
+body { color: #eff9ff; background: transparent; }
+button, #topbar button {
+  background: #20577c; border: 1dp solid #8bd8ff; color: #f5fbff;
+  border-radius: 10dp; font-weight: bold;
+}
+button:hover { background: #2876a3; }
+button:active { background: #39a1d5; }
+#topbar { gap: 5dp; }
+#topbar button { background: #16486beF; border-color: #91dfff; }
+#quickbar { gap: 3dp; padding: 3dp; }
+#quickbar .slot {
+  background: #53b9eeef; border: 1dp solid #c4efff; border-radius: 8dp;
+  color: #07334f; font-size: 10dp; text-shadow: none;
+}
+#quickbar .slot:active { background: #82d8ff; }
+#quickbar .slot.inventory-cursor, #quickbar .slot:focus {
+  background: #b4eaff; border: 2dp solid #ffffff; color: #062d49;
+}
+#quickbar .slot .slot-count { color: #062d49; text-shadow: none; }
+#vitals .vital-track, #vitals-xp { background: #092d48e8; border: 1dp solid #94ddff; }
+#vitals-health-fill { background: #ff596b; }
+#vitals .heart-on { color: #ff596b; }
+#vitals .heart-off { color: #8a4054; }
+#vitals-hunger-fill { background: #ffbf62; }
+#vitals .food-on { color: #ffbf62; }
+#vitals-level { color: #e5f7ff; }
+#vitals-xp-fill { background: #79e2b0; }
+#minimap { background: #0d3554ed; border: 1dp solid #83d7ff; border-radius: 10dp; }
+#minimap-grid { background: #164b70; border-color: #a7e6ff; }
+#minimap-title, #minimap-coords { color: #effaff; }
+#minimap-north { background: #207aa8; color: #ffffff; }
+#stats { background: #103b5cde; border: 1dp solid #8bd8ff; color: #f4fbff; border-radius: 9dp; }
+.pad-arrow { background: #17638ddd; border: 1dp solid #a8e5ff; color: #f4fbff; border-radius: 12dp; }
+#movement-pad #crouch { background: #1b668c; border-color: #9ce2ff; }
+#jump { background: #8ce1ff; border-color: #ffffff; color: #06324c; border-radius: 18dp; }
+#attack { background: #dc6d64; border-color: #ffd4c9; color: #ffffff; border-radius: 16dp; }
+#selected-item, #pickup { background: #0c2f4ceF; border: 1dp solid #8bd8ff; color: #effaff; border-radius: 9dp; }
+.panel {
+  width: 92%; max-width: 420dp; max-height: 86%; margin-left: -46%;
+  margin-top: -43%; padding: 13dp; overflow-y: auto;
+  background: #0c2a43f5; border: 2dp solid #76cbf4;
+  border-radius: 16dp; color: #eff9ff;
+}
+#pause-panel { z-index: 15; width: 92%; max-width: 420dp; margin-left: -46%; }
+.pause-shell { display: flex; flex-direction: column; gap: 9dp; }
+.pause-kicker { color: #8cdbff; font-size: 9dp; font-weight: bold; letter-spacing: 1dp; }
+.pause-title { color: #ffffff; font-size: 23dp; font-weight: bold; margin-top: 3dp; }
+.pause-subtitle { color: #c8eaff; font-size: 11dp; margin-top: 3dp; }
+.pause-columns { display: flex; flex-direction: column; gap: 8dp; }
+.pause-main-actions { display: flex; flex-direction: column; gap: 6dp; }
+.pause-main-actions button { width: 100%; min-height: 42dp; text-align: left; padding: 7dp 10dp; }
+.pause-primary { background: #63caff; border: 2dp solid #e3f8ff; color: #062e48; }
+.pause-exit { background: #9f4e59; border-color: #ffc3c8; }
+.pause-side { display: flex; flex-direction: column; gap: 5dp; padding-top: 7dp; border-top: 1dp solid #6cb7df88; }
+.pause-side-title { color: #8edcff; font-size: 9dp; font-weight: bold; }
+.pause-info-card { background: #164463; border: 1dp solid #407fa3; border-radius: 9dp; padding: 7dp; }
+.pause-info-label { color: #8edcff; font-size: 8dp; font-weight: bold; }
+.pause-info-value { color: #ffffff; font-size: 11dp; font-weight: bold; margin-top: 2dp; }
+.pause-info-note, .pause-footer { color: #bedff1; font-size: 8dp; margin-top: 2dp; }
+#pause-settings-panel, #mod-ui-panel { z-index: 17; }
+#pause-settings-panel .actions, #mod-ui-panel .actions { flex-wrap: wrap; gap: 6dp; margin-top: 8dp; }
+#pause-settings-panel button, #mod-ui-panel button { min-height: 38dp; }
+#death-panel {
+  z-index: 20; width: 88%; max-width: 360dp; margin-left: -44%;
+  margin-top: -38%; padding: 22dp 14dp; text-align: center;
+  background: #10283df5; border: 2dp solid #ff7886; border-radius: 18dp;
+}
+.death-title { color: #ff6679; text-align: center; font-size: 28dp; font-weight: bold; margin-bottom: 8dp; }
+.death-subtitle { color: #e6f3fb; text-align: center; font-size: 12dp; margin-bottom: 16dp; }
+#death-panel .actions { display: flex; flex-direction: column; gap: 7dp; }
+#death-panel button { width: 100%; min-height: 44dp; margin: 0dp; }
+#death-panel #respawn { background: #71d3ff; color: #07334f; border: 2dp solid #e1f8ff; }
+#death-panel #death-exit { background: #315875; color: #effaff; border-color: #8bd8ff; }
+#inventory-panel, #crafting-panel, #starter-chest-panel { background: #102f49f8; border-color: #70c8f2; }
+.inventory-left, .inventory-right { background: #17415e; border-color: #4c91b5; }
+.inventory-heading, .recipe-title { color: #effaff; border-color: #73bfe2; }
+.inventory-hint, .crafting-note { color: #bad9e9; }
+.equipment-slot, .inventory-row { background: #205370; border-color: #80c9e9; color: #ffffff; }
+.inventory-row.inventory-cursor { background: #347fa7; border-color: #d6f4ff; }
+#crafting-panel button { background: #20577c; border-color: #8bd8ff; color: #effaff; }
+.recipe-category { color: #8fe0ff; border-color: #8bd8ff; }
+#vitals .vital-symbol { color: #ff596b; }
 </style>
 </head>
 <body>
@@ -1026,9 +1109,9 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
 <div id="vitals"><div id="vitals-health" class="vital-bar"><span class="heart-on">♥</span><div class="vital-track"><div id="vitals-health-fill" class="vital-fill"></div></div></div><div id="vitals-hunger" class="vital-bar"><span class="food-on">◆</span><div class="vital-track"><div id="vitals-hunger-fill" class="vital-fill"></div></div></div><div id="vitals-armor" class="vital-group"></div><div id="vitals-level">NV 1</div><div id="vitals-xp"><div id="vitals-xp-fill"></div></div></div>
 <div id="movement-pad"><div id="move-up" class="pad-arrow">↑</div><div id="move-down" class="pad-arrow">↓</div><div id="move-left" class="pad-arrow">←</div><div id="move-right" class="pad-arrow">→</div><button id="crouch">▣</button></div>
 <div id="quickbar">
-<button class="slot" id="slot-0">1</button><button class="slot" id="slot-1">2</button><button class="slot" id="slot-2">3</button>
-<button class="slot" id="slot-3">4</button><button class="slot" id="slot-4">5</button><button class="slot" id="slot-5">6</button>
-<button class="slot" id="slot-6">7</button><button class="slot" id="slot-7">8</button><button class="slot" id="slot-8">9</button>
+<button class="slot" id="slot-0"></button><button class="slot" id="slot-1"></button><button class="slot" id="slot-2"></button>
+<button class="slot" id="slot-3"></button><button class="slot" id="slot-4"></button><button class="slot" id="slot-5"></button>
+<button class="slot" id="slot-6"></button><button class="slot" id="slot-7"></button><button class="slot" id="slot-8"></button>
 </div>
 <button id="jump">↑</button><button id="attack">⚔</button>
 <div id="target"><div id="target-name"></div><div id="target-progress"><div id="target-progress-fill"></div></div></div>
@@ -1038,11 +1121,48 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
 <div id="inventory-catalog"></div><button id="crafting-open">Fabricar</button>
 </div>
 <div id="crafting-panel" class="panel"><div id="crafting-recipes"></div><button id="crafting-close">Volver</button></div>
-<div id="pause-panel" class="panel"><div class="actions"><button id="resume">Continuar</button><button id="save-exit">Guardar y salir</button></div></div>
+<div id="pause-panel" class="panel">
+  <div class="pause-shell">
+    <div class="pause-heading">
+      <div class="pause-kicker">MINEFADE · MENÚ DEL JUEGO</div>
+      <div class="pause-title">Partida en pausa</div>
+      <div class="pause-subtitle">El mundo está detenido. Tu aventura sigue aquí.</div>
+    </div>
+    <div class="pause-columns">
+      <div class="pause-main-actions">
+        <button id="resume" class="pause-primary">Volver al juego</button>
+        <button id="pause-settings">Ajustes rápidos</button>
+        <button id="mod-ui-open">Interfaces de mods</button>
+        <button id="save-exit" class="pause-exit">Guardar y salir</button>
+      </div>
+      <div class="pause-side">
+        <div class="pause-side-title">EN ESTA PARTIDA</div>
+        <div class="pause-info-card"><div class="pause-info-label">ESTADO</div><div class="pause-info-value">Partida pausada</div><div class="pause-info-note">El mundo no avanza hasta que reanudes.</div></div>
+        <div class="pause-info-card"><div class="pause-info-label">CONTROLES</div><div class="pause-info-value">Táctiles y multitáctiles</div><div class="pause-info-note">Movimiento, cámara y acciones conservan sus zonas táctiles.</div></div>
+        <div class="pause-footer">MINEFADE · AVENTURA A TU RITMO</div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="pause-settings-panel" class="panel">
+  <div class="pause-kicker">MINEFADE · PREFERENCIAS</div><div class="pause-title">Ajustes rápidos</div>
+  <div class="actions"><button id="toggle-water">Ondas de agua</button><button id="toggle-lod">LOD</button></div>
+  <div class="actions"><button id="toggle-shadows">Sombras</button><button id="toggle-rain">Lluvia</button></div>
+  <div class="actions"><button id="toggle-animations">Animaciones</button></div>
+  <div class="actions"><button id="pause-settings-close">Volver a pausa</button></div>
+</div>
+<div id="mod-ui-panel" class="panel">
+  <div class="pause-kicker">MINEFADE · EXTENSIONES</div><div class="pause-title">Interfaces de mods</div>
+  <div id="mod-ui-list"></div><div class="actions"><button id="mod-ui-back">Volver a pausa</button></div>
+</div>
 <div id="starter-chest-panel" class="panel"><div class="container-title">COFRE · 27 ESPACIOS</div>
 <div id="starter-chest-items" class="container-grid"></div>
 <button id="starter-chest-take">Recoger todo</button><button id="container-put">Guardar selección</button><button id="starter-chest-close">Cerrar</button></div>
-<div id="death-panel" class="panel"><div class="death-title">HAS MUERTO</div><div class="death-subtitle">Tu aventura continúa.</div><div class="actions"><button id="respawn">Reaparecer</button><button id="death-exit">Guardar y salir</button></div></div>
+<div id="death-panel" class="panel">
+  <div class="death-title">HAS MUERTO</div>
+  <div class="death-subtitle">Tu aventura ha quedado en pausa. Puedes volver a aparecer o guardar y salir.</div>
+  <div class="actions"><button id="respawn">Reaparecer</button><button id="death-exit">Guardar y salir</button></div>
+</div><div id="chat-message"></div>
 </body>
 </rml>
 )RML";
