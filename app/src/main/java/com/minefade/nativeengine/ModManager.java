@@ -189,7 +189,7 @@ public final class ModManager {
                 }
             }
             return writeAtomically(new File(info.file, ".enabled"),
-                    (enabled ? "true\\n" : "false\\n").getBytes(StandardCharsets.UTF_8));
+                    (enabled ? "true\n" : "false\n").getBytes(StandardCharsets.UTF_8));
         }
         if (!info.file.isFile()) return false;
         if (enabled) {
@@ -1310,7 +1310,7 @@ public final class ModManager {
             manifest.put("files", files);
             if (!writeAtomically(new File(stage, "manifest.json"),
                     manifest.toString().getBytes(StandardCharsets.UTF_8))) return null;
-            String enabled = legacy.enabled ? "true\\n" : "false\\n";
+            String enabled = legacy.enabled ? "true\n" : "false\n";
             if (!writeAtomically(new File(stage, ".enabled"), enabled.getBytes(StandardCharsets.UTF_8)))
                 return null;
             Os.rename(stage.getAbsolutePath(), destination.getAbsolutePath());
