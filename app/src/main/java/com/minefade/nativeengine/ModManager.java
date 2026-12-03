@@ -1538,10 +1538,20 @@ public final class ModManager {
             JSONObject manifest = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
             String id = manifest.optString("id", "");
             String version = manifest.optString("version", "");
+            JSONObject engineRange = manifest.getJSONObject("engine");
+            String minimumEngine = engineRange.getString("min");
+            String maximumEngine = engineRange.getString("max");
+            JSONObject apiRange = manifest.getJSONObject("api");
+            int minimumApi = apiRange.getInt("min");
+            int maximumApi = apiRange.getInt("max");
             if (!"MFMod".equals(manifest.optString("format", "")) ||
                     manifest.optInt("format_version", -1) != 1 ||
                     !root.getName().equals(id) || !id.matches("[a-z0-9][a-z0-9_.-]{0,63}") ||
-                    !isSemanticVersion(version)) return null;
+                    !isSemanticVersion(version) || !isSemanticVersion(minimumEngine) ||
+                    !isSemanticVersion(maximumEngine) || compareVersions(minimumEngine, maximumEngine) > 0 ||
+                    compareVersions(currentEngineVersion(), minimumEngine) < 0 ||
+                    compareVersions(currentEngineVersion(), maximumEngine) > 0 ||
+                    minimumApi > 1 || maximumApi < 1) return null;
             Map<String,String> values = new LinkedHashMap<>();
             values.put("id", id);
             values.put("name", manifest.optString("name", id));
