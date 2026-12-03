@@ -65,7 +65,7 @@ public:
     void SetInventoryCatalogContents(const std::string& markup);
     void SetEquipmentContents(const std::string& markup);
     void SetPanelVisible(const char* elementId, bool visible);
-    bool IsReady() const { return ready_ && !usingSafeDocument_; }
+    bool IsReady() const { return ready_; }
     const std::string& LastError() const { return lastError_; }
 
 private:
