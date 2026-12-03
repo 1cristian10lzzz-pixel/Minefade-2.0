@@ -1022,7 +1022,12 @@ int main() {
     VoxelWorld asyncWorld(987u);
     asyncWorld.GenerateAround(0, 0, 0);
     asyncWorld.RequestGenerateAround(32, 32, 1);
-    assert(asyncWorld.PendingChunkCount() > 0u);
+    const std::size_t pendingForWindow = asyncWorld.PendingChunkCount();
+    assert(pendingForWindow > 0u);
+    // Repeated frame-loop requests for the same center/radius must not
+    // invalidate running workers or queue duplicate copies of missing chunks.
+    asyncWorld.RequestGenerateAround(32, 32, 1);
+    assert(asyncWorld.PendingChunkCount() == pendingForWindow);
     asyncWorld.WaitForChunkGeneration();
     assert(asyncWorld.PendingChunkCount() == 0u);
     assert(asyncWorld.ChunkCount() == 10u);
