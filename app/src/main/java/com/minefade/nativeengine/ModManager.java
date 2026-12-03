@@ -1388,14 +1388,24 @@ public final class ModManager {
         File[] roots = modsDirectory.listFiles();
         if (roots == null) return;
         for (File root : roots) {
-            if (!root.isDirectory() || !new File(root, "manifest.json").isFile()) continue;
-            try {
-                JSONObject manifest = new JSONObject(new String(
-                        readModPackageFileBounded(new File(root, "manifest.json"), 65536),
-                        StandardCharsets.UTF_8));
-                int format = manifest.optInt("format", -1);
-                if (format == 2 || format == 3) convertLegacyPackageToV1(root, format);
-            } catch (Exception ignored) { }
+            if (root.isDirectory() && new File(root, "manifest.json").isFile()) {
+                try {
+                    JSONObject manifest = new JSONObject(new String(
+                            readModPackageFileBounded(new File(root, "manifest.json"), 65536),
+                            StandardCharsets.UTF_8));
+                    int format = manifest.optInt("format", -1);
+                    if (format == 2 || format == 3) convertLegacyPackageToV1(root, format);
+                } catch (Exception ignored) { }
+            } else if (root.isFile() &&
+                    root.getName().toLowerCase(Locale.ROOT).endsWith(".mfmod")) {
+                ModInfo legacy = read(root);
+                if (legacy == null) continue;
+                File backup = new File(modsDirectory, root.getName() + ".migration");
+                if (backup.exists() || !root.renameTo(backup)) continue;
+                ModInfo migrated = convertLegacyFlatFile(backup, legacy);
+                if (migrated != null) backup.delete();
+                else backup.renameTo(root);
+            }
         }
     }
 
