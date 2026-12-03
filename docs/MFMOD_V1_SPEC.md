@@ -1,6 +1,6 @@
 # MFMod v1 — formato único de mods de Minefade
 
-**Estado:** especificación y validador Rust inicial; importador Android, runtime de contenido y migración todavía pendientes.
+**Estado en esta rama:** instalación transaccional Rust, migración Android, registro nativo de contenido y validación Rust conectados. La API de eventos v1 añade acciones declarativas acotadas; las capacidades sin runtime siguen sin activarse.
 
 ## Decisión
 
@@ -19,14 +19,15 @@ La extensión .mfmod queda reservada al paquete canónico ZIP. El importador her
     ├── manifest.json
     ├── data/
     │   ├── gameplay.json
-    │   ├── blocks/
-    │   ├── items/
-    │   ├── recipes/
-    │   ├── entities/
-    │   ├── biomes/
-    │   ├── structures/
-    │   ├── loot/
-    │   └── progression/
+    │   ├── blocks.json
+    │   ├── items.json
+    │   ├── recipes.json
+    │   ├── entities.json
+    │   ├── biomes.json
+    │   ├── structures.json
+    │   ├── events.json
+    │   ├── loot.json (reservado; runtime pendiente)
+    │   └── progression.json (reservado; runtime pendiente)
     ├── assets/
     │   ├── textures/
     │   ├── models/
@@ -62,7 +63,7 @@ Carpetas opcionales; cada archivo incluido debe estar indexado en files.
       ],
       "conflicts": [],
       "load_after": [],
-      "capabilities": ["blocks", "items", "recipes", "textures"],
+      "capabilities": ["blocks", "items", "recipes", "textures", "events"],
       "permissions": [],
       "files": {
         "data/gameplay.json": {
@@ -72,7 +73,29 @@ Carpetas opcionales; cada archivo incluido debe estar indexado en files.
       }
     }
 
-El hash es un marcador y debe reemplazarse por SHA-256 real. files debe indexar exactamente todos los archivos, excepto manifest.json.
+El hash es un marcador y debe reemplazarse por SHA-256 real. files debe indexar exactamente todos los archivos, excepto manifest.json. Los registros JSON canónicos del runtime actual son arrays en data/blocks.json, items.json, recipes.json, entities.json, biomes.json, structures.json y events.json. El formato por carpetas con un JSON por definición queda reservado y no se debe anunciar como cargable hasta añadir su agregador.
+
+
+## API declarativa de eventos MFMod v1
+
+El paquete puede incluir data/events.json y declarar la capability events. En esta implementación inicial solo existe el evento block.break y la acción drop_item; el motor los ejecuta después de confirmar que el bloque se rompió.
+
+Ejemplo:
+
+```json
+[
+  {
+    "id": "cristales:ore_extra_drop",
+    "event": "block.break",
+    "block": "cristales:crystal_ore",
+    "actions": [
+      { "type": "drop_item", "item": "cristales:crystal", "count": 2, "chance": 0.35 }
+    ]
+  }
+]
+```
+
+Límites: 128 reglas por paquete, 8 acciones por regla, cantidad 1–16, probabilidad 0–1, IDs namespaced y referencias locales/vanilla permitidas. No hay ejecución de scripts ni llamadas arbitrarias. loot, progression, fluids, scripting, eventos de entidad y eventos de UI siguen sin runtime y no deben considerarse habilitados solo por aparecer en un manifiesto.
 
 ## Presupuestos iniciales
 
@@ -104,4 +127,4 @@ IDs minúsculos estables, SemVer para cada mod, rangos separados de motor/API, g
 
 ## Implementación actual de esta rama
 
-Rust valida ZIP, manifiesto, SemVer, rutas, límites, symlinks, ejecutables, índice y SHA-256; también resuelve dependencias, conflictos, ciclos y orden de carga determinista. JNI expone ambas funciones a Java. La integración del selector SAF y la instalación transaccional, la carga del orden resuelto en el registry nativo, lockfile por mundo, importador de formatos antiguos y eliminación de loaders v1/v2/v3 siguen pendientes.
+Rust valida ZIP, manifiesto, SemVer, rutas, límites, symlinks, ejecutables, índice y SHA-256; resuelve dependencias, conflictos, ciclos y orden determinista; instala por staging y rename; y valida bloques, objetos, recetas, entidades, biomas, estructuras y eventos. Android importa mediante SAF y migra formatos históricos a MFMod v1. El runtime nativo consume bloques, objetos, recetas, biomas, estructuras, entidades, UI y eventos block.break/drop_item. Pendiente: verificar hashes de todo el árbol en cada arranque, soporte completo de archivos por carpetas, loot/progression y demás eventos, editor visual completo, scripting aislado si se decide añadirlo y pruebas físicas.
