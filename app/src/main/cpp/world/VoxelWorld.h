@@ -205,6 +205,13 @@ private:
     std::set<std::pair<int, int>> queuedChunks_;
     // Results from an older player streaming window must never enter the active world.
     std::uint64_t generationRequestEpoch_{1};
+    // RequestGenerateAround is called from the frame loop. Keep the active
+    // streaming window stable so identical per-frame requests do not stale
+    // worker results or enqueue duplicate chunk jobs.
+    bool generationWindowValid_{false};
+    int generationWindowCenterX_{0};
+    int generationWindowCenterZ_{0};
+    int generationWindowRadius_{-1};
     struct ChunkJob {
         std::pair<int, int> key;
         std::uint64_t requestEpoch{0};
