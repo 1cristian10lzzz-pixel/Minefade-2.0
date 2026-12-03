@@ -13,7 +13,7 @@ Paquete de contenido **MFMod v3** para Minefade Android 2.4.6. Se instala como u
 ## Construcción
 ```bash
 python3 mods/minecraft_like/generate_assets.py
-python3 tools/mfmod3.py create mods/minecraft_like dist/Minefade_Minecraft_Like.mfmod3 --engine-min 2.4.0 --engine-max 2.4.99
+python3 tools/mfmod3.py create mods/minecraft_like dist/Minefade_Minecraft_Like.mfmod3 --engine-min 2.4.6 --engine-max 2.4.6
 python3 tools/mfmod3.py validate dist/Minefade_Minecraft_Like.mfmod3
 ```
 
