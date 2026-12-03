@@ -2553,26 +2553,7 @@ void Engine::HandleUiAction(const std::string& action) {
                                         3.25f, damage, &defeated, &defeatedKind, &defeatedPosition)) {
                 firstPersonActionStarted_ = ElapsedSeconds();
                 firstPersonActionKind_ = 1; // ATTACK: an enemy was actually hit.
-                // Versioned MFMod event API: execute bounded data-only block.break
-        // actions after the authoritative world edit has succeeded.
-        if (const auto* events = ModContentRegistry::Instance().BlockBreakEvents(brokenType)) {
-            for (std::size_t index = 0; index < events->size(); ++index) {
-                const ModBlockBreakEvent& event = (*events)[index];
-                std::uint32_t roll = static_cast<std::uint32_t>(static_cast<std::int32_t>(broken.x)) * 0x45d9f3bu ^
-                    static_cast<std::uint32_t>(static_cast<std::int32_t>(broken.y)) * 0x119de1f3u ^
-                    static_cast<std::uint32_t>(static_cast<std::int32_t>(broken.z)) * 0x27d4eb2du ^
-                    progressionBlocksMined_ ^ static_cast<std::uint32_t>(index + 1u) * 0x9e3779b9u;
-                roll ^= roll >> 16u; roll *= 0x7feb352du;
-                roll ^= roll >> 15u; roll *= 0x846ca68bu;
-                roll ^= roll >> 16u;
-                const float chance = (static_cast<float>(roll) + 0.5f) / 4294967296.0f;
-                if (chance < event.chance && event.itemId != 0u && event.count > 0u) {
-                    droppedItems_.Spawn({broken.x + 0.5f, broken.y + 0.55f, broken.z + 0.5f},
-                                        event.itemId, event.count);
-                }
-            }
-        }
-        if (inventory_.DamageSelectedItem(1u)) RefreshInventoryUi();
+                if (inventory_.DamageSelectedItem(1u)) RefreshInventoryUi();
                 if (defeated) {
                     if (gameMode_ != 1) AddProgressionXp(20u);
                     const char* loot = defeatedKind == 5 ? "minefade_iron_ingot" : "minefade_stick";
@@ -4025,6 +4006,25 @@ void Engine::UpdateMining(float deltaSeconds) {
             const auto dropQuantity = static_cast<std::uint16_t>(std::clamp(modDropQuantity_, 1, 4));
             droppedItems_.Spawn({broken.x + 0.5f, broken.y + 0.55f, broken.z + 0.5f},
                                 brokenDefinition->dropId, dropQuantity);
+        }
+        // Versioned MFMod event API: execute bounded data-only block.break
+        // actions only after the authoritative world edit has succeeded.
+        if (const auto* events = ModContentRegistry::Instance().BlockBreakEvents(brokenType)) {
+            for (std::size_t index = 0; index < events->size(); ++index) {
+                const ModBlockBreakEvent& event = (*events)[index];
+                std::uint32_t roll = static_cast<std::uint32_t>(static_cast<std::int32_t>(broken.x)) * 0x45d9f3bu ^
+                    static_cast<std::uint32_t>(static_cast<std::int32_t>(broken.y)) * 0x119de1f3u ^
+                    static_cast<std::uint32_t>(static_cast<std::int32_t>(broken.z)) * 0x27d4eb2du ^
+                    progressionBlocksMined_ ^ static_cast<std::uint32_t>(index + 1u) * 0x9e3779b9u;
+                roll ^= roll >> 16u; roll *= 0x7feb352du;
+                roll ^= roll >> 15u; roll *= 0x846ca68bu;
+                roll ^= roll >> 16u;
+                const float chance = (static_cast<float>(roll) + 0.5f) / 4294967296.0f;
+                if (chance < event.chance && event.itemId != 0u && event.count > 0u) {
+                    droppedItems_.Spawn({broken.x + 0.5f, broken.y + 0.55f, broken.z + 0.5f},
+                                        event.itemId, event.count);
+                }
+            }
         }
         if (inventory_.DamageSelectedItem(1u)) RefreshInventoryUi();
         soundEvents_.fetch_or(1u, std::memory_order_release);
