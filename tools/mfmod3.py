@@ -518,7 +518,8 @@ def create_package(root: Path, output: Path, engine_min: str, engine_max: str,
         archive.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
         for key, value in sorted(files.items()):
             archive.writestr(key, value)
-    return validate_package(output)
+    # Validate against a version inside the declared compatibility range.
+    return validate_package(output, engine_min)
 
 
 def main() -> int:
