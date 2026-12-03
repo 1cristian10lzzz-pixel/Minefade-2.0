@@ -1276,6 +1276,12 @@ public final class ModManager {
                 return null;
             }
             installed = new File(modsDirectory, packageId);
+            String contentError = validateInstalledV1Content(installed, packageId);
+            if (!contentError.isEmpty()) {
+                deleteTree(installed);
+                recordDiagnostic(contentError);
+                return null;
+            }
             ModInfo result = readV1(installed);
             if (result == null) {
                 deleteTree(installed);
@@ -1314,6 +1320,43 @@ public final class ModManager {
             }
         }
         return null;
+    }
+
+    private String validateInstalledV1Content(File root, String modId) {
+        try {
+            JSONObject content = new JSONObject();
+            String[][] categories = {
+                {"blocks", "data/blocks.json"},
+                {"items", "data/items.json"},
+                {"recipes", "data/recipes.json"},
+                {"entities", "data/entities.json"},
+                {"biomes", "data/biomes.json"},
+                {"structures", "data/structures.json"}
+            };
+            for (String[] category : categories) {
+                File file = new File(root, category[1].replace("/", File.separator));
+                if (!file.exists()) continue;
+                byte[] bytes = readModPackageFileBounded(file, 4 * 1024 * 1024);
+                content.put(category[0], new JSONArray(new String(bytes, StandardCharsets.UTF_8)));
+            }
+            JSONObject manifest = new JSONObject(new String(
+                    readModPackageFileBounded(new File(root, "manifest.json"), 256 * 1024),
+                    StandardCharsets.UTF_8));
+            JSONObject fileIndex = manifest.getJSONObject("files");
+            JSONArray resources = new JSONArray();
+            Iterator<String> paths = fileIndex.keys();
+            while (paths.hasNext()) {
+                String path = paths.next();
+                if (path.startsWith("assets/")) resources.put(path);
+            }
+            content.put("resources", resources);
+            String error = NativeBridge.nativeValidateModContent(
+                    modId, content.toString().getBytes(StandardCharsets.UTF_8));
+            return error == null ? "No se pudo validar el contenido del mod."
+                    : error;
+        } catch (Exception error) {
+            return "Definiciones MFMod v1 inválidas: " + error.getMessage();
+        }
     }
 
     private ModInfo readV1(File root) {
