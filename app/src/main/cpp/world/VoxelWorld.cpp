@@ -955,6 +955,20 @@ void VoxelWorld::RequestGenerateAround(int worldX, int worldZ, int radiusInChunk
     const int centerX = FloorDiv(worldX, kChunkSize);
     const int centerZ = FloorDiv(worldZ, kChunkSize);
     radiusInChunks = std::clamp(radiusInChunks, 0, 8);
+
+    // The engine requests terrain every frame. A repeated request for the same
+    // chunk window is not a new generation epoch: invalidating it would make
+    // already-running workers stale and enqueue the same missing chunks again.
+    if (generationWindowValid_ && generationWindowCenterX_ == centerX &&
+        generationWindowCenterZ_ == centerZ && generationWindowRadius_ == radiusInChunks) {
+        StartNextChunkJob();
+        return;
+    }
+    generationWindowValid_ = true;
+    generationWindowCenterX_ = centerX;
+    generationWindowCenterZ_ = centerZ;
+    generationWindowRadius_ = radiusInChunks;
+
     if (generationRequestEpoch_ == std::numeric_limits<std::uint64_t>::max())
         generationRequestEpoch_ = 1u;
     else
@@ -1101,6 +1115,7 @@ void VoxelWorld::DiscardPendingMeshBuild() {
 }
 
 void VoxelWorld::GenerateAround(int worldX,int worldZ,int radiusInChunks) {
+    generationWindowValid_ = false;
     DiscardPendingMeshBuild();
     WaitForChunkGeneration();
     generationQueue_.clear();
@@ -1936,6 +1951,7 @@ bool VoxelWorld::Load(const std::string& filePath,Vec3& playerPosition,
     WaitForChunkGeneration();
     generationQueue_.clear();
     queuedChunks_.clear();
+    generationWindowValid_ = false;
     std::ifstream file(filePath,std::ios::binary);if(!file)return false;
     char magic[8]{};file.read(magic,sizeof(magic));if(!file)return false;
     const bool legacy=std::memcmp(magic,"MFVOX001",8)==0;
