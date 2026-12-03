@@ -213,7 +213,7 @@ fn validate_manifest(m: &Manifest) -> Result<(), String> {
     }
     const CAPS: &[&str] = &[
         "blocks", "items", "recipes", "entities", "biomes", "structures", "textures",
-        "models", "animations", "sounds", "ui", "loot", "progression", "fluids", "particles",
+        "models", "animations", "sounds", "ui", "loot", "progression", "fluids", "particles", "events",
     ];
     let mut capabilities = BTreeSet::new();
     for capability in &m.capabilities {
@@ -238,6 +238,7 @@ fn validate_manifest(m: &Manifest) -> Result<(), String> {
             "data/structures.json" => Some("structures"),
             "data/loot.json" => Some("loot"),
             "data/progression.json" => Some("progression"),
+            "data/events.json" => Some("events"),
             _ if path.starts_with("assets/textures/") => Some("textures"),
             _ if path.starts_with("assets/models/") => Some("models"),
             _ if path.starts_with("assets/animations/") => Some("animations"),
