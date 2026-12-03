@@ -164,6 +164,220 @@ void AppendCrossPlant(std::vector<WorldVertex>& out, float x, float y, float z,
     appendDouble({x+b,y,z+a},{x+b,y+0.9f,z+a},{x+a,y+0.9f,z+b},{x+a,y,z+b});
 }
 
+struct LocalShapeBox {
+    float x0, y0, z0, x1, y1, z1;
+};
+
+std::size_t GetOcclusionBoxes(const BlockDefinition& def,
+                              std::array<LocalShapeBox, 8>& boxes) {
+    const std::string_view key(def.key == nullptr ? "" : def.key);
+    const auto add = [&boxes](float x0, float y0, float z0,
+                              float x1, float y1, float z1, std::size_t& count) {
+        if (count < boxes.size()) boxes[count++] = {x0, y0, z0, x1, y1, z1};
+    };
+    std::size_t count = 0u;
+    switch (def.shape) {
+        case BlockShape::Slab:
+            add(0,0,0,1,0.5f,1,count);
+            break;
+        case BlockShape::Stairs:
+            add(0,0,0,1,0.5f,1,count);
+            add(0,0.5f,0.5f,1,1,1,count);
+            break;
+        case BlockShape::Thin:
+            if (key == "bamboo" || key == "end_rod")
+                add(0.39f,0,0.39f,0.61f,1,0.61f,count);
+            else if (key == "waterlily")
+                add(0.04f,0.02f,0.04f,0.96f,0.10f,0.96f,count);
+            else if (key.find("torch") != std::string_view::npos)
+                add(0.42f,0,0.42f,0.58f,0.72f,0.58f,count);
+            else if (key.find("rail") != std::string_view::npos ||
+                     key.find("carpet") != std::string_view::npos ||
+                     key.find("snow_layer") != std::string_view::npos ||
+                     key.find("pressure_plate") != std::string_view::npos)
+                add(0.03f,0,0.03f,0.97f,0.10f,0.97f,count);
+            else if (key.find("ladder") != std::string_view::npos ||
+                     key.find("vine") != std::string_view::npos)
+                add(0.04f,0.04f,0.90f,0.96f,0.96f,1,count);
+            else
+                add(0.15f,0.15f,0.15f,0.85f,0.30f,0.85f,count);
+            break;
+        case BlockShape::Pane:
+            add(0.43f,0,0,0.57f,1,1,count);
+            add(0,0,0.43f,1,1,0.57f,count);
+            break;
+        case BlockShape::Fence:
+            add(0.38f,0,0.38f,0.62f,1,0.62f,count);
+            add(0.10f,0.30f,0.43f,0.90f,0.42f,0.57f,count);
+            add(0.10f,0.62f,0.43f,0.90f,0.74f,0.57f,count);
+            add(0.43f,0.30f,0.10f,0.57f,0.42f,0.90f,count);
+            add(0.43f,0.62f,0.10f,0.57f,0.74f,0.90f,count);
+            break;
+        case BlockShape::Door:
+            add(0.03f,0,0.88f,0.97f,1,1,count);
+            break;
+        case BlockShape::Trapdoor:
+            add(0,0.82f,0,1,1,1,count);
+            break;
+        case BlockShape::Scaffolding:
+            add(0.06f,0,0.06f,0.18f,1,0.18f,count);
+            add(0.82f,0,0.06f,0.94f,1,0.18f,count);
+            add(0.06f,0,0.82f,0.18f,1,0.94f,count);
+            add(0.82f,0,0.82f,0.94f,1,0.94f,count);
+            add(0.12f,0.78f,0.12f,0.88f,0.90f,0.88f,count);
+            break;
+        default:
+            break;
+    }
+    return count;
+}
+
+bool ShapeCoversBoundary(const BlockDefinition& def, int face,
+                         const std::array<float,3>& point) {
+    if ((def.flags & BlockOpaque) == 0u ||
+        (def.flags & (BlockTransparent | BlockFluid)) != 0u ||
+        def.shape == BlockShape::Cube || def.shape == BlockShape::None ||
+        def.shape == BlockShape::CrossPlant || def.shape == BlockShape::Fluid) return false;
+    std::array<LocalShapeBox,8> boxes{};
+    const std::size_t count = GetOcclusionBoxes(def, boxes);
+    constexpr float epsilon = 0.0001f;
+    for (std::size_t i=0; i<count; ++i) {
+        const LocalShapeBox& b = boxes[i];
+        bool touches = false, inside = false;
+        switch (face) {
+            case 0: touches = b.x1 >= 1.0f-epsilon;
+                     inside = point[1] >= b.y0-epsilon && point[1] <= b.y1+epsilon &&
+                              point[2] >= b.z0-epsilon && point[2] <= b.z1+epsilon; break;
+            case 1: touches = b.x0 <= epsilon;
+                     inside = point[1] >= b.y0-epsilon && point[1] <= b.y1+epsilon &&
+                              point[2] >= b.z0-epsilon && point[2] <= b.z1+epsilon; break;
+            case 2: touches = b.y1 >= 1.0f-epsilon;
+                     inside = point[0] >= b.x0-epsilon && point[0] <= b.x1+epsilon &&
+                              point[2] >= b.z0-epsilon && point[2] <= b.z1+epsilon; break;
+            case 3: touches = b.y0 <= epsilon;
+                     inside = point[0] >= b.x0-epsilon && point[0] <= b.x1+epsilon &&
+                              point[2] >= b.z0-epsilon && point[2] <= b.z1+epsilon; break;
+            case 4: touches = b.z1 >= 1.0f-epsilon;
+                     inside = point[0] >= b.x0-epsilon && point[0] <= b.x1+epsilon &&
+                              point[1] >= b.y0-epsilon && point[1] <= b.y1+epsilon; break;
+            default: touches = b.z0 <= epsilon;
+                     inside = point[0] >= b.x0-epsilon && point[0] <= b.x1+epsilon &&
+                              point[1] >= b.y0-epsilon && point[1] <= b.y1+epsilon; break;
+        }
+        if (touches && inside) return true;
+    }
+    return false;
+}
+
+void AddFaceWithUv(std::vector<WorldVertex>& out, const std::array<Vec3,4>& points,
+                   const std::array<float,3>& shade, std::uint16_t tile,
+                   float u0, float v0, float u1, float v1) {
+    const Vec3 normal = Normalize(Cross(Subtract(points[1], points[0]),
+                                        Subtract(points[2], points[0])));
+    const std::array<std::array<float,2>,4> uv{{
+        {{u0,v0}},{{u1,v0}},{{u1,v1}},{{u0,v1}}
+    }};
+    constexpr int order[6] = {0,1,2,0,2,3};
+    for (int index : order) {
+        const std::size_t i = static_cast<std::size_t>(index);
+        const Vec3& p = points[i];
+        out.push_back({p.x,p.y,p.z,normal.x,normal.y,normal.z,
+                       shade[0],shade[1],shade[2],uv[i][0],uv[i][1],
+                       static_cast<float>(tile)});
+    }
+}
+
+template <typename GetBlock>
+void AppendBoxWithNeighborOcclusion(std::vector<WorldVertex>& out,
+                                    float x0,float y0,float z0,float x1,float y1,float z1,
+                                    const BlockDefinition& def, BlockId currentBlock,
+                                    int cellX,int cellY,int cellZ,std::uint8_t faceMask,
+                                    GetBlock&& getBlock) {
+    static constexpr std::array<std::array<Vec3,4>,6> faces{{
+        {{{1,0,0},{1,1,0},{1,1,1},{1,0,1}}},
+        {{{0,0,1},{0,1,1},{0,1,0},{0,0,0}}},
+        {{{0,1,1},{1,1,1},{1,1,0},{0,1,0}}},
+        {{{0,0,0},{1,0,0},{1,0,1},{0,0,1}}},
+        {{{1,0,1},{1,1,1},{0,1,1},{0,0,1}}},
+        {{{0,0,0},{0,1,0},{1,1,0},{1,0,0}}}
+    }};
+    constexpr int grid = 8;
+    const float fx=static_cast<float>(cellX), fy=static_cast<float>(cellY), fz=static_cast<float>(cellZ);
+    for (int face=0; face<6; ++face) {
+        if ((faceMask & static_cast<std::uint8_t>(1u << static_cast<unsigned int>(face))) == 0u) continue;
+        std::array<Vec3,4> points{};
+        for (std::size_t i=0; i<4; ++i) {
+            const Vec3& p=faces[static_cast<std::size_t>(face)][i];
+            points[i]={x0+(x1-x0)*p.x,y0+(y1-y0)*p.y,z0+(z1-z0)*p.z};
+        }
+
+        const bool onBoundary =
+            (face==0 && std::abs(x1-(fx+1.0f))<kEpsilon) ||
+            (face==1 && std::abs(x0-fx)<kEpsilon) ||
+            (face==2 && std::abs(y1-(fy+1.0f))<kEpsilon) ||
+            (face==3 && std::abs(y0-fy)<kEpsilon) ||
+            (face==4 && std::abs(z1-(fz+1.0f))<kEpsilon) ||
+            (face==5 && std::abs(z0-fz)<kEpsilon);
+        const int nx=cellX + (face==0 ? 1 : face==1 ? -1 : 0);
+        const int ny=cellY + (face==2 ? 1 : face==3 ? -1 : 0);
+        const int nz=cellZ + (face==4 ? 1 : face==5 ? -1 : 0);
+        const BlockId neighbor = onBoundary ? getBlock(nx,ny,nz) : BlockId::Air;
+        if (onBoundary && ShouldHideFace(currentBlock,neighbor)) continue;
+
+        const BlockDefinition* neighborDef = onBoundary ? GetBlockDefinition(neighbor) : nullptr;
+        const bool canPartiallyOcclude = neighborDef != nullptr &&
+            (neighborDef->flags & BlockOpaque) != 0u &&
+            (neighborDef->flags & (BlockTransparent | BlockFluid)) == 0u &&
+            neighborDef->shape != BlockShape::Cube &&
+            neighborDef->shape != BlockShape::None;
+
+        std::array<float,3> shade=FaceShade(face);
+        if ((def.flags & BlockFluid) != 0u) {
+            const bool lava=std::string_view(def.key).find("lava")!=std::string_view::npos;
+            shade=lava ? std::array<float,3>{-2.0f,0.0f,0.0f}
+                       : std::array<float,3>{-1.0f,0.0f,0.0f};
+        }
+        if (!canPartiallyOcclude) {
+            AddFace(out,points,shade,TileForFace(def,face));
+            continue;
+        }
+
+        bool anyOccluded=false;
+        auto pointAt = [&](float u,float v) {
+            const Vec3& p0=points[0]; const Vec3& p1=points[1];
+            const Vec3& p2=points[2]; const Vec3& p3=points[3];
+            const float a=(1.0f-u)*(1.0f-v), b=u*(1.0f-v), cc=u*v, d=(1.0f-u)*v;
+            return Vec3{p0.x*a+p1.x*b+p2.x*cc+p3.x*d,
+                        p0.y*a+p1.y*b+p2.y*cc+p3.y*d,
+                        p0.z*a+p1.z*b+p2.z*cc+p3.z*d};
+        };
+        std::uint64_t occludedMask=0u;
+        for (int gy=0; gy<grid; ++gy) for (int gx=0; gx<grid; ++gx) {
+            const Vec3 sample=pointAt((static_cast<float>(gx)+0.5f)/grid,
+                                      (static_cast<float>(gy)+0.5f)/grid);
+            const std::array<float,3> local{{sample.x-fx,sample.y-fy,sample.z-fz}};
+            if (ShapeCoversBoundary(*neighborDef,face^1,local)) {
+                const unsigned int bit=static_cast<unsigned int>(gy*grid+gx);
+                occludedMask |= (std::uint64_t{1} << bit);
+                anyOccluded=true;
+            }
+        }
+        if (!anyOccluded) {
+            AddFace(out,points,shade,TileForFace(def,face));
+            continue;
+        }
+        for (int gy=0; gy<grid; ++gy) for (int gx=0; gx<grid; ++gx) {
+            const unsigned int bit=static_cast<unsigned int>(gy*grid+gx);
+            if ((occludedMask & (std::uint64_t{1} << bit)) != 0u) continue;
+            const float u0=static_cast<float>(gx)/grid, u1=static_cast<float>(gx+1)/grid;
+            const float v0=static_cast<float>(gy)/grid, v1=static_cast<float>(gy+1)/grid;
+            const std::array<Vec3,4> quad{{pointAt(u0,v0),pointAt(u1,v0),
+                                            pointAt(u1,v1),pointAt(u0,v1)}};
+            AddFaceWithUv(out,quad,shade,TileForFace(def,face),u0,v0,u1,v1);
+        }
+    }
+}
+
 template <typename GetBlock>
 void AppendBlockShape(std::vector<WorldVertex>& out, int x, int y, int z,
                       BlockId block, const BlockDefinition& def, GetBlock&& getBlock) {
@@ -171,30 +385,11 @@ void AppendBlockShape(std::vector<WorldVertex>& out, int x, int y, int z,
     const float fy = static_cast<float>(y);
     const float fz = static_cast<float>(z);
 
-    // Only suppress a box face when it lies on the cell boundary and the
-    // neighbouring voxel really covers that boundary. Internal shape faces
-    // (for example the stair riser) are retained deliberately.
-    const auto boundaryMask = [&](float x0, float y0, float z0,
-                                  float x1, float y1, float z1,
-                                  std::uint8_t mask = 0x3fu) {
-        if (std::abs(x1 - (fx + 1.0f)) < kEpsilon &&
-            ShouldHideFace(block, getBlock(x + 1, y, z))) mask &= static_cast<std::uint8_t>(~(1u << 0u));
-        if (std::abs(x0 - fx) < kEpsilon &&
-            ShouldHideFace(block, getBlock(x - 1, y, z))) mask &= static_cast<std::uint8_t>(~(1u << 1u));
-        if (std::abs(y1 - (fy + 1.0f)) < kEpsilon &&
-            ShouldHideFace(block, getBlock(x, y + 1, z))) mask &= static_cast<std::uint8_t>(~(1u << 2u));
-        if (std::abs(y0 - fy) < kEpsilon &&
-            ShouldHideFace(block, getBlock(x, y - 1, z))) mask &= static_cast<std::uint8_t>(~(1u << 3u));
-        if (std::abs(z1 - (fz + 1.0f)) < kEpsilon &&
-            ShouldHideFace(block, getBlock(x, y, z + 1))) mask &= static_cast<std::uint8_t>(~(1u << 4u));
-        if (std::abs(z0 - fz) < kEpsilon &&
-            ShouldHideFace(block, getBlock(x, y, z - 1))) mask &= static_cast<std::uint8_t>(~(1u << 5u));
-        return mask;
-    };
+    // Keep shape-internal faces, cull full shared faces, and split partial coverage
+    // where a neighbouring slab/stair/pane/fence only covers part of this face.
     const auto boxWithMask = [&](float x0, float y0, float z0,
                                  float x1, float y1, float z1, std::uint8_t mask) {
-        AppendBox(out, x0, y0, z0, x1, y1, z1, def,
-                  boundaryMask(x0, y0, z0, x1, y1, z1, mask));
+        AppendBoxWithNeighborOcclusion(out,x0,y0,z0,x1,y1,z1,def,block,x,y,z,mask,getBlock);
     };
     const auto box = [&](float x0, float y0, float z0,
                          float x1, float y1, float z1) {
