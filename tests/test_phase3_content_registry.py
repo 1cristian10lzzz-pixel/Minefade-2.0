@@ -30,3 +30,21 @@ def test_phase3_rust_content_registry_is_exposed_through_native_abi():
     assert "nativeValidateModContent" in bridge
     assert "rust-core/src/mod_content.rs" in cmake
     assert "NativeBridge.nativeValidateModContent" in manager
+
+
+def test_phase3_block_break_events_are_data_only_and_runtime_dispatched():
+    core = (ROOT / "rust-core/src/mod_content.rs").read_text(encoding="utf-8")
+    package = (ROOT / "rust-core/src/mod_package.rs").read_text(encoding="utf-8")
+    registry = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.cpp").read_text(encoding="utf-8")
+    registry_h = (ROOT / "app/src/main/cpp/mods/ModContentRegistry.h").read_text(encoding="utf-8")
+    engine = (ROOT / "app/src/main/cpp/engine/Engine.cpp").read_text(encoding="utf-8")
+    manager = (ROOT / "app/src/main/java/com/minefade/nativeengine/ModManager.java").read_text(encoding="utf-8")
+
+    assert '"events"' in core and 'Some("block.break")' in core
+    assert 'Some("drop_item")' in core and "validates_safe_block_break_event_actions" in core
+    assert '"data/events.json" => Some("events")' in package
+    assert "BlockBreakEvents(BlockId block)" in registry_h
+    assert 'eventName != "block.break"' in registry
+    assert 'GetString(action, "type") != "drop_item"' in registry
+    assert "BlockBreakEvents(brokenType)" in engine
+    assert '{"events", "data/events.json"}' in manager
