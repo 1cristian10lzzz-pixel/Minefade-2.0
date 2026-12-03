@@ -1270,7 +1270,7 @@ public final class ModManager {
             files.put("data/gameplay.mfmod", record);
             JSONObject engine = new JSONObject();
             engine.put("min", "1.0.0");
-            engine.put("max", "999.999.999");
+            engine.put("max", "1.9.99");
             JSONObject api = new JSONObject();
             api.put("min", 1);
             api.put("max", 1);
@@ -1422,6 +1422,10 @@ public final class ModManager {
             String version = legacy.getString("version");
             String minimum = legacy.optString("engine_min", "1.0.0");
             String maximum = legacy.optString("engine_max", "1.0.0");
+            if (!isSemanticVersion(minimum) || !isSemanticVersion(maximum) ||
+                    compareVersions(minimum, maximum) > 0 ||
+                    compareVersions(currentEngineVersion(), minimum) < 0 ||
+                    compareVersions(currentEngineVersion(), maximum) > 0) return false;
             JSONObject files;
             if (legacyFormat == 3) {
                 files = legacy.getJSONObject("files");
