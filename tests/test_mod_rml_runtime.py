@@ -13,7 +13,8 @@ APP_GRADLE = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
 def test_only_enabled_packages_are_scanned_for_mod_interfaces():
     load = REGISTRY[REGISTRY.index("bool ModContentRegistry::Load("):
                     REGISTRY.index("bool ModContentRegistry::RegisterTexture(")]
-    assert 'ReadEnabled(root / "data" / "gameplay.mfmod")' in load
+    assert "ReadPackageEnabled(root, manifest)" in load
+    assert 'ReadEnabled(root / "data" / "gameplay.mfmod")' in REGISTRY
     assert 'canonicalRoot / "assets" / "ui"' in load
     assert 'extension != ".rml"' in load
     assert "entry.symlink_status" in load
