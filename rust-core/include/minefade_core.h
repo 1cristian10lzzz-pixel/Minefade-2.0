@@ -172,6 +172,11 @@ void minefade_lan_interpolate(const float* a, const float* b, float alpha, float
 /* MFMod v1 validation: 0 valid, 1 invalid package, 2 invalid arguments. */
 uint32_t minefade_mod_validate_v1(
     const uint8_t* data, size_t length, uint8_t* error_buffer, size_t error_capacity);
+/* Validates and transactionally extracts MFMod v1 into the mods root. */
+uint32_t minefade_mod_install_v1(
+    const uint8_t* data, size_t length,
+    const uint8_t* mods_root, size_t mods_root_length,
+    uint8_t* error_buffer, size_t error_capacity);
 /* Writes a JSON array of MFMod IDs in deterministic dependency order. */
 uint32_t minefade_mod_resolve_v1(
     const uint8_t* input, size_t input_length, uint8_t* output, size_t output_capacity);
