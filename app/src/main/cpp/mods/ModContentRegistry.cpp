@@ -181,6 +181,33 @@ bool ReadEnabled(const std::filesystem::path& gameplayPath) {
     return false;
 }
 
+
+bool IsV1Manifest(const JsonValue& manifest) {
+    double version = 0.0;
+    const JsonValue* value = manifest.Find("format_version");
+    return GetString(manifest, "format") == "MFMod" && value != nullptr &&
+           value->Number(version) && version == 1.0;
+}
+bool IsV3Manifest(const JsonValue& manifest) {
+    double format = 0.0;
+    const JsonValue* value = manifest.Find("format");
+    return value != nullptr && value->Number(format) && format == 3.0;
+}
+bool ReadPackageEnabled(const std::filesystem::path& root, const JsonValue& manifest) {
+    if (IsV1Manifest(manifest)) {
+        const auto marker = root / ".enabled";
+        std::error_code ec;
+        if (std::filesystem::is_symlink(marker, ec) || ec ||
+            !std::filesystem::is_regular_file(marker, ec) || ec) return false;
+        std::ifstream input(marker);
+        std::string value;
+        std::getline(input, value);
+        return value == "true";
+    }
+    return std::filesystem::is_regular_file(root / "data" / "gameplay.mfmod") &&
+           ReadEnabled(root / "data" / "gameplay.mfmod");
+}
+
 void AppendJsonString(std::string& output, std::string_view value) {
     static constexpr char hex[] = "0123456789abcdef";
     output.push_back('"');
@@ -288,11 +315,15 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
         std::error_code status;
         if (entry.is_symlink(status) || status || !entry.is_directory(status) || status) continue;
         const auto root = entry.path();
-        if (std::filesystem::is_regular_file(root / "manifest.json", status) && !status &&
-            std::filesystem::is_regular_file(root / "data" / "gameplay.mfmod", status) &&
-            !status && ReadEnabled(root / "data" / "gameplay.mfmod")) {
-            packages.push_back(root);
-        }
+        if (!std::filesystem::is_regular_file(root / "manifest.json", status) || status) continue;
+        std::vector<std::uint8_t> manifestBytes;
+        JsonValue manifest;
+        std::string parseError;
+        if (!ReadFile(root / "manifest.json", 65536u, manifestBytes) ||
+            !ParseJson(std::string_view(reinterpret_cast<const char*>(manifestBytes.data()),
+                                        manifestBytes.size()), manifest, parseError)) continue;
+        if ((IsV1Manifest(manifest) || IsV3Manifest(manifest)) &&
+            ReadPackageEnabled(root, manifest)) packages.push_back(root);
     }
     if (fsError) { error = "no se pudo recorrer la carpeta de mods"; return false; }
     std::sort(packages.begin(), packages.end());
@@ -311,9 +342,8 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
         if (!ReadFile(package / "manifest.json", 65536u, bytes) ||
             !ParseJson(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()),
                        manifest, parseError)) continue;
-        double format = 0.0;
-        const JsonValue* formatValue = manifest.Find("format");
-        if (formatValue == nullptr || !formatValue->Number(format) || format != 3.0) continue;
+        const bool isV1 = IsV1Manifest(manifest);
+        if (!isV1 && !IsV3Manifest(manifest)) continue;
         const std::string id = GetString(manifest, "id");
         const std::string version = GetString(manifest, "version", "0.0.0");
         if (id.empty() || !enabledPackageVersions.emplace(id, version).second ||
@@ -330,29 +360,86 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
         resolverInput += ",\"dependencies\":[";
         bool firstDependency = true;
         if (const JsonValue* dependencies = manifest.Find("dependencies")) {
-            const auto* required = dependencies->Members();
-            if (required == nullptr || required->size() > 64u) {
-                error = "tabla de dependencias de mod inválida: " + id;
-                return false;
-            }
-            for (const auto& dependency : *required) {
-                const std::string* requirement = dependency.second.String();
-                if (requirement == nullptr) {
-                    error = "versión de dependencia inválida en " + id;
+            if (isV1) {
+                const auto* required = dependencies->Items();
+                if (required == nullptr || required->size() > 64u) {
+                    error = "tabla de dependencias MFMod v1 inválida: " + id;
                     return false;
                 }
-                if (!firstDependency) resolverInput.push_back(',');
-                firstDependency = false;
-                resolverInput += "{\"id\":";
-                AppendJsonString(resolverInput, dependency.first);
-                resolverInput += ",\"version\":";
-                std::string versionRequirement = requirement->empty() ? "*" : *requirement;
-                // Legacy v3 stored a minimum version, not a caret range.
-                if (versionRequirement != "*" &&
-                    versionRequirement.find_first_of("<>=^~*") == std::string::npos)
-                    versionRequirement = ">=" + versionRequirement;
-                AppendJsonString(resolverInput, versionRequirement);
-                resolverInput += ",\"optional\":false}";
+                for (const JsonValue& dependency : *required) {
+                    const std::string dependencyId = GetString(dependency, "id");
+                    const std::string requirement = GetString(dependency, "version");
+                    bool optional = false;
+                    if (const JsonValue* optionalValue = dependency.Find("optional"))
+                        optionalValue->Boolean(optional);
+                    if (dependencyId.empty() || requirement.empty()) {
+                        error = "dependencia MFMod v1 incompleta en " + id;
+                        return false;
+                    }
+                    if (!firstDependency) resolverInput.push_back(',');
+                    firstDependency = false;
+                    resolverInput += "{\\"id\\":";
+                    AppendJsonString(resolverInput, dependencyId);
+                    resolverInput += ",\\"version\\":";
+                    AppendJsonString(resolverInput, requirement);
+                    resolverInput += optional ? ",\\"optional\\":true}" : ",\\"optional\\":false}";
+                }
+            } else {
+                const auto* required = dependencies->Members();
+                if (required == nullptr || required->size() > 64u) {
+                    error = "tabla de dependencias de mod inválida: " + id;
+                    return false;
+                }
+                for (const auto& dependency : *required) {
+                    const std::string* requirement = dependency.second.String();
+                    if (requirement == nullptr) {
+                        error = "versión de dependencia inválida en " + id;
+                        return false;
+                    }
+                    if (!firstDependency) resolverInput.push_back(',');
+                    firstDependency = false;
+                    resolverInput += "{\\"id\\":";
+                    AppendJsonString(resolverInput, dependency.first);
+                    resolverInput += ",\\"version\\":";
+                    std::string versionRequirement = requirement->empty() ? "*" : *requirement;
+                    if (versionRequirement != "*" &&
+                        versionRequirement.find_first_of("<>=^~*") == std::string::npos)
+                        versionRequirement = ">=" + versionRequirement;
+                    AppendJsonString(resolverInput, versionRequirement);
+                    resolverInput += ",\\"optional\\":false}";
+                }
+            }
+        }
+        resolverInput += "],\\"conflicts\\":[";
+        if (const JsonValue* conflicts = manifest.Find("conflicts")) {
+            const auto* values = conflicts->Items();
+            if (values == nullptr || values->size() > 128u) {
+                error = "lista de conflictos inválida en " + id;
+                return false;
+            }
+            bool first = true;
+            for (const JsonValue& value : *values) {
+                const std::string* conflict = value.String();
+                if (conflict == nullptr) { error = "conflicto inválido en " + id; return false; }
+                if (!first) resolverInput.push_back(',');
+                first = false;
+                AppendJsonString(resolverInput, *conflict);
+            }
+        }
+        resolverInput += "],\\"load_after\\":[";
+        if (const JsonValue* after = manifest.Find("load_after")) {
+            const auto* values = after->Items();
+            if (values == nullptr || values->size() > 128u) {
+                error = "lista load_after inválida en " + id;
+                return false;
+            }
+            bool first = true;
+            for (const JsonValue& value : *values) {
+                const std::string* predecessor = value.String();
+                if (predecessor == nullptr) { error = "load_after inválido en " + id; return false; }
+                if (!first) resolverInput.push_back(',');
+                first = false;
+                AppendJsonString(resolverInput, *predecessor);
             }
         }
         resolverInput += "]}";
@@ -402,11 +489,11 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
             error = "manifiesto nativo inválido en " + package.filename().string();
             return false;
         }
-        double format = 0.0;
-        if (const JsonValue* formatValue = manifest.Find("format")) {
-            if (!formatValue->Number(format)) { error = "format de mod inválido"; return false; }
+        const bool isV1 = IsV1Manifest(manifest);
+        if (!isV1 && !IsV3Manifest(manifest)) {
+            error = "formato de paquete MFMod no compatible";
+            return false;
         }
-        if (format != 3.0) continue; // MFMod v1/v2 gameplay settings are loaded by Engine.
         const std::string modId = GetString(manifest, "id");
         if (!NamespacedId(modId + ":root", modId) || !packageIds.insert(modId).second) {
             error = "id de mod repetido o inválido";
