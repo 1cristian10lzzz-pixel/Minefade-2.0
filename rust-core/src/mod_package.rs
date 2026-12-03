@@ -526,7 +526,7 @@ mod install_tests {
         let resource = br#"{\"schema\":1}"#;
         let hash = format!("{:x}", Sha256::digest(resource));
         let manifest = format!(
-            r#"{{"format":"MFMod","format_version":1,"id":"install_test","name":"Install Test","version":"1.0.0","engine":{{"min":"1.0.0","max":"1.9.9"}},"api":{{"min":1,"max":1}},"scope":"world","files":{{"data/items.json":{{"size":{},"sha256":"{}"}}}}}}"#,
+            r#"{{"format":"MFMod","format_version":1,"id":"install_test","name":"Install Test","version":"1.0.0","engine":{{"min":"1.0.0","max":"1.9.9"}},"api":{{"min":1,"max":1}},"scope":"world","capabilities":["items"],"files":{{"data/items.json":{{"size":{},"sha256":"{}"}}}}}}"#,
             resource.len(), hash
         );
         let mut cursor = Cursor::new(Vec::new());
