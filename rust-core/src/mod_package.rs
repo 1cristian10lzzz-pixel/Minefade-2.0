@@ -62,6 +62,78 @@ struct Dependency { id: String, version: String, #[serde(default)] optional: boo
 #[serde(deny_unknown_fields)]
 struct FileRecord { size: u64, sha256: String }
 
+/// Revalidates an installed MFMod v1 directory before the native runtime
+/// consumes it. The only unindexed runtime metadata permitted is .enabled.
+pub fn verify_installed_package(root: &std::path::Path) -> Result<(), String> {
+    let manifest_path = root.join("manifest.json");
+    let manifest_bytes = std::fs::read(&manifest_path)
+        .map_err(|_| "No se pudo leer manifest.json instalado.".to_string())?;
+    if manifest_bytes.is_empty() || manifest_bytes.len() as u64 > MAX_MANIFEST {
+        return Err("Manifiesto instalado vacío o demasiado grande.".into());
+    }
+    let manifest: Manifest = serde_json::from_slice(&manifest_bytes)
+        .map_err(|_| "Manifiesto instalado inválido.".to_string())?;
+    validate_manifest(&manifest)?;
+
+    let declared: BTreeSet<String> = manifest.files.keys().cloned().collect();
+    let mut actual = BTreeSet::new();
+    let mut pending = vec![root.to_path_buf()];
+    let mut expanded = 0u64;
+    while let Some(directory) = pending.pop() {
+        let entries = std::fs::read_dir(&directory)
+            .map_err(|_| "No se pudo recorrer el paquete instalado.".to_string())?;
+        for entry in entries {
+            let entry = entry.map_err(|_| "Entrada instalada ilegible.".to_string())?;
+            let path = entry.path();
+            let kind = entry.file_type()
+                .map_err(|_| "No se pudo comprobar el tipo de archivo instalado.".to_string())?;
+            if kind.is_symlink() {
+                return Err("El paquete instalado contiene un enlace simbólico.".into());
+            }
+            if kind.is_dir() {
+                pending.push(path);
+                continue;
+            }
+            if !kind.is_file() {
+                return Err("El paquete instalado contiene un tipo de archivo no permitido.".into());
+            }
+            let relative = path.strip_prefix(root)
+                .map_err(|_| "Ruta instalada fuera de la raíz.".to_string())?
+                .to_str().ok_or("Ruta instalada no UTF-8.")?.replace('\\', "/");
+            if relative == "manifest.json" || relative == ".enabled" { continue; }
+            if !safe_path(&relative) || !actual.insert(relative.clone()) {
+                return Err(format!("Ruta instalada insegura o duplicada: {relative}"));
+            }
+            let metadata = entry.metadata()
+                .map_err(|_| format!("No se pudo leer el tamaño de {relative}."))?;
+            let size = metadata.len();
+            if size > MAX_FILE {
+                return Err(format!("Archivo instalado demasiado grande: {relative}"));
+            }
+            expanded = expanded.checked_add(size)
+                .ok_or_else(|| "Desbordamiento del tamaño instalado.".to_string())?;
+            if expanded > MAX_EXPANDED {
+                return Err("El paquete instalado supera 256 MiB.".into());
+            }
+            let record = manifest.files.get(&relative)
+                .ok_or_else(|| format!("Archivo no declarado en manifest.json: {relative}"))?;
+            if record.size != size || !valid_hash(&record.sha256) {
+                return Err(format!("Tamaño o hash declarado inválido: {relative}"));
+            }
+            let bytes = std::fs::read(&path)
+                .map_err(|_| format!("No se pudo leer {relative}."))?;
+            let digest = Sha256::digest(&bytes);
+            if format!("{:x}", digest) != record.sha256 {
+                return Err(format!("SHA-256 incorrecto en archivo instalado: {relative}"));
+            }
+        }
+    }
+    if actual != declared {
+        return Err("Los archivos instalados no coinciden con el índice files.".into());
+    }
+    Ok(())
+}
+
 pub fn validate_package(bytes: &[u8]) -> Result<(), String> {
     if bytes.is_empty() || bytes.len() > MAX_ARCHIVE {
         return Err("Paquete vacío o supera 128 MiB.".into());
