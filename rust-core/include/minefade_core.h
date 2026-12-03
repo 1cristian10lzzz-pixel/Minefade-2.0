@@ -177,6 +177,9 @@ uint32_t minefade_mod_install_v1(
     const uint8_t* data, size_t length,
     const uint8_t* mods_root, size_t mods_root_length,
     uint8_t* error_buffer, size_t error_capacity);
+/* Revalidates every installed MFMod v1 file against manifest size/SHA-256. */
+uint32_t minefade_mod_verify_installed_v1(
+    const uint8_t* root, size_t root_length, uint8_t* output, size_t output_capacity);
 /* Writes a JSON array of MFMod IDs in deterministic dependency order. */
 uint32_t minefade_mod_resolve_v1(
     const uint8_t* input, size_t input_length, uint8_t* output, size_t output_capacity);
