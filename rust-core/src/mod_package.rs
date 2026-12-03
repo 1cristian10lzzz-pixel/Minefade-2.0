@@ -446,6 +446,30 @@ mod tests {
         let bytes = package("data/blocks.json", b"[]");
         assert!(validate_package(&bytes).unwrap_err().contains("capability blocks"));
     }
+
+    #[test]
+    fn installed_package_verifier_accepts_exact_files_and_rejects_tampering() {
+        use std::time::{SystemTime, UNIX_EPOCH};
+        let root = std::env::temp_dir().join(format!(
+            "minefade-mfmod-verify-{}-{}",
+            std::process::id(),
+            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        std::fs::create_dir_all(root.join("data")).unwrap();
+        let payload = b"[]";
+        std::fs::write(root.join("data/items.json"), payload).unwrap();
+        std::fs::write(root.join(".enabled"), b"false\\n").unwrap();
+        let hash = format!("{:x}", Sha256::digest(payload));
+        let manifest = format!(
+            r#"{{"format":"MFMod","format_version":1,"id":"verify_test","name":"Verify Test","version":"1.0.0","engine":{{"min":"1.0.0","max":"1.9.99"}},"api":{{"min":1,"max":1}},"scope":"world","capabilities":["items"],"files":{{"data/items.json":{{"size":2,"sha256":"{}"}}}}}}"#,
+            hash
+        );
+        std::fs::write(root.join("manifest.json"), manifest).unwrap();
+        assert!(verify_installed_package(&root).is_ok());
+        std::fs::write(root.join("data/items.json"), b"{}").unwrap();
+        assert!(verify_installed_package(&root).unwrap_err().contains("SHA-256"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
 
 
