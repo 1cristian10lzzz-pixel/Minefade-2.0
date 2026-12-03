@@ -1,7 +1,9 @@
 package com.minefade.nativeengine;
 
 import android.content.Context;
+import android.database.Cursor;
 import android.net.Uri;
+import android.provider.OpenableColumns;
 import android.system.Os;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -104,10 +106,32 @@ public final class ModManager {
         return result;
     }
 
+    private String resolveDisplayName(Uri uri) {
+        Cursor cursor = null;
+        try {
+            cursor = context.getContentResolver().query(
+                    uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null);
+            if (cursor != null && cursor.moveToFirst()) {
+                int column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (column >= 0) {
+                    String displayName = cursor.getString(column);
+                    if (displayName != null && !displayName.trim().isEmpty())
+                        return new File(displayName).getName();
+                }
+            }
+        } catch (Exception ignored) {
+            // Some document providers do not expose DISPLAY_NAME. Use the URI fallback.
+        } finally {
+            if (cursor != null) try { cursor.close(); } catch (Exception ignored) { }
+        }
+        String segment = uri.getLastPathSegment();
+        if (segment == null || segment.trim().isEmpty()) return "paquete.mfmod";
+        return new File(Uri.decode(segment)).getName();
+    }
+
     public synchronized ModInfo importMod(Uri uri) {
         if (uri == null) return null;
-        String raw = new File(uri.getLastPathSegment() == null ? "paquete.mfmod"
-                : uri.getLastPathSegment()).getName();
+        String raw = resolveDisplayName(uri);
         if (raw.toLowerCase(Locale.ROOT).endsWith(".mfmod3")) return importMod3(uri);
         if (raw.toLowerCase(Locale.ROOT).endsWith(".mfmod2")) return importMod2(uri);
         String safe = raw.replaceAll("[^a-zA-Z0-9._-]", "_");
