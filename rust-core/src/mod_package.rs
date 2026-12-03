@@ -441,7 +441,7 @@ pub fn install_package(bytes: &[u8], mods_root: &std::path::Path) -> Result<std:
         let _ = std::fs::remove_dir_all(&stage);
         return Err(error);
     }
-    if let Err(_) = std::fs::write(stage.join(".enabled"), b"false\\n") {
+    if let Err(_) = std::fs::write(stage.join(".enabled"), b"false\n") {
         let _ = std::fs::remove_dir_all(&stage);
         return Err("No se pudo inicializar el estado del mod.".into());
     }
