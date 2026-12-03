@@ -1008,7 +1008,34 @@ public final class ModManager {
             byte[] manifestBytes = readModPackageFileBounded(packageManifest, 65536);
             digest.update(manifestBytes);
             JSONObject manifest = new JSONObject(new String(manifestBytes, StandardCharsets.UTF_8));
-            if (manifest.optInt("format", -1) == 3) {
+            if ("MFMod".equals(manifest.optString("format", "")) &&
+                    manifest.optInt("format_version", -1) == 1) {
+                JSONObject index = manifest.getJSONObject("files");
+                if (index.length() > 4096) throw new IOException("Índice MFMod v1 demasiado grande.");
+                ArrayList<String> names = new ArrayList<>();
+                Iterator<String> iterator = index.keys();
+                while (iterator.hasNext()) names.add(iterator.next());
+                Collections.sort(names);
+                File root = packageManifest.getParentFile();
+                String rootPath = root.getCanonicalPath() + File.separator;
+                for (String relative : names) {
+                    if (relative.isEmpty() || relative.startsWith("/") || relative.contains("..") ||
+                            relative.indexOf('\\') >= 0 || relative.indexOf(':') >= 0)
+                        throw new IOException("Ruta MFMod v1 inválida.");
+                    File asset = new File(root, relative.replace("/", File.separator));
+                    if (!asset.getCanonicalPath().startsWith(rootPath) || !asset.isFile())
+                        throw new IOException("Falta un recurso instalado del mod.");
+                    JSONObject record = index.getJSONObject(relative);
+                    long size = record.getLong("size");
+                    if (size < 0L || size > 32L * 1024L * 1024L ||
+                            asset.length() != size || !sha256File(asset, 32 * 1024 * 1024)
+                            .equals(record.getString("sha256")))
+                        throw new IOException("Un recurso MFMod v1 no coincide con su hash.");
+                    digest.update(relative.getBytes(StandardCharsets.UTF_8));
+                    digest.update((byte)0);
+                    updateDigestFile(digest, asset, 32 * 1024 * 1024);
+                }
+            } else if (manifest.optInt("format", -1) == 3) {
                 JSONObject index = manifest.getJSONObject("files");
                 if (index.length() > 256) throw new IOException("Índice de archivos de mod inválido.");
                 ArrayList<String> names = new ArrayList<>();
