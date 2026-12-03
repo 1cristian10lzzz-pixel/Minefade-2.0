@@ -10,7 +10,7 @@ const MAX_STRING: usize = 256;
 #[derive(Debug, serde::Serialize)]
 pub struct RegistrySummary {
     pub blocks: usize, pub items: usize, pub recipes: usize, pub entities: usize,
-    pub biomes: usize, pub structures: usize, pub resources: usize,
+    pub biomes: usize, pub structures: usize, pub events: usize, pub resources: usize,
 }
 
 pub fn validate_content(mod_id: &str, input: &[u8]) -> Result<RegistrySummary, String> {
@@ -21,7 +21,7 @@ pub fn validate_content(mod_id: &str, input: &[u8]) -> Result<RegistrySummary, S
     let root: Value = serde_json::from_slice(input)
         .map_err(|e| format!("JSON de contenido inválido: {e}"))?;
     let object = root.as_object().ok_or("El registro debe ser un objeto JSON.")?;
-    const ALLOWED: &[&str] = &["blocks","items","recipes","entities","biomes","structures","resources"];
+    const ALLOWED: &[&str] = &["blocks","items","recipes","entities","biomes","structures","events","resources"];
     if object.keys().any(|key| !ALLOWED.contains(&key.as_str())) {
         return Err("El registro contiene una categoría desconocida.".into());
     }
@@ -31,6 +31,7 @@ pub fn validate_content(mod_id: &str, input: &[u8]) -> Result<RegistrySummary, S
     let entities = read_definitions(&root, "entities", mod_id, 128)?;
     let biomes = read_definitions(&root, "biomes", mod_id, 64)?;
     let structures = read_definitions(&root, "structures", mod_id, 64)?;
+    let events = read_definitions(&root, "events", mod_id, 128)?;
     let resources = read_resources(&root)?;
     let resource_set: BTreeSet<String> = resources.iter().cloned().collect();
     let block_ids = ids(&blocks);
@@ -87,6 +88,25 @@ pub fn validate_content(mod_id: &str, input: &[u8]) -> Result<RegistrySummary, S
         bounded_climate_range(biome, "humidity", -1.0, 1.0)?;
         if let Some(surface) = biome.get("surface") { check_reference(surface, mod_id, &block_ids, "surface")?; }
         if let Some(filler) = biome.get("filler") { check_reference(filler, mod_id, &block_ids, "filler")?; }
+    }
+    for event in &events {
+        if event.get("event").and_then(Value::as_str) != Some("block.break") {
+            return Err("Evento no admitido; solo se permite block.break en esta API.".into());
+        }
+        let block = event.get("block").ok_or("Evento sin bloque de activación.")?;
+        check_reference(block, mod_id, &block_ids, "event block")?;
+        let actions = event.get("actions").and_then(Value::as_array)
+            .ok_or("Evento sin actions.")?;
+        if actions.is_empty() || actions.len() > 8 { return Err("Acciones de evento fuera del límite (1–8).".into()); }
+        for action in actions {
+            if action.get("type").and_then(Value::as_str) != Some("drop_item") {
+                return Err("Acción de evento no permitida; solo drop_item está habilitada.".into());
+            }
+            let item = action.get("item").ok_or("drop_item sin item.")?;
+            check_reference(item, mod_id, &item_ids, "event drop item")?;
+            bounded_integer(action, "count", 1, 16)?;
+            bounded_number(action, "chance", 0.0, 1.0)?;
+        }
     }
     for structure in &structures {
         let placements = structure.get("blocks").and_then(Value::as_array)
