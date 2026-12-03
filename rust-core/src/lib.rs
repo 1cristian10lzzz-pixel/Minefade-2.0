@@ -76,6 +76,22 @@ pub unsafe extern "C" fn minefade_mod_validate_content_v1(
     status
 }
 
+
+/// Transactionally validates and installs a canonical MFMod v1 package.
+/// 0 = success, 1 = package/install error, 2 = invalid arguments.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_mod_install_v1(
+    data: *const u8, length: usize,
+    mods_root: *const u8, mods_root_length: usize,
+    error_buffer: *mut u8, error_capacity: usize,
+) -> u32 {
+    unsafe {
+        mod_package::minefade_mod_install_v1(
+            data, length, mods_root, mods_root_length, error_buffer, error_capacity
+        )
+    }
+}
+
 use core::ffi::c_void;
 use core::f32::consts::PI;
 
