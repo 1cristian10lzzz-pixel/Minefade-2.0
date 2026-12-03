@@ -18,7 +18,7 @@ La extensión .mfmod queda reservada al paquete canónico ZIP. El importador her
     Example.mfmod
     ├── manifest.json
     ├── data/
-    │   ├── gameplay.json
+    │   ├── gameplay.mfmod (legacy migration payload only; not canonical v1 content)
     │   ├── blocks.json
     │   ├── items.json
     │   ├── recipes.json
