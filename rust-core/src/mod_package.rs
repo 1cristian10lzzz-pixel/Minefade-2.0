@@ -347,3 +347,139 @@ mod tests {
         assert!(!manifest.contains(r#""format_version":3"#));
     }
 }
+
+
+// ---- Transactional MFMod v1 installation ---------------------------------
+// Validation is completed before any file is written. Extraction occurs in a
+// private sibling staging directory and is committed with one directory rename.
+pub fn install_package(bytes: &[u8], mods_root: &std::path::Path) -> Result<std::path::PathBuf, String> {
+    validate_package(bytes)?;
+    let mut archive = ZipArchive::new(Cursor::new(bytes))
+        .map_err(|_| "El archivo ZIP dejó de ser legible.".to_string())?;
+    let mut manifest_file = archive.by_name("manifest.json")
+        .map_err(|_| "Falta manifest.json.".to_string())?;
+    let mut manifest_bytes = Vec::new();
+    manifest_file.take(MAX_MANIFEST + 1).read_to_end(&mut manifest_bytes)
+        .map_err(|_| "No se pudo leer el manifiesto.".to_string())?;
+    let manifest: Manifest = serde_json::from_slice(&manifest_bytes)
+        .map_err(|_| "Manifiesto MFMod v1 inválido.".to_string())?;
+    let destination = mods_root.join(&manifest.id);
+    if destination.exists() {
+        return Err(format!("Ya existe un mod instalado con ID {}.", manifest.id));
+    }
+    std::fs::create_dir_all(mods_root)
+        .map_err(|_| "No se pudo preparar la biblioteca de mods.".to_string())?;
+    static NEXT_STAGE: std::sync::atomic::AtomicU64 =
+        std::sync::atomic::AtomicU64::new(1);
+    let sequence = NEXT_STAGE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let stage = mods_root.join(format!(".{}.{}.{}.part", manifest.id, std::process::id(), sequence));
+    std::fs::create_dir(&stage)
+        .map_err(|_| "No se pudo crear el área temporal de instalación.".to_string())?;
+
+    let extraction = (|| -> Result<(), String> {
+        let mut archive = ZipArchive::new(Cursor::new(bytes))
+            .map_err(|_| "ZIP inválido durante la extracción.".to_string())?;
+        for index in 0..archive.len() {
+            let mut entry = archive.by_index(index)
+                .map_err(|_| "Entrada ZIP ilegible durante la extracción.".to_string())?;
+            if entry.is_dir() { continue; }
+            let name = entry.name().to_owned();
+            if name != "manifest.json" && !manifest.files.contains_key(&name) {
+                return Err(format!("Archivo no declarado en el manifiesto: {name}"));
+            }
+            if !safe_path(&name) {
+                return Err(format!("Ruta insegura durante la extracción: {name}"));
+            }
+            let relative = std::path::Path::new(&name);
+            if relative.components().any(|part| !matches!(part, std::path::Component::Normal(_))) {
+                return Err(format!("Componente de ruta no permitido: {name}"));
+            }
+            let output_path = stage.join(relative);
+            let parent = output_path.parent()
+                .ok_or_else(|| "Ruta de extracción sin carpeta padre.".to_string())?;
+            std::fs::create_dir_all(parent)
+                .map_err(|_| format!("No se pudo crear la carpeta de {name}"))?;
+            let mut output = std::fs::OpenOptions::new().write(true).create_new(true)
+                .open(&output_path)
+                .map_err(|_| format!("No se pudo crear el recurso {name}"))?;
+            let mut copied = 0u64;
+            let mut buffer = [0u8; 8192];
+            loop {
+                let count = entry.read(&mut buffer)
+                    .map_err(|_| format!("Error al extraer {name}"))?;
+                if count == 0 { break; }
+                copied = copied.checked_add(count as u64)
+                    .ok_or_else(|| "Desbordamiento al extraer recursos.".to_string())?;
+                let expected = if name == "manifest.json" {
+                    manifest_bytes.len() as u64
+                } else {
+                    manifest.files.get(&name).map(|record| record.size)
+                        .ok_or_else(|| format!("Recurso sin índice: {name}"))?
+                };
+                if copied > expected || copied > MAX_FILE {
+                    return Err(format!("El recurso excede el tamaño validado: {name}"));
+                }
+                use std::io::Write;
+                output.write_all(&buffer[..count])
+                    .map_err(|_| format!("No se pudo escribir {name}"))?;
+            }
+            let expected = if name == "manifest.json" {
+                manifest_bytes.len() as u64
+            } else {
+                manifest.files.get(&name).map(|record| record.size)
+                    .ok_or_else(|| format!("Recurso sin índice: {name}"))?
+            };
+            if copied != expected {
+                return Err(format!("Tamaño cambiado durante la extracción: {name}"));
+            }
+            output.sync_all().map_err(|_| format!("No se pudo sincronizar {name}"))?;
+        }
+        Ok(())
+    })();
+
+    if let Err(error) = extraction {
+        let _ = std::fs::remove_dir_all(&stage);
+        return Err(error);
+    }
+    if destination.exists() {
+        let _ = std::fs::remove_dir_all(&stage);
+        return Err(format!("El destino {} ya existe.", manifest.id));
+    }
+    if let Err(_) = std::fs::rename(&stage, &destination) {
+        let _ = std::fs::remove_dir_all(&stage);
+        return Err("No se pudo confirmar la instalación; se revirtió el paquete.".into());
+    }
+    Ok(destination)
+}
+
+/// C ABI: 0 installed, 1 package/install error, 2 invalid arguments.
+#[no_mangle]
+pub unsafe extern "C" fn minefade_mod_install_v1(
+    data: *const u8, length: usize,
+    mods_root: *const u8, mods_root_length: usize,
+    error_buffer: *mut u8, error_capacity: usize,
+) -> u32 {
+    if data.is_null() || mods_root.is_null() || error_buffer.is_null()
+        || length == 0 || length > MAX_ARCHIVE || mods_root_length == 0
+        || mods_root_length > 4096 || error_capacity == 0 {
+        return 2;
+    }
+    let bytes = unsafe { std::slice::from_raw_parts(data, length) };
+    let root_bytes = unsafe { std::slice::from_raw_parts(mods_root, mods_root_length) };
+    let root = match std::str::from_utf8(root_bytes) {
+        Ok(value) if !value.trim().is_empty() => value,
+        _ => return 2,
+    };
+    let result = install_package(bytes, std::path::Path::new(root));
+    if let Err(message) = result {
+        let count = message.len().min(error_capacity.saturating_sub(1));
+        unsafe {
+            std::ptr::copy_nonoverlapping(message.as_ptr(), error_buffer, count);
+            *error_buffer.add(count) = 0;
+        }
+        1
+    } else {
+        unsafe { *error_buffer = 0; }
+        0
+    }
+}
