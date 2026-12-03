@@ -113,7 +113,10 @@ public final class ModManager {
                 : uri.getLastPathSegment()).getName();
         if (raw.toLowerCase(Locale.ROOT).endsWith(".mfmod3")) return importMod3(uri);
         if (raw.toLowerCase(Locale.ROOT).endsWith(".mfmod2")) return importMod2(uri);
-        if (raw.toLowerCase(Locale.ROOT).endsWith(".mfmod")) return importModV1(uri);
+        if (raw.toLowerCase(Locale.ROOT).endsWith(".mfmod")) {
+            ModInfo canonical = importModV1(uri);
+            if (canonical != null) return canonical;
+        }
         String safe = raw.replaceAll("[^a-zA-Z0-9._-]", "_");
         String lowerName = safe.toLowerCase(Locale.ROOT);
         if (!lowerName.endsWith(".mfmod")) safe += ".mfmod";
@@ -149,6 +152,10 @@ public final class ModManager {
             temporary.delete();
             return null;
         }
+        ModInfo migrated = convertLegacyFlatFile(temporary, validated);
+        temporary.delete();
+        return migrated;
+        /*
         for (ModInfo existing : listMods()) {
             if (existing.id.equalsIgnoreCase(validated.id)) {
                 temporary.delete();
@@ -162,6 +169,7 @@ public final class ModManager {
             temporary.delete();
             return null;
         }
+        */
     }
 
     public synchronized boolean setEnabled(ModInfo info, boolean enabled) {
@@ -1245,6 +1253,72 @@ public final class ModManager {
         } catch (Exception error) {
             temporary.delete();
             return false;
+        }
+    }
+
+    private ModInfo convertLegacyFlatFile(File source, ModInfo legacy) {
+        File stage = null;
+        try {
+            if (source == null || legacy == null || !source.isFile()) return null;
+            for (ModInfo existing : listMods()) if (existing.id.equals(legacy.id)) return existing;
+            File destination = new File(modsDirectory, legacy.id);
+            if (destination.exists()) return null;
+            stage = new File(modsDirectory, "." + legacy.id + "." + System.nanoTime() + ".part");
+            if (!stage.mkdirs()) return null;
+            File data = new File(stage, "data");
+            if (!data.mkdirs()) return null;
+            File gameplay = new File(data, "gameplay.mfmod");
+            try (InputStream input = new FileInputStream(source);
+                 FileOutputStream output = new FileOutputStream(gameplay, false)) {
+                byte[] buffer = new byte[4096];
+                int count;
+                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                output.flush();
+                output.getFD().sync();
+            }
+            byte[] gameplayBytes = readModPackageFileBounded(gameplay, 32768);
+            JSONObject record = new JSONObject();
+            record.put("size", gameplayBytes.length);
+            record.put("sha256", sha256(gameplayBytes));
+            JSONObject files = new JSONObject();
+            files.put("data/gameplay.mfmod", record);
+            JSONObject engine = new JSONObject();
+            engine.put("min", "1.0.0");
+            engine.put("max", "999.999.999");
+            JSONObject api = new JSONObject();
+            api.put("min", 1);
+            api.put("max", 1);
+            JSONArray modules = new JSONArray();
+            modules.put(new JSONObject().put("type", "data").put("path", "data/"));
+            JSONObject manifest = new JSONObject();
+            manifest.put("format", "MFMod");
+            manifest.put("format_version", 1);
+            manifest.put("id", legacy.id);
+            manifest.put("name", legacy.name);
+            manifest.put("version", isSemanticVersion(legacy.version) ? legacy.version : "1.0.0");
+            manifest.put("engine", engine);
+            manifest.put("api", api);
+            manifest.put("scope", "world");
+            manifest.put("description", legacy.description);
+            manifest.put("modules", modules);
+            manifest.put("dependencies", new JSONArray());
+            manifest.put("conflicts", new JSONArray());
+            manifest.put("load_after", new JSONArray());
+            manifest.put("capabilities", new JSONArray());
+            manifest.put("permissions", new JSONArray());
+            manifest.put("files", files);
+            if (!writeAtomically(new File(stage, "manifest.json"),
+                    manifest.toString().getBytes(StandardCharsets.UTF_8))) return null;
+            String enabled = legacy.enabled ? "true\\n" : "false\\n";
+            if (!writeAtomically(new File(stage, ".enabled"), enabled.getBytes(StandardCharsets.UTF_8)))
+                return null;
+            Os.rename(stage.getAbsolutePath(), destination.getAbsolutePath());
+            stage = null;
+            return readV1(destination);
+        } catch (Exception error) {
+            return null;
+        } finally {
+            if (stage != null) deleteTree(stage);
         }
     }
 
