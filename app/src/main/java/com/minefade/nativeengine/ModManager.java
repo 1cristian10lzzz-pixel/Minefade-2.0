@@ -542,7 +542,7 @@ public final class ModManager {
         Set<String> dataFiles = new HashSet<>();
         Collections.addAll(dataFiles, "data/gameplay.mfmod", "data/blocks.json", "data/items.json",
                 "data/recipes.json", "data/entities.json", "data/biomes.json",
-                "data/structures.json", "data/ui.json", "data/sounds.json");
+                "data/structures.json", "data/events.json", "data/ui.json", "data/sounds.json");
         if (dataFiles.contains(name)) return true;
         if (!name.startsWith("assets/") || parts.length < 3) return false;
         String lower = name.toLowerCase(Locale.ROOT);
@@ -617,7 +617,8 @@ public final class ModManager {
             String[][] categories = {
                     {"blocks", "data/blocks.json"}, {"items", "data/items.json"},
                     {"recipes", "data/recipes.json"}, {"entities", "data/entities.json"},
-                    {"biomes", "data/biomes.json"}, {"structures", "data/structures.json"}
+                    {"biomes", "data/biomes.json"}, {"structures", "data/structures.json"},
+                    {"events", "data/events.json"}
             };
             for (String[] category : categories) {
                 byte[] definitions = files.get(category[1]);
@@ -1506,7 +1507,8 @@ public final class ModManager {
                 {"recipes", "data/recipes.json"},
                 {"entities", "data/entities.json"},
                 {"biomes", "data/biomes.json"},
-                {"structures", "data/structures.json"}
+                {"structures", "data/structures.json"},
+                {"events", "data/events.json"}
             };
             for (String[] category : categories) {
                 File file = new File(root, category[1].replace("/", File.separator));
