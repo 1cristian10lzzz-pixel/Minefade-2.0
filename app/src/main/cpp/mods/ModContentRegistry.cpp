@@ -278,6 +278,7 @@ void ModContentRegistry::Clear() noexcept {
     biomes_.clear();
     structures_.clear();
     entities_.clear();
+    blockBreakEvents_.clear();
     packageRoots_.clear();
     uiDocuments_.clear();
     pendingBlockDrops_.clear();
@@ -892,6 +893,61 @@ bool ModContentRegistry::LoadPackage(const std::filesystem::path& packageRoot,
         }
     }
 
+    // MFMod event API v1 is declarative and intentionally bounded. Mods may
+    // react to block.break with additional drops; no scripts, JNI, filesystem,
+    // network or arbitrary engine callbacks are exposed.
+    JsonValue eventsJson;
+    if (!ReadOptionalJson(packageRoot / "data" / "events.json", "data/events.json", eventsJson, error)) return false;
+    {
+        const auto* events = eventsJson.Items();
+        if (events == nullptr || events->size() > 128u) {
+            error = "data/events.json inválido";
+            return false;
+        }
+        std::set<std::string> eventIds;
+        for (const auto& value : *events) {
+            const std::string id = GetString(value, "id");
+            const std::string eventName = GetString(value, "event");
+            const std::string blockName = GetString(value, "block");
+            if (!NamespacedId(id, expectedModId) || !eventIds.insert(id).second ||
+                eventName != "block.break" || !NamespacedReference(blockName, expectedModId)) {
+                error = "id, evento o bloque de activación inválido en data/events.json";
+                return false;
+            }
+            const BlockId blockId = ResolveModBlockId(blockName);
+            if (blockId == BlockId::Air) {
+                error = "bloque de activación de evento no registrado: " + blockName;
+                return false;
+            }
+            const JsonValue* actionsValue = value.Find("actions");
+            const auto* actions = actionsValue != nullptr ? actionsValue->Items() : nullptr;
+            if (actions == nullptr || actions->empty() || actions->size() > 8u) {
+                error = "actions debe contener entre uno y ocho elementos";
+                return false;
+            }
+            for (const auto& action : *actions) {
+                if (GetString(action, "type") != "drop_item") {
+                    error = "acción MFMod no admitida; solo drop_item está disponible";
+                    return false;
+                }
+                const std::string itemName = GetString(action, "item");
+                const BlockId itemId = ResolveModBlockId(itemName);
+                int count = 1;
+                double chance = 1.0;
+                if (!NamespacedReference(itemName, expectedModId) || itemId == BlockId::Air ||
+                    !GetInteger(action, "count", 1, 1, 16, count) ||
+                    !GetNumber(action, "chance", 1.0, 0.0, 1.0, chance)) {
+                    error = "acción drop_item inválida en " + id;
+                    return false;
+                }
+                blockBreakEvents_[static_cast<std::uint16_t>(blockId)].push_back(
+                    ModBlockBreakEvent{static_cast<std::uint16_t>(itemId),
+                                       static_cast<std::uint16_t>(count),
+                                       static_cast<float>(chance)});
+            }
+        }
+    }
+
     JsonValue recipesJson;
     if (!ReadOptionalJson(packageRoot / "data" / "recipes.json", "data/recipes.json", recipesJson, error)) return false;
     {
@@ -1070,6 +1126,11 @@ bool ModContentRegistry::LoadPackage(const std::filesystem::path& packageRoot,
 const std::vector<ModBlockDropRule>* ModContentRegistry::DropsForBlock(BlockId block) const noexcept {
     const auto found = blockDrops_.find(static_cast<std::uint16_t>(block));
     return found == blockDrops_.end() ? nullptr : &found->second;
+}
+
+const std::vector<ModBlockBreakEvent>* ModContentRegistry::BlockBreakEvents(BlockId block) const noexcept {
+    const auto found = blockBreakEvents_.find(static_cast<std::uint16_t>(block));
+    return found == blockBreakEvents_.end() ? nullptr : &found->second;
 }
 
 const ModRecipeDefinition* ModContentRegistry::FindRecipe(std::string_view id) const noexcept {
