@@ -483,3 +483,74 @@ pub unsafe extern "C" fn minefade_mod_install_v1(
         0
     }
 }
+
+
+#[cfg(test)]
+mod install_tests {
+    use super::*;
+    use std::io::Write;
+    use zip::write::FileOptions;
+
+    fn valid_package() -> Vec<u8> {
+        let resource = br#"{\"schema\":1}"#;
+        let hash = format!("{:x}", Sha256::digest(resource));
+        let manifest = format!(
+            r#"{{"format":"MFMod","format_version":1,"id":"install_test","name":"Install Test","version":"1.0.0","engine":{{"min":"1.0.0","max":"1.9.9"}},"api":{{"min":1,"max":1}},"scope":"world","files":{{"data/items.json":{{"size":{},"sha256":"{}"}}}}}}"#,
+            resource.len(), hash
+        );
+        let mut cursor = Cursor::new(Vec::new());
+        {
+            let mut writer = zip::ZipWriter::new(&mut cursor);
+            writer.start_file("manifest.json", FileOptions::default()).unwrap();
+            writer.write_all(manifest.as_bytes()).unwrap();
+            writer.start_file("data/items.json", FileOptions::default()).unwrap();
+            writer.write_all(resource).unwrap();
+            writer.finish().unwrap();
+        }
+        cursor.into_inner()
+    }
+
+    fn fresh_root() -> std::path::PathBuf {
+        static NEXT: std::sync::atomic::AtomicU64 =
+            std::sync::atomic::AtomicU64::new(1);
+        let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "minefade-mfmod-install-test-{}-{id}", std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    #[test]
+    fn installs_verified_package_as_one_directory_commit() {
+        let root = fresh_root();
+        let installed = install_package(&valid_package(), &root).unwrap();
+        assert_eq!(installed.file_name().unwrap(), "install_test");
+        assert!(installed.join("manifest.json").is_file());
+        assert_eq!(
+            std::fs::read(installed.join("data/items.json")).unwrap(),
+            br#"{\"schema\":1}"#
+        );
+        assert_eq!(
+            std::fs::read_dir(&root).unwrap().filter_map(Result::ok).count(),
+            1
+        );
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn refuses_overwrite_and_preserves_existing_install() {
+        let root = fresh_root();
+        let destination = root.join("install_test");
+        std::fs::create_dir(&destination).unwrap();
+        std::fs::write(destination.join("keep.txt"), b"keep").unwrap();
+        assert!(install_package(&valid_package(), &root).is_err());
+        assert_eq!(std::fs::read(destination.join("keep.txt")).unwrap(), b"keep");
+        assert_eq!(
+            std::fs::read_dir(&root).unwrap().filter_map(Result::ok).count(),
+            1
+        );
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}
