@@ -188,3 +188,46 @@ Java_com_minefade_nativeengine_NativeBridge_nativeModDependsOn(
     env->ReleaseStringUTFChars(dependency_id, dependency_chars);
     return result;
 }
+
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_minefade_nativeengine_NativeBridge_nativeInstallModPackage(
+        JNIEnv* env, jclass, jbyteArray package_bytes, jstring mods_root) {
+    if (package_bytes == nullptr || mods_root == nullptr)
+        return env->NewStringUTF("Falta el paquete o la carpeta de mods.");
+    const jsize package_length = env->GetArrayLength(package_bytes);
+    const jsize root_length = env->GetStringUTFLength(mods_root);
+    if (package_length <= 0 || static_cast<std::size_t>(package_length) > kMaxPackageBytes ||
+        root_length <= 0 || root_length > 4096)
+        return env->NewStringUTF("Paquete o ruta de instalación fuera de los límites.");
+    const char* root_chars = env->GetStringUTFChars(mods_root, nullptr);
+    if (root_chars == nullptr) return env->NewStringUTF("No se pudo leer la carpeta de mods.");
+    try {
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(package_length));
+        std::vector<std::uint8_t> error(kErrorCapacity, 0);
+        env->GetByteArrayRegion(package_bytes, 0, package_length,
+                                reinterpret_cast<jbyte*>(bytes.data()));
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            env->ReleaseStringUTFChars(mods_root, root_chars);
+            return env->NewStringUTF("No se pudo leer el paquete desde Android.");
+        }
+        const std::uint32_t status = minefade_mod_install_v1(
+            bytes.data(), bytes.size(),
+            reinterpret_cast<const std::uint8_t*>(root_chars),
+            static_cast<std::size_t>(root_length), error.data(), error.size());
+        env->ReleaseStringUTFChars(mods_root, root_chars);
+        if (status == 0) return env->NewStringUTF("");
+        if (status == 2) return env->NewStringUTF("Argumentos inválidos para instalar MFMod v1.");
+        const auto end = std::find(error.begin(), error.end(), 0);
+        const std::string message(error.begin(), end);
+        return env->NewStringUTF(message.empty()
+            ? "No se pudo instalar el paquete MFMod v1." : message.c_str());
+    } catch (const std::bad_alloc&) {
+        env->ReleaseStringUTFChars(mods_root, root_chars);
+        return env->NewStringUTF("Memoria insuficiente al instalar el mod.");
+    } catch (...) {
+        env->ReleaseStringUTFChars(mods_root, root_chars);
+        return env->NewStringUTF("Error inesperado al instalar MFMod v1.");
+    }
+}
