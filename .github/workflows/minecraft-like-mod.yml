@@ -37,7 +37,7 @@ jobs:
           cp -R mods/minecraft_like/data build/minecraft_like/
           cp -R mods/minecraft_like/assets build/minecraft_like/
           PYTHONPATH=. python3 tools/mfmod3.py create build/minecraft_like dist/Minefade_Minecraft_Like-1.0.0.mfmod3 --engine-min 2.4.6 --engine-max 2.4.6
-          PYTHONPATH=. python3 tools/mfmod3.py validate dist/Minefade_Minecraft_Like-1.0.0.mfmod3
+          PYTHONPATH=. python3 tools/mfmod3.py validate dist/Minefade_Minecraft_Like-1.0.0.mfmod3 --engine-version 2.4.6
       - name: Run MFMod v3 regression tests
         run: |
           python3 -m pip install pytest
