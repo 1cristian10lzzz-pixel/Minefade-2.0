@@ -373,6 +373,7 @@ public final class ModManager {
                 output.flush();
                 output.getFD().sync();
             }
+            if (!convertLegacyPackageToV1(checkRoot, 2)) return null;
 
             for (ModInfo existing : listMods()) {
                 if (existing.id.equalsIgnoreCase(id)) return existing;
@@ -381,7 +382,7 @@ public final class ModManager {
             if (destination.exists()) return null;
             Os.rename(checkRoot.getAbsolutePath(), destination.getAbsolutePath());
             temporaryRoot = null;
-            return read(new File(new File(destination, "data"), "gameplay.mfmod"));
+            return readV1(destination);
         } catch (Exception ignored) {
             return null;
         } finally {
@@ -497,6 +498,7 @@ public final class ModManager {
             ModInfo validated = read(gameplayFile);
             if (validated == null || !id.equals(validated.id) || !name.equals(validated.name) ||
                     !"false".equals(validated.settings.get("enabled"))) return null;
+            if (!convertLegacyPackageToV1(checkRoot, 3)) return null;
             for (ModInfo existing : listMods()) {
                 if (existing.id.equalsIgnoreCase(id)) return existing;
             }
@@ -504,7 +506,7 @@ public final class ModManager {
             if (destination.exists()) return null;
             Os.rename(checkRoot.getAbsolutePath(), destination.getAbsolutePath());
             temporaryRoot = null;
-            return read(new File(new File(destination, "data"), "gameplay.mfmod"));
+            return readV1(destination);
         } catch (Exception ignored) {
             return null;
         } finally {
@@ -1320,6 +1322,86 @@ public final class ModManager {
             }
         }
         return null;
+    }
+
+    private boolean convertLegacyPackageToV1(File root, int legacyFormat) {
+        try {
+            File manifestFile = new File(root, "manifest.json");
+            JSONObject legacy = new JSONObject(new String(
+                    readModPackageFileBounded(manifestFile, 65536), StandardCharsets.UTF_8));
+            String id = legacy.getString("id");
+            String name = legacy.getString("name");
+            String version = legacy.getString("version");
+            String minimum = legacy.optString("engine_min", "1.0.0");
+            String maximum = legacy.optString("engine_max", "1.0.0");
+            JSONObject files;
+            if (legacyFormat == 3) {
+                files = legacy.getJSONObject("files");
+            } else {
+                File gameplay = new File(root, "data/gameplay.mfmod");
+                byte[] bytes = readModPackageFileBounded(gameplay, 32768);
+                JSONObject record = new JSONObject();
+                record.put("size", bytes.length);
+                record.put("sha256", sha256(bytes));
+                files = new JSONObject();
+                files.put("data/gameplay.mfmod", record);
+            }
+            JSONArray dependencies = new JSONArray();
+            JSONObject legacyDependencies = legacy.optJSONObject("dependencies");
+            if (legacyDependencies != null) {
+                Iterator<String> ids = legacyDependencies.keys();
+                while (ids.hasNext()) {
+                    String dependencyId = ids.next();
+                    String requirement = legacyDependencies.optString(dependencyId, "*");
+                    if (!requirement.isEmpty() && !requirement.equals("*") &&
+                            !requirement.startsWith(">") && !requirement.startsWith("<") &&
+                            !requirement.startsWith("^") && !requirement.startsWith("~") &&
+                            !requirement.contains(" ")) requirement = ">=" + requirement;
+                    JSONObject dependency = new JSONObject();
+                    dependency.put("id", dependencyId);
+                    dependency.put("version", requirement.isEmpty() ? "*" : requirement);
+                    dependency.put("optional", false);
+                    dependencies.put(dependency);
+                }
+            }
+            JSONObject engine = new JSONObject();
+            engine.put("min", minimum);
+            engine.put("max", maximum);
+            JSONObject api = new JSONObject();
+            api.put("min", 1);
+            api.put("max", 1);
+            JSONArray modules = new JSONArray();
+            modules.put(new JSONObject().put("type", "data").put("path", "data/"));
+            boolean hasAssets = false;
+            Iterator<String> paths = files.keys();
+            while (paths.hasNext()) if (paths.next().startsWith("assets/")) hasAssets = true;
+            if (hasAssets) modules.put(new JSONObject().put("type", "assets").put("path", "assets/"));
+            JSONObject canonical = new JSONObject();
+            canonical.put("format", "MFMod");
+            canonical.put("format_version", 1);
+            canonical.put("id", id);
+            canonical.put("name", name);
+            canonical.put("version", version);
+            canonical.put("engine", engine);
+            canonical.put("api", api);
+            canonical.put("scope", "world");
+            canonical.put("description", legacy.optString("description", "Migrado desde MFMod v" + legacyFormat));
+            canonical.put("modules", modules);
+            canonical.put("dependencies", dependencies);
+            canonical.put("conflicts", new JSONArray());
+            canonical.put("load_after", new JSONArray());
+            canonical.put("capabilities", legacy.optJSONArray("capabilities") == null
+                    ? new JSONArray() : legacy.getJSONArray("capabilities"));
+            canonical.put("permissions", new JSONArray());
+            canonical.put("files", files);
+            if (!writeAtomically(manifestFile, canonical.toString().getBytes(StandardCharsets.UTF_8)))
+                return false;
+            if (!writeAtomically(new File(root, ".enabled"), "false\\n".getBytes(StandardCharsets.UTF_8)))
+                return false;
+            return true;
+        } catch (Exception error) {
+            return false;
+        }
     }
 
     private String validateInstalledV1Content(File root, String modId) {
