@@ -94,9 +94,12 @@ public final class ModManager {
                 if (info != null) result.add(info);
             } else if (file.isDirectory()) {
                 File manifest = new File(file, "manifest.json");
-                File gameplay = new File(new File(file, "data"), "gameplay.mfmod");
-                if (!manifest.isFile() || !gameplay.isFile()) continue;
-                ModInfo info = read(gameplay);
+                if (!manifest.isFile()) continue;
+                ModInfo info = readV1(file);
+                if (info == null) {
+                    File gameplay = new File(new File(file, "data"), "gameplay.mfmod");
+                    if (gameplay.isFile()) info = read(gameplay);
+                }
                 if (info != null && file.getName().equals(info.id)) result.add(info);
             }
         }
@@ -110,6 +113,7 @@ public final class ModManager {
                 : uri.getLastPathSegment()).getName();
         if (raw.toLowerCase(Locale.ROOT).endsWith(".mfmod3")) return importMod3(uri);
         if (raw.toLowerCase(Locale.ROOT).endsWith(".mfmod2")) return importMod2(uri);
+        if (raw.toLowerCase(Locale.ROOT).endsWith(".mfmod")) return importModV1(uri);
         String safe = raw.replaceAll("[^a-zA-Z0-9._-]", "_");
         String lowerName = safe.toLowerCase(Locale.ROOT);
         if (!lowerName.endsWith(".mfmod")) safe += ".mfmod";
@@ -161,7 +165,24 @@ public final class ModManager {
     }
 
     public synchronized boolean setEnabled(ModInfo info, boolean enabled) {
-        if (info == null || info.file == null || !info.file.isFile()) return false;
+        if (info == null || info.file == null) return false;
+        if (info.file.isDirectory() && new File(info.file, "manifest.json").isFile()) {
+            if (enabled) {
+                String dependencyError = dependencyError(info);
+                if (!dependencyError.isEmpty()) { recordDiagnostic(dependencyError); return false; }
+            } else {
+                for (ModInfo candidate : listMods()) {
+                    if (!candidate.enabled || candidate.id.equals(info.id)) continue;
+                    if (dependsOn(candidate, info.id)) {
+                        recordDiagnostic("No se puede desactivar " + info.name + ": " + candidate.name + " depende de él.");
+                        return false;
+                    }
+                }
+            }
+            return writeAtomically(new File(info.file, ".enabled"),
+                    (enabled ? "true\\n" : "false\\n").getBytes(StandardCharsets.UTF_8));
+        }
+        if (!info.file.isFile()) return false;
         if (enabled) {
             String dependencyError = dependencyError(info);
             if (!dependencyError.isEmpty()) { recordDiagnostic(dependencyError); return false; }
@@ -1166,7 +1187,12 @@ public final class ModManager {
     }
 
     private static File packageManifestFor(File gameplayFile) {
-        if (gameplayFile == null || gameplayFile.getParentFile() == null ||
+        if (gameplayFile == null) return null;
+        if (gameplayFile.isDirectory()) {
+            File direct = new File(gameplayFile, "manifest.json");
+            return direct.isFile() ? direct : null;
+        }
+        if (gameplayFile.getParentFile() == null ||
                 !"data".equals(gameplayFile.getParentFile().getName()) ||
                 gameplayFile.getParentFile().getParentFile() == null) return null;
         File manifest = new File(gameplayFile.getParentFile().getParentFile(), "manifest.json");
@@ -1190,6 +1216,107 @@ public final class ModManager {
         } catch (Exception error) {
             temporary.delete();
             return false;
+        }
+    }
+
+    private ModInfo importModV1(Uri uri) {
+        File installed = null;
+        try (InputStream input = context.getContentResolver().openInputStream(uri);
+             ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+            if (input == null) return null;
+            byte[] buffer = new byte[16384];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (bytes.size() + count > 128 * 1024 * 1024)
+                    throw new IOException("El paquete supera 128 MiB.");
+                bytes.write(buffer, 0, count);
+            }
+            byte[] packageBytes = bytes.toByteArray();
+            String validation = NativeBridge.nativeValidateModPackage(packageBytes);
+            if (validation != null && !validation.isEmpty()) {
+                recordDiagnostic(validation);
+                return null;
+            }
+            String packageId = readV1PackageId(packageBytes);
+            if (packageId == null) {
+                recordDiagnostic("No se pudo leer el ID del manifiesto MFMod v1.");
+                return null;
+            }
+            String installError = NativeBridge.nativeInstallModPackage(
+                    packageBytes, modsDirectory.getAbsolutePath());
+            if (installError != null && !installError.isEmpty()) {
+                recordDiagnostic(installError);
+                return null;
+            }
+            installed = new File(modsDirectory, packageId);
+            ModInfo result = readV1(installed);
+            if (result == null) {
+                deleteTree(installed);
+                recordDiagnostic("El paquete se instaló, pero no superó la comprobación posterior.");
+                return null;
+            }
+            return result;
+        } catch (Exception error) {
+            if (installed != null) deleteTree(installed);
+            recordDiagnostic("No se pudo importar MFMod v1: " + error.getMessage());
+            return null;
+        }
+    }
+
+    private static String readV1PackageId(byte[] packageBytes) throws Exception {
+        try (ZipInputStream zip = new ZipInputStream(
+                new java.io.ByteArrayInputStream(packageBytes))) {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                if (!"manifest.json".equals(entry.getName())) continue;
+                ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                byte[] buffer = new byte[4096];
+                int count;
+                while ((count = zip.read(buffer)) != -1) {
+                    if (bytes.size() + count > 256 * 1024)
+                        throw new IOException("Manifiesto demasiado grande.");
+                    bytes.write(buffer, 0, count);
+                }
+                JSONObject manifest = new JSONObject(
+                        new String(bytes.toByteArray(), StandardCharsets.UTF_8));
+                String id = manifest.optString("id", "");
+                if (!"MFMod".equals(manifest.optString("format", "")) ||
+                        manifest.optInt("format_version", -1) != 1 ||
+                        !id.matches("[a-z0-9][a-z0-9_.-]{0,63}")) return null;
+                return id;
+            }
+        }
+        return null;
+    }
+
+    private ModInfo readV1(File root) {
+        if (root == null || !root.isDirectory()) return null;
+        File manifestFile = new File(root, "manifest.json");
+        try {
+            byte[] bytes = readModPackageFileBounded(manifestFile, 256 * 1024);
+            JSONObject manifest = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
+            String id = manifest.optString("id", "");
+            String version = manifest.optString("version", "");
+            if (!"MFMod".equals(manifest.optString("format", "")) ||
+                    manifest.optInt("format_version", -1) != 1 ||
+                    !root.getName().equals(id) || !id.matches("[a-z0-9][a-z0-9_.-]{0,63}") ||
+                    !isSemanticVersion(version)) return null;
+            Map<String,String> values = new LinkedHashMap<>();
+            values.put("id", id);
+            values.put("name", manifest.optString("name", id));
+            values.put("version", version);
+            values.put("description", manifest.optString("description", "Paquete MFMod v1"));
+            File enabledFile = new File(root, ".enabled");
+            String enabled = "false";
+            if (enabledFile.isFile() && enabledFile.length() <= 8) {
+                byte[] state = readModPackageFileBounded(enabledFile, 8);
+                String text = new String(state, StandardCharsets.UTF_8).trim();
+                if ("true".equals(text) || "false".equals(text)) enabled = text;
+            }
+            values.put("enabled", enabled);
+            return new ModInfo(root, values);
+        } catch (Exception ignored) {
+            return null;
         }
     }
 
