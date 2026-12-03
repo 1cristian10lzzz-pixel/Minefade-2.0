@@ -1456,11 +1456,12 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (surfaceView != null) {
-            showHome();
-        } else {
-            super.onBackPressed();
+        if (surfaceView != null && engineReady) {
+            // Android back opens the in-game pause panel; it must not abandon the world.
+            surfaceView.dispatchFallbackAction(3, true);
+            return;
         }
+        super.onBackPressed();
     }
 
     @Override
