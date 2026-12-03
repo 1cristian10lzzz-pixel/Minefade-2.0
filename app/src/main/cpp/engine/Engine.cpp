@@ -4810,15 +4810,19 @@ void Engine::LoadEnabledMods() {
 
         // Canonical MFMod v1 keeps activation state outside the hashed package
         // payload. The marker is shared with ModContentRegistry and is authoritative.
-        const std::filesystem::path packageRoot = pack.parent_path().parent_path();
-        const std::filesystem::path enabledMarker = packageRoot / ".enabled";
-        std::error_code markerError;
-        if (std::filesystem::is_regular_file(enabledMarker, markerError) && !markerError) {
-            std::ifstream marker(enabledMarker);
-            std::string state;
-            std::getline(marker, state);
-            if (state != "true" && state != "false") continue;
-            values["enabled"] = state;
+        if (pack.parent_path().filename() == "data") {
+            const std::filesystem::path packageRoot = pack.parent_path().parent_path();
+            const std::filesystem::path enabledMarker = packageRoot / ".enabled";
+            std::error_code markerError;
+            if (std::filesystem::is_regular_file(packageRoot / "manifest.json", markerError) &&
+                !markerError && std::filesystem::is_regular_file(enabledMarker, markerError) &&
+                !markerError) {
+                std::ifstream marker(enabledMarker);
+                std::string state;
+                std::getline(marker, state);
+                if (state != "true" && state != "false") continue;
+                values["enabled"] = state;
+            }
         }
 
         const auto id = values.find("id");
