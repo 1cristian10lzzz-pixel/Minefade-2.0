@@ -229,6 +229,28 @@ fn validate_manifest(m: &Manifest) -> Result<(), String> {
         if !safe_path(path) || !supported_root || forbidden_executable(path) {
             return Err(format!("Ruta de recurso no permitida: {path}"));
         }
+        let required_capability = match path.as_str() {
+            "data/blocks.json" => Some("blocks"),
+            "data/items.json" => Some("items"),
+            "data/recipes.json" => Some("recipes"),
+            "data/entities.json" => Some("entities"),
+            "data/biomes.json" => Some("biomes"),
+            "data/structures.json" => Some("structures"),
+            "data/loot.json" => Some("loot"),
+            "data/progression.json" => Some("progression"),
+            _ if path.starts_with("assets/textures/") => Some("textures"),
+            _ if path.starts_with("assets/models/") => Some("models"),
+            _ if path.starts_with("assets/animations/") => Some("animations"),
+            _ if path.starts_with("assets/sounds/") => Some("sounds"),
+            _ if path.starts_with("assets/ui/") => Some("ui"),
+            _ if path.starts_with("assets/particles/") => Some("particles"),
+            _ => None,
+        };
+        if let Some(capability) = required_capability {
+            if !capabilities.contains(&capability.to_owned()) {
+                return Err(format!("El recurso {path} requiere la capability {capability}."));
+            }
+        }
     }
     Ok(())
 }
