@@ -182,23 +182,16 @@ void Engine::FallbackAction(int action, bool pressed) {
             break;
         case 2: CyclePerspective(); break;
         case 3:
-            if (!paused_) {
-                fallbackMovementButtons_.fill(false);
-                UpdateTouchMovement();
-                crouching_ = false;
-                player_.SetCrouching(false);
-                Pause();
-                pauseVisible_ = true;
-            } else {
-                pauseVisible_ = false;
-                inventoryVisible_ = false;
-                paused_ = false;
-            }
+            if (dead_) return;
+            fallbackMovementButtons_.fill(false);
+            UpdateTouchMovement();
+            crouching_ = false;
+            player_.SetCrouching(false);
+            // Use the same native state transition and RmlUi panel as the primary HUD.
+            HandleUiAction("pause");
             break;
         case 4:
-            pauseVisible_ = false;
-            inventoryVisible_ = false;
-            Resume();
+            HandleUiAction("resume");
             break;
         case 5:
             SaveWorld();
