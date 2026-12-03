@@ -1,0 +1,9 @@
+# Minefade Minecraft Like — perfil opcional de jugabilidad
+id=minecraft_like
+name=Minefade Minecraft Like
+version=1.0
+enabled=false
+description=Expansión voxel inspirada en la progresión y construcción sandbox clásica. Añade bloques, objetos, recetas, biomas, estructuras y una guía integrada.
+player.speed=1.0
+player.jump=1.0
+world.day_speed=1.0

@@ -1221,7 +1221,7 @@ public final class MainActivity extends Activity {
             ModManager manager = new ModManager(this);
             ModManager.ModInfo imported = manager.importMod(data.getData());
             if (imported == null) {
-                Toast.makeText(this, "No se pudo importar. Usa un paquete .mfmod válido.", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "No se pudo importar. Comprueba que seleccionaste el archivo .mfmod3 (no el ZIP que lo contiene) y que pertenece a Minefade 2.4.6.", Toast.LENGTH_LONG).show();
             } else {
                 Toast.makeText(this, "Mod importado: " + imported.name, Toast.LENGTH_LONG).show();
                 if (homeScreen != null) homeScreen.refreshMods();

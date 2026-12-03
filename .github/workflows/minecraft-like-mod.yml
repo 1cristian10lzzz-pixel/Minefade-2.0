@@ -1,0 +1,51 @@
+name: Minefade Minecraft Like MFMod
+
+on:
+  push:
+    branches:
+      - "minefade-*"
+    paths:
+      - "mods/minecraft_like/**"
+      - "tools/mfmod3.py"
+      - "tests/test_mfmod3.py"
+      - ".github/workflows/minecraft-like-mod.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "mods/minecraft_like/**"
+      - "tools/mfmod3.py"
+      - ".github/workflows/minecraft-like-mod.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Generate pixel textures
+        run: python3 mods/minecraft_like/generate_assets.py
+      - name: Build and validate MFMod v3
+        run: |
+          mkdir -p dist build/minecraft_like
+          cp -R mods/minecraft_like/data build/minecraft_like/
+          cp -R mods/minecraft_like/assets build/minecraft_like/
+          PYTHONPATH=. python3 tools/mfmod3.py create build/minecraft_like dist/Minefade_Minecraft_Like-1.0.0.mfmod3 --engine-min 2.4.6 --engine-max 2.4.6
+          PYTHONPATH=. python3 tools/mfmod3.py validate dist/Minefade_Minecraft_Like-1.0.0.mfmod3 --engine-version 2.4.6
+      - name: Run MFMod v3 regression tests
+        run: |
+          python3 -m pip install pytest
+          python3 -m pytest -q tests/test_mfmod3.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Minefade-Minecraft-Like-1.0.0
+          path: dist/Minefade_Minecraft_Like-1.0.0.mfmod3
+          if-no-files-found: error
+          retention-days: 90

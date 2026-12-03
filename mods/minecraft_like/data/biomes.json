@@ -1,0 +1,44 @@
+[
+  {
+    "id": "minecraft_like:autumn_forest",
+    "name": "Bosque otoñal",
+    "temperature": [
+      0.25,
+      0.8
+    ],
+    "humidity": [
+      0.35,
+      0.95
+    ],
+    "surface": "minecraft_like:granite",
+    "filler": "minecraft_like:polished_granite"
+  },
+  {
+    "id": "minecraft_like:rocky_highlands",
+    "name": "Tierras altas rocosas",
+    "temperature": [
+      -0.35,
+      0.35
+    ],
+    "humidity": [
+      0,
+      0.45
+    ],
+    "surface": "minecraft_like:andesite",
+    "filler": "minecraft_like:deepslate"
+  },
+  {
+    "id": "minecraft_like:blue_meadow",
+    "name": "Pradera azul",
+    "temperature": [
+      0,
+      0.55
+    ],
+    "humidity": [
+      0.55,
+      1
+    ],
+    "surface": "minecraft_like:mossy_brick",
+    "filler": "minecraft_like:marble"
+  }
+]

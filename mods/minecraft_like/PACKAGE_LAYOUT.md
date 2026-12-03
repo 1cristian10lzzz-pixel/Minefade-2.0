@@ -1,0 +1,1 @@
+El empaquetado copia solo data/ y assets/ al staging, dejando fuera los scripts y documentos de desarrollo que el formato MFMod v3 rechaza por seguridad.

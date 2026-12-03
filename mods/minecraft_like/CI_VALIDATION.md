@@ -1,0 +1,1 @@
+El workflow minecraft-like-mod.yml genera assets RGBA, crea el paquete MFMod v3 y valida el ZIP con el validador del motor. El paquete se publica como artefacto de Actions cuando la ejecución termina correctamente.

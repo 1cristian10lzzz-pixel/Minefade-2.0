@@ -1,0 +1,210 @@
+[
+  {
+    "id": "minecraft_like:granite",
+    "name": "Granito",
+    "shape": "cube",
+    "hardness": 1.8,
+    "tool": "pickaxe",
+    "stack_limit": 64,
+    "textures": {
+      "top": "assets/textures/granite.rgba",
+      "side": "assets/textures/granite.rgba",
+      "bottom": "assets/textures/granite.rgba"
+    }
+  },
+  {
+    "id": "minecraft_like:polished_granite",
+    "name": "Granito pulido",
+    "shape": "cube",
+    "hardness": 2,
+    "tool": "pickaxe",
+    "stack_limit": 64,
+    "textures": {
+      "top": "assets/textures/granite.rgba",
+      "side": "assets/textures/granite.rgba",
+      "bottom": "assets/textures/granite.rgba"
+    }
+  },
+  {
+    "id": "minecraft_like:diorite",
+    "name": "Diorita",
+    "shape": "cube",
+    "hardness": 1.8,
+    "tool": "pickaxe",
+    "stack_limit": 64,
+    "textures": {
+      "top": "assets/textures/diorite.rgba",
+      "side": "assets/textures/diorite.rgba",
+      "bottom": "assets/textures/diorite.rgba"
+    }
+  },
+  {
+    "id": "minecraft_like:andesite",
+    "name": "Andesita",
+    "shape": "cube",
+    "hardness": 1.8,
+    "tool": "pickaxe",
+    "stack_limit": 64,
+    "textures": {
+      "top": "assets/textures/andesite.rgba",
+      "side": "assets/textures/andesite.rgba",
+      "bottom": "assets/textures/andesite.rgba"
+    }
+  },
+  {
+    "id": "minecraft_like:deepslate",
+    "name": "Pizarra profunda",
+    "shape": "cube",
+    "hardness": 3,
+    "tool": "pickaxe",
+    "stack_limit": 64,
+    "textures": {
+      "top": "assets/textures/deepslate.rgba",
+      "side": "assets/textures/deepslate.rgba",
+      "bottom": "assets/textures/deepslate.rgba"
+    }
+  },
+  {
+    "id": "minecraft_like:copper_ore",
+    "name": "Mena de cobre",
+    "shape": "cube",
+    "hardness": 3,
+    "tool": "pickaxe",
+    "stack_limit": 64,
+    "textures": {
+      "top": "assets/textures/copper_ore.rgba",
+      "side": "assets/textures/copper_ore.rgba",
+      "bottom": "assets/textures/copper_ore.rgba"
+    }
+  },
+  {
+    "id": "minecraft_like:tin_ore",
+    "name": "Mena de estaño",
+    "shape": "cube",
+    "hardness": 3,
+    "tool": "pickaxe",
+    "stack_limit": 64,
+    "textures": {
+      "top": "assets/textures/tin_ore.rgba",
+      "side": "assets/textures/tin_ore.rgba",
+      "bottom": "assets/textures/tin_ore.rgba"
+    }
+  },
+  {
+    "id": "minecraft_like:marble",
+    "name": "Mármol",
+    "shape": "cube",
+    "hardness": 2.2,
+    "tool": "pickaxe",
+    "stack_limit": 64,
+    "textures": {
+      "top": "assets/textures/marble.rgba",
+      "side": "assets/textures/marble.rgba",
+      "bottom": "assets/textures/marble.rgba"
+    }
+  },
+  {
+    "id": "minecraft_like:mossy_brick",
+    "name": "Ladrillos musgosos",
+    "shape": "cube",
+    "hardness": 2,
+    "tool": "pickaxe",
+    "stack_limit": 64,
+    "textures": {
+      "top": "assets/textures/mossy_brick.rgba",
+      "side": "assets/textures/mossy_brick.rgba",
+      "bottom": "assets/textures/mossy_brick.rgba"
+    }
+  },
+  {
+    "id": "minecraft_like:wooden_slab",
+    "name": "Losa de roble",
+    "shape": "slab",
+    "hardness": 1.5,
+    "tool": "axe",
+    "stack_limit": 64,
+    "textures": {
+      "top": "assets/textures/oak_planks.rgba",
+      "side": "assets/textures/oak_planks.rgba",
+      "bottom": "assets/textures/oak_planks.rgba"
+    }
+  },
+  {
+    "id": "minecraft_like:stone_stairs",
+    "name": "Escaleras de piedra",
+    "shape": "stairs",
+    "hardness": 2,
+    "tool": "pickaxe",
+    "stack_limit": 64,
+    "textures": {
+      "top": "assets/textures/stone.rgba",
+      "side": "assets/textures/stone.rgba",
+      "bottom": "assets/textures/stone.rgba"
+    }
+  },
+  {
+    "id": "minecraft_like:glass_pane",
+    "name": "Panel de cristal",
+    "shape": "pane",
+    "hardness": 0.3,
+    "tool": "none",
+    "stack_limit": 64,
+    "textures": {
+      "top": "assets/textures/glass.rgba",
+      "side": "assets/textures/glass.rgba",
+      "bottom": "assets/textures/glass.rgba"
+    }
+  },
+  {
+    "id": "minecraft_like:iron_bars",
+    "name": "Rejas de hierro",
+    "shape": "fence",
+    "hardness": 5,
+    "tool": "pickaxe",
+    "stack_limit": 64,
+    "textures": {
+      "top": "assets/textures/iron.rgba",
+      "side": "assets/textures/iron.rgba",
+      "bottom": "assets/textures/iron.rgba"
+    }
+  },
+  {
+    "id": "minecraft_like:lantern_block",
+    "name": "Farol",
+    "shape": "thin",
+    "hardness": 0.3,
+    "tool": "none",
+    "stack_limit": 64,
+    "textures": {
+      "top": "assets/textures/lantern.rgba",
+      "side": "assets/textures/lantern.rgba",
+      "bottom": "assets/textures/lantern.rgba"
+    }
+  },
+  {
+    "id": "minecraft_like:glowstone_bricks",
+    "name": "Ladrillos luminosos",
+    "shape": "cube",
+    "hardness": 0.5,
+    "tool": "pickaxe",
+    "stack_limit": 64,
+    "textures": {
+      "top": "assets/textures/glowstone.rgba",
+      "side": "assets/textures/glowstone.rgba",
+      "bottom": "assets/textures/glowstone.rgba"
+    }
+  },
+  {
+    "id": "minecraft_like:blue_orchid",
+    "name": "Orquídea azul",
+    "shape": "cross_plant",
+    "hardness": 0,
+    "tool": "shears",
+    "stack_limit": 64,
+    "textures": {
+      "top": "assets/textures/blue_orchid.rgba",
+      "side": "assets/textures/blue_orchid.rgba",
+      "bottom": "assets/textures/blue_orchid.rgba"
+    }
+  }
+]
