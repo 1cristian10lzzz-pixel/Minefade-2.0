@@ -373,7 +373,10 @@ mod tests {
         let bytes = package("data/blocks.json", b"[]");
         assert!(validate_package(&bytes).unwrap_err().contains("capability blocks"));
     }
-}\n\n\n// ---- Transactional MFMod v1 installation ---------------------------------
+}
+
+
+// ---- Transactional MFMod v1 installation ---------------------------------
 // Validation is completed before any file is written. Extraction occurs in a
 // private sibling staging directory and is committed with one directory rename.
 pub fn install_package(bytes: &[u8], mods_root: &std::path::Path) -> Result<std::path::PathBuf, String> {
