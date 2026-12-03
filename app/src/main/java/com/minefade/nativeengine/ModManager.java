@@ -156,21 +156,6 @@ public final class ModManager {
         ModInfo migrated = convertLegacyFlatFile(temporary, validated);
         temporary.delete();
         return migrated;
-        /*
-        for (ModInfo existing : listMods()) {
-            if (existing.id.equalsIgnoreCase(validated.id)) {
-                temporary.delete();
-                return existing;
-            }
-        }
-        try {
-            Os.rename(temporary.getAbsolutePath(), destination.getAbsolutePath());
-            return new ModInfo(destination, validated.settings);
-        } catch (Exception error) {
-            temporary.delete();
-            return null;
-        }
-        */
     }
 
     public synchronized boolean setEnabled(ModInfo info, boolean enabled) {
