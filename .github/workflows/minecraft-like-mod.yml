@@ -7,6 +7,7 @@ on:
     paths:
       - "mods/minecraft_like/**"
       - "tools/mfmod3.py"
+      - "tests/test_mfmod3.py"
       - ".github/workflows/minecraft-like-mod.yml"
   pull_request:
     branches:
