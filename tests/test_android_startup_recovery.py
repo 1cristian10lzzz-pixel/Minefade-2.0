@@ -67,3 +67,11 @@ if __name__ == "__main__":
     test_joystick_hit_box_is_shared_when_rmlui_is_unavailable()
     test_phase_two_navigation_and_layout_regressions()
     print("Minefade Android startup recovery and phase-2 UI checks passed.")
+
+
+def test_emulator_smoke_captures_logcat_before_process_alive_assertion():
+    workflow = (ROOT / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
+    assert "adb logcat -d -t 8000 > dist/emulator-logcat.txt" in workflow
+    assert workflow.index("adb logcat -d -t 8000 > dist/emulator-logcat.txt") < workflow.index('if [ -z "$PID" ]')
+    assert "Upload emulator startup diagnostics" in workflow
+    assert "if: always()" in workflow
