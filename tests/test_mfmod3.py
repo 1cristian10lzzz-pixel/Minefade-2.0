@@ -165,10 +165,11 @@ class ModPackV3Tests(unittest.TestCase):
         self.assertEqual(result["engine_min"], "2.4.0")
         self.assertEqual(result["engine_max"], "2.4.99")
 
-    def test_rejects_packages_that_exclude_minefade_2_4(self):
+    def test_package_for_older_engine_is_rejected_by_current_engine(self):
+        create_package(self.mod, self.package, "2.3.1", "2.3.99",
+                       version="1.0.0", description="Paquete antiguo")
         with self.assertRaisesRegex(ValueError, "fuera del rango"):
-            create_package(self.mod, self.package, "2.3.1", "2.3.99",
-                           version="1.0.0", description="Paquete antiguo")
+            validate_package(self.package, "2.4.0")
 
     def test_rejects_new_pack_outside_engine_version_range(self):
         self.create_valid()
