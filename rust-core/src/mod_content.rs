@@ -134,7 +134,7 @@ pub fn validate_content(mod_id: &str, input: &[u8]) -> Result<RegistrySummary, S
     Ok(RegistrySummary {
         blocks: blocks.len(), items: items.len(), recipes: recipes.len(),
         entities: entities.len(), biomes: biomes.len(), structures: structures.len(),
-        resources: resources.len(),
+        events: events.len(), resources: resources.len(),
     })
 }
 
