@@ -274,6 +274,17 @@ mod tests {
         assert!(validate_content("addon", structure).unwrap_err().contains("no resuelta"));
     }
     #[test]
+    fn validates_safe_block_break_event_actions() {
+        let valid = br#"{"blocks":[{"id":"addon:ore"}],"items":[{"id":"addon:gem"}],"events":[{"id":"addon:ore_drop","event":"block.break","block":"addon:ore","actions":[{"type":"drop_item","item":"addon:gem","count":2,"chance":0.75}]}]}"#;
+        let summary = validate_content("addon", valid).unwrap();
+        assert_eq!(summary.events, 1);
+        let unsupported = br#"{"blocks":[{"id":"addon:ore"}],"events":[{"id":"addon:script","event":"block.break","block":"addon:ore","actions":[{"type":"run_script","code":"os.execute('bad')"}]}]}"#;
+        assert!(validate_content("addon", unsupported).unwrap_err().contains("Acción"));
+        let missing = br#"{"blocks":[{"id":"addon:ore"}],"events":[{"id":"addon:bad","event":"block.break","block":"addon:ore","actions":[{"type":"drop_item","item":"addon:missing","count":1}]}]}"#;
+        assert!(validate_content("addon", missing).unwrap_err().contains("no resuelta"));
+    }
+
+    #[test]
     fn rejects_traversal_and_unbounded_definitions() {
         let unsafe_resource = br#"{"resources":["assets/../../private"]}"#;
         assert!(validate_content("addon", unsafe_resource).is_err());
