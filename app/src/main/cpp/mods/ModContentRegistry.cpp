@@ -499,7 +499,7 @@ bool ModContentRegistry::Load(const std::filesystem::path& modsDirectory,
             error = "id de mod repetido o inválido";
             return false;
         }
-        if (const JsonValue* dependencies = manifest.Find("dependencies")) {
+        if (!isV1)         if (const JsonValue* dependencies = manifest.Find("dependencies")) {
             const auto* required = dependencies->Members();
             if (required == nullptr || required->size() > 64u) {
                 error = "tabla de dependencias de mod inválida: " + modId;
