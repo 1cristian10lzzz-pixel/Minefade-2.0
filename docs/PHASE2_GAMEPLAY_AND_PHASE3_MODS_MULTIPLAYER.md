@@ -115,3 +115,45 @@ Esto evita iniciar una sesión con distintas versiones de mods de configuración
 ## Regla de alcance
 
 La base de las fases 2 y 3 queda ampliada con supervivencia, combate inicial, paquetes de datos v2 y negociación LAN compatible por huella. No se debe marcar como terminado el juego completo, el editor de mods, los registries de contenido, el simulador de clima/fluidos ni el multijugador con sincronización integral hasta implementar y probar los apartados pendientes de este documento.
+
+
+---
+
+## Actual implementation update — branch minefade-phase1-mfmod-v1-complete (3 December 2026)
+
+This section supersedes older format descriptions above where they conflict with the canonical MFMod v1 implementation.
+
+### Fase 1 — integración y seguridad verificadas por código
+
+- El ZIP canónico MFMod v1 se valida e instala mediante Rust con extracción a staging y rename atómico.
+- El puente Android usa SAF/JNI para importar; el administrador conserva adaptadores de migración para formatos históricos.
+- Rust resuelve dependencias SemVer, conflictos, ciclos y orden determinista.
+- Rust valida namespaces, referencias y límites de bloques, objetos, recetas, entidades, biomas y estructuras.
+- El runtime nativo carga registros de contenido, y el mundo conserva una huella de mods para evitar abrir silenciosamente una partida con otro conjunto.
+- **Nueva corrección de integridad:** antes de activar un MFMod v1 instalado, Rust vuelve a recorrer el directorio, rechaza symlinks/archivos no declarados, verifica el índice exacto y recalcula tamaño y SHA-256 de cada recurso. Solo se excluyen del índice manifest.json y el marcador .enabled.
+- El formato canónico de los registros runtime es JSON plano: data/blocks.json, items.json, recipes.json, entities.json, biomes.json, structures.json y events.json. El esquema por carpetas (un archivo por definición) aún no tiene agregador y no debe anunciarse como soportado.
+
+**Pendiente Fase 1:** probar importación SAF en Android físico, probar abrir/guardar/reabrir mundos con mods y sin mods, completar el agregador de carpetas si se mantiene ese formato, validar el lockfile/fingerprint en escenarios de actualización y diagnosticar el cierre del proceso Android observado en el smoke test. La compilación debug se instaló en el emulador, pero el proceso no seguía vivo a los 20 segundos; el workflow ahora conserva logcat antes de fallar para obtener la causa real.
+
+### Fase 2 — estado real del mundo y renderer
+
+- El muestreador de terreno, generación de voxels, vegetación y colocación de estructuras ya usan funciones Rust con fallback C++.
+- El mesher greedy Rust está conectado al camino de producción para cubos opacos completos; C++ mantiene la geometría parcial, transparente y el fallback.
+- Las mallas se construyen a partir de snapshots y se validan con revisiones antes de publicarse. La subida GLES tiene presupuestos por bytes/tiempo y buffers dinámicos por chunk.
+- Ya existen supervivencia básica, hambre, regeneración, inanición, daño por caída, combate cuerpo a cuerpo inicial, durabilidad de herramientas y guardado sidecar.
+- **Nueva corrección del scheduler:** las solicitudes repetidas del mismo centro/radio no incrementan el epoch ni invalidan los workers en curso, evitando duplicar chunks en cola cada frame. Se añadió una prueba nativa para el mismo intervalo de streaming.
+
+**Pendiente Fase 2:** sustituir std::async por un pool persistente real con prioridades por distancia/edición; seccionar mallas en 16×16×16; cancelar por revisión de mundo/chunk/vecinos; añadir persistencia y evicción segura de chunks sin perder ediciones; medir coste CPU/RAM/GPU y estabilidad térmica en Mali/Adreno; probar caras en seis direcciones, esquinas, bordes, transparencias y ediciones repetidas; completar durabilidad de armaduras, cocina/alimentos, loot/XP, proyectiles/retroceso, IA/pathfinding, clima y fluidos dinámicos. El renderer no se declara libre de caras fantasma hasta ejecutar las pruebas de geometría y dispositivo.
+
+### Fase 3 — API de mods y multijugador
+
+- El MFMod v1 ya instala y registra bloques, objetos, recetas, biomas, estructuras, entidades y recursos soportados por el runtime; RmlUi dispone de raíces de recursos limitadas y apertura de documentos de mods.
+- Se añadió una primera API declarativa segura de eventos: data/events.json + capability events. El evento block.break puede ejecutar acciones drop_item con referencias namespaced, cantidades acotadas y probabilidad determinista. Rust valida el esquema y C++ vuelve a validar antes de registrarlo.
+- No se permite que un paquete ejecute código nativo, DEX/JAR, WASM, scripts, JNI, filesystem, red o GLES.
+- LAN mantiene descubrimiento/negociación TCP y comparación de huella de mods, además de validación/interpolación Rust de estados remotos y validación de cambios de bloques.
+
+**Pendiente Fase 3:** ampliar el bus con eventos de colocación, uso, daño, muerte, tick, mundo, inventario y UI; añadir acciones declarativas seguras para recetas, loot, atributos, mensajes, sonidos, estados y progresión; integrar loot/progression y tablas de drops por entidad; completar modelos/rigs/animaciones y AI moddeables; activar sobrescritura UI por namespace con acciones de UI en allowlist y fallback; agregar editor visual de mods con preview/validación/exportación; completar API de contenido por carpetas; y sincronizar por LAN el estado inicial de chunks, bloques, entidades, salud, inventario, equipo, drops, hora/clima, cambios incrementales, autoridad del host, reconexión y persistencia. No se debe añadir Lua hasta que el bus y los límites de recursos estén estables; si se añade, debe ir aislado y con cuotas de instrucciones/memoria.
+
+### Límite de validación de esta revisión
+
+Las pruebas unitarias Python/Rust/C++ pueden verificar contratos y lógica, pero no sustituyen la instalación real en el teléfono del usuario ni una sesión LAN entre dos móviles. El último smoke test Android instaló el APK, inició MainActivity y detectó que el proceso había terminado antes del chequeo de vida; no se declara arranque correcto. El workflow se ha cambiado para adjuntar logcat incluso si falla el proceso.
