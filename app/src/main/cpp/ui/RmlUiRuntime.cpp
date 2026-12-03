@@ -539,6 +539,71 @@ button:active { background: #a77b48; }
   color: #93a7b6; font-size: 7dp; margin-top: auto; padding-top: 8dp;
 }
 
+
+/* Unified professional Minefade palette: sky blue, clear surfaces and consistent vitals. */
+button { background: #20577c; border-color: #8bd8ff; color: #f5fbff; border-radius: 10dp; }
+button:hover { background: #2876a3; }
+button:active { background: #39a1d5; }
+#topbar button { background: #16486bef; border-color: #91dfff; }
+#quickbar { gap: 3dp; padding: 3dp; }
+#quickbar .slot {
+  background: #53b9eeef; border: 1dp solid #c4efff; border-radius: 8dp;
+  color: #07334f; font-size: 10dp; text-shadow: none;
+}
+#quickbar .slot .slot-count { color: #07334f; text-shadow: none; }
+#quickbar .slot:active { background: #82d8ff; }
+#quickbar .slot.inventory-cursor, #quickbar .slot:focus {
+  background: #b4eaff; border: 2dp solid #ffffff; color: #062d49;
+}
+#vitals-health-fill, #vitals .heart-on { background: #ff596b; color: #ff596b; }
+#vitals .heart-off { color: #8a4054; }
+#vitals-hunger-fill, #vitals .food-on { background: #ffbf62; color: #ffbf62; }
+#vitals .vital-track, #vitals-xp { background: #092d48e8; border-color: #94ddff; }
+#vitals-level { color: #e5f7ff; }
+#vitals-xp-fill { background: #79e2b0; }
+#minimap { background: #0d3554ed; border-color: #83d7ff; border-radius: 10dp; }
+#minimap-grid { background: #164b70; border-color: #a7e6ff; }
+#minimap-title, #minimap-coords { color: #effaff; }
+#minimap-north { background: #207aa8; color: #ffffff; }
+#stats { background: #103b5cde; border-color: #8bd8ff; color: #f4fbff; border-radius: 9dp; }
+.pad-arrow { background: #17638ddd; border-color: #a8e5ff; color: #f4fbff; border-radius: 12dp; }
+#movement-pad #crouch { background: #1b668c; border-color: #9ce2ff; }
+#jump { background: #8ce1ff; border-color: #ffffff; color: #06324c; border-radius: 18dp; }
+#attack { background: #dc6d64; border-color: #ffd4c9; color: #ffffff; border-radius: 16dp; }
+.panel { background: #0c2a43f5; border: 2dp solid #76cbf4; border-radius: 16dp; color: #eff9ff; }
+#inventory-panel, #crafting-panel, #starter-chest-panel { background: #102f49f8; border-color: #70c8f2; }
+.inventory-left, .inventory-right { background: #17415e; border-color: #4c91b5; }
+.inventory-heading, .recipe-title { color: #effaff; border-color: #73bfe2; }
+.inventory-hint, .crafting-note { color: #bad9e9; }
+.equipment-slot, .inventory-row { background: #205370; border-color: #80c9e9; color: #ffffff; }
+.inventory-row.inventory-cursor { background: #347fa7; border-color: #d6f4ff; }
+#crafting-panel button { background: #20577c; border-color: #8bd8ff; color: #effaff; }
+#selected-item, #pickup, #chat-message { background: #0c2f4cef; border-color: #8bd8ff; color: #effaff; border-radius: 9dp; }
+#pause-panel { z-index: 15; width: 92%; max-width: 420dp; margin-left: -46%; }
+.pause-shell { display: flex; flex-direction: column; gap: 9dp; }
+.pause-kicker { color: #8cdbff; font-size: 9dp; font-weight: bold; }
+.pause-title { color: #ffffff; font-size: 23dp; font-weight: bold; margin-top: 3dp; }
+.pause-subtitle { color: #c8eaff; font-size: 11dp; margin-top: 3dp; }
+.pause-columns { display: flex; flex-direction: column; gap: 8dp; }
+.pause-main-actions { display: flex; flex-direction: column; gap: 6dp; }
+.pause-main-actions button { width: 100%; min-height: 42dp; text-align: left; padding: 7dp 10dp; }
+.pause-primary { background: #63caff; border: 2dp solid #e3f8ff; color: #062e48; }
+.pause-exit { background: #9f4e59; border-color: #ffc3c8; }
+.pause-side { display: flex; flex-direction: column; gap: 5dp; padding-top: 7dp; border-top: 1dp solid #6cb7df88; }
+.pause-side-title { color: #8edcff; font-size: 9dp; font-weight: bold; }
+.pause-info-card { background: #164463; border: 1dp solid #407fa3; border-radius: 9dp; padding: 7dp; }
+.pause-info-label { color: #8edcff; font-size: 8dp; font-weight: bold; }
+.pause-info-value { color: #ffffff; font-size: 11dp; font-weight: bold; margin-top: 2dp; }
+.pause-info-note, .pause-footer { color: #bedff1; font-size: 8dp; margin-top: 2dp; }
+#pause-settings-panel, #mod-ui-panel { z-index: 17; }
+#pause-settings-panel .actions, #mod-ui-panel .actions { flex-wrap: wrap; gap: 6dp; margin-top: 8dp; }
+#death-panel { z-index: 20; width: 88%; max-width: 360dp; margin-left: -44%; margin-top: -38%; padding: 22dp 14dp; text-align: center; background: #10283df5; border: 2dp solid #ff7886; border-radius: 18dp; }
+.death-title { color: #ff6679; text-align: center; font-size: 28dp; font-weight: bold; margin-bottom: 8dp; }
+.death-subtitle { color: #e6f3fb; text-align: center; font-size: 12dp; margin-bottom: 16dp; }
+#death-panel .actions { display: flex; flex-direction: column; gap: 7dp; }
+#death-panel button { width: 100%; min-height: 44dp; margin: 0dp; }
+#death-panel #respawn { background: #71d3ff; color: #07334f; border: 2dp solid #e1f8ff; }
+#death-panel #death-exit { background: #315875; color: #effaff; border-color: #8bd8ff; }
 </style>
 </head>
 <body>
@@ -562,9 +627,9 @@ button:active { background: #a77b48; }
 <div id="hint"></div>
 <div id="vitals"><div id="vitals-health" class="vital-bar"><span class="vital-symbol heart-on">♥</span><div class="vital-track"><div id="vitals-health-fill" class="vital-fill"></div></div></div><div id="vitals-hunger" class="vital-bar"><span class="vital-symbol food-on">◆</span><div class="vital-track"><div id="vitals-hunger-fill" class="vital-fill"></div></div></div><div class="vital-group" id="vitals-armor"></div><div id="vitals-level">NV 1</div><div id="vitals-xp"><div id="vitals-xp-fill"></div></div></div>
 <div id="quickbar">
-  <button class="slot" id="slot-0">1</button><button class="slot" id="slot-1">2</button><button class="slot" id="slot-2">3</button>
-  <button class="slot" id="slot-3">4</button><button class="slot" id="slot-4">5</button><button class="slot" id="slot-5">6</button>
-  <button class="slot" id="slot-6">7</button><button class="slot" id="slot-7">8</button><button class="slot" id="slot-8">9</button>
+  <button class="slot" id="slot-0"></button><button class="slot" id="slot-1"></button><button class="slot" id="slot-2"></button>
+  <button class="slot" id="slot-3"></button><button class="slot" id="slot-4"></button><button class="slot" id="slot-5"></button>
+  <button class="slot" id="slot-6"></button><button class="slot" id="slot-7"></button><button class="slot" id="slot-8"></button>
 </div>
 <button id="jump">↑</button><button id="attack">⚔</button>
 <div id="target"><div id="target-name"></div><div id="target-progress"><div id="target-progress-fill"></div></div></div>
@@ -1169,7 +1234,7 @@ button:active { background: #39a1d5; }
         document_ = context_->LoadDocumentFromMemory(kFallbackHud, "minefade://hud-safe.rml");
         if (document_ != nullptr) {
             usingSafeDocument_ = true;
-            lastError_ = "El HUD principal no se pudo cargar; se solicita el HUD Android completo.";
+            lastError_ = "El HUD principal no se pudo cargar; se activó el HUD de recuperación RmlUi.";
             if (!primaryError.empty()) lastError_ += " Diagnóstico del HUD principal: " + primaryError;
             __android_log_print(ANDROID_LOG_WARN, kTag, "%s", lastError_.c_str());
         }
@@ -1246,7 +1311,7 @@ button:active { background: #39a1d5; }
     SetMinimapShape(minimapShape_);
     __android_log_print(ANDROID_LOG_INFO, kTag, "RmlUi %s initialised with OpenGL ES backend%s",
                         Rml::GetVersion().c_str(), usingSafeDocument_ ? " (safe document; Android HUD required)" : "");
-    return !usingSafeDocument_;
+    return true;
 }
 
 void RmlUiRuntime::AttachHoldAction(const char* elementId, const char* beginAction, const char* endAction) {
@@ -1534,7 +1599,7 @@ void RmlUiRuntime::ApplyResponsiveLayout() {
 }
 
 void RmlUiRuntime::UpdateAndRender() {
-    if (!ready_ || context_ == nullptr || usingSafeDocument_) return;
+    if (!ready_ || context_ == nullptr) return;
     ScopedRmlUiGlState stateGuard;
     FinalizeModDocumentClose();
     context_->Update();
@@ -1674,9 +1739,10 @@ void RmlUiRuntime::SetQuickbarSlot(int slot,const std::string& label,bool select
     const std::string id="slot-"+std::to_string(slot);
     if(Rml::Element* element=document_->GetElementById(id)) {
         element->SetInnerRML(label);
-        element->SetProperty("border", selected ? "2dp #fff0c8" : "1dp #98a8b7bb");
-        element->SetProperty("background-color", selected ? "#596f4bf2" : "#101923e8");
-        element->SetProperty("border-radius", "3dp");
+        element->SetProperty("border", selected ? "2dp #ffffff" : "1dp #c5efff");
+        element->SetProperty("background-color", selected ? "#b4eaff" : "#53b9eeef");
+        element->SetProperty("color", "#07334f");
+        element->SetProperty("border-radius", "8dp");
     }
 }
 
