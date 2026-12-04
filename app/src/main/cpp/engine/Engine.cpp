@@ -2567,10 +2567,8 @@ void Engine::HandleUiAction(const std::string& action) {
         craftingVisible_ = false;
         inventoryCursorSlot_ = -1;
         ui_.SetPanelVisible("crafting-panel", false);
-        inventoryVisible_ = true;
-        paused_ = true;
-        RefreshInventoryUi();
-        ui_.SetPanelVisible("inventory-panel", true);
+        inventoryVisible_ = false;
+        paused_ = pauseVisible_;
     } else if (action == "eat") {
         if (ignoreEatClick_) ignoreEatClick_ = false;
         else TryEatSelectedFood();
