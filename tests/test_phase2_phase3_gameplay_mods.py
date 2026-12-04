@@ -52,15 +52,18 @@ def test_food_consumption_and_survival_hud_are_wired_to_real_inventory():
     assert "VIDA %.0f/20 · COMIDA %.0f/20" in ENGINE
 
 
-def test_melee_combat_is_forward_limited_and_targets_hostiles_only():
+def test_melee_combat_is_forward_limited_and_tap_activated_without_attack_button():
     assert "bool EntitySystem::DamageNearest(" in PLAYER
     assert "if (!entity.hostile) continue;" in PLAYER
     assert "if (facing < 0.72f) continue;" in PLAYER
     assert "target.health = std::max(0.0f, target.health - damage);" in PLAYER
     assert "bool DamageNearest(" in PLAYER_H
-    assert 'action == "attack"' in ENGINE
-    assert 'AttachAction("attack", "attack")' in RML
-    assert 'id="attack"' in RML
+    assert 'action == "attack"' in ENGINE  # legacy/native action remains callable
+    assert "bool hitEntity = false;" in ENGINE
+    assert "entities_.DamageNearest(player_.CameraPosition(), player_.Forward()," in ENGINE
+    assert "if (hitEntity)" in ENGINE
+    assert 'AttachAction("attack", "attack")' not in RML
+    assert 'id="attack"' not in RML
 
 
 def test_mfmod2_is_a_bounded_data_only_container():
@@ -220,7 +223,10 @@ def test_inventory_and_mobile_hud_labels_match_real_slot_counts():
     assert "margin-left: -150dp" not in RML
     assert "width: 34dp; min-width: 34dp; height: 36dp" in RML
     assert "kSlotCount = 9.0f" in RML
-    assert 'replaceStyle("right: 24dp; bottom: 126dp;", "left: 24dp; right: auto; bottom: 126dp;");' in RML
+    assert 'id="attack"' not in RML
+    assert 'id="crafting-open"' not in RML
+    assert "#quickbar .slot img" in RML
+    assert ".slot-count" in RML
 
 
 def test_mod_blocks_support_multiple_custom_drops_with_chance_and_quantity():
