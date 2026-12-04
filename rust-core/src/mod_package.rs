@@ -487,6 +487,12 @@ mod tests {
         assert!(verify_installed_package(&root).is_ok());
         std::fs::write(root.join("data/items.json"), b"{}").unwrap();
         assert!(verify_installed_package(&root).unwrap_err().contains("SHA-256"));
+        std::fs::write(root.join("data/items.json"), payload).unwrap();
+        std::fs::write(root.join("undeclared.txt"), b"extra").unwrap();
+        assert!(verify_installed_package(&root).unwrap_err().contains("no declarado"));
+        std::fs::remove_file(root.join("undeclared.txt")).unwrap();
+        std::fs::remove_file(root.join("data/items.json")).unwrap();
+        assert!(verify_installed_package(&root).unwrap_err().contains("no coinciden"));
         let _ = std::fs::remove_dir_all(&root);
     }
 
