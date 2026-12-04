@@ -1261,13 +1261,30 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
             }
             try {
                 AsyncMeshBuildResult completed = pendingMeshBuild_.get();
+                const std::array<std::pair<int, int>, 5> completedNeighbourhood{{
+                    completed.key,
+                    {completed.key.first - 1, completed.key.second},
+                    {completed.key.first + 1, completed.key.second},
+                    {completed.key.first, completed.key.second - 1},
+                    {completed.key.first, completed.key.second + 1}
+                }};
                 const Chunk* current = FindChunk(completed.key.first, completed.key.second);
-                if (current != nullptr && current->revision == completed.sourceRevision) {
+                bool snapshotStillCurrent = current != nullptr &&
+                    current->revision == completed.sourceRevision;
+                for (std::size_t neighbour = 0;
+                     snapshotStillCurrent && neighbour < completedNeighbourhood.size(); ++neighbour) {
+                    const auto& key = completedNeighbourhood[neighbour];
+                    const Chunk* live = FindChunk(key.first, key.second);
+                    const std::uint64_t liveRevision = live != nullptr ? live->revision : 0u;
+                    if (liveRevision != completed.neighbourhoodRevisions[neighbour])
+                        snapshotStillCurrent = false;
+                }
+                if (snapshotStillCurrent) {
                     chunkMeshCache_[completed.key] = std::move(completed.mesh);
                     dirtyChunkMeshes_.erase(completed.key);
                 } else if (current != nullptr) {
-                    // A block edit or newly generated neighbour changed the
-                    // source revision while the worker was running.
+                    // Any source or halo neighbour edit invalidates face visibility
+                    // at chunk seams; never publish the stale snapshot.
                     dirtyChunkMeshes_.insert(completed.key);
                 }
             } catch (...) {
@@ -1352,11 +1369,17 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                 }
 
                 if (snapshotChunks.find(targetKey) != snapshotChunks.end()) {
+                    std::array<std::uint64_t, 5> neighbourhoodRevisions{};
+                    for (std::size_t neighbour = 0; neighbour < neighbourhood.size(); ++neighbour) {
+                        const Chunk* source = FindChunk(neighbourhood[neighbour].first,
+                                                        neighbourhood[neighbour].second);
+                        neighbourhoodRevisions[neighbour] = source != nullptr ? source->revision : 0u;
+                    }
                     const std::uint32_t snapshotSeed = seed_;
                     try {
                         pendingMeshBuild_ = std::async(std::launch::async,
-                            [snapshotSeed, targetKey, sourceRevision, centerWorldX, centerWorldZ,
-                             radiusInChunks, targetLod, lodEnabled,
+                            [snapshotSeed, targetKey, sourceRevision, neighbourhoodRevisions,
+                             centerWorldX, centerWorldZ, radiusInChunks, targetLod, lodEnabled,
                              snapshotChunks = std::move(snapshotChunks),
                              snapshotCaches = std::move(snapshotCaches),
                              snapshotDirty = std::move(snapshotDirty)]() mutable {
@@ -1378,7 +1401,8 @@ void VoxelWorld::BuildMesh(std::vector<WorldVertex>& output,int centerWorldX,int
                                     throw std::runtime_error("background mesh did not produce a valid chunk");
                                 }
                                 return AsyncMeshBuildResult{
-                                    targetKey, sourceRevision, std::move(built->second)};
+                                    targetKey, sourceRevision, neighbourhoodRevisions,
+                                    std::move(built->second)};
                             });
                     } catch (const std::system_error&) {
                         asyncMeshBuildDisabled_ = true;
