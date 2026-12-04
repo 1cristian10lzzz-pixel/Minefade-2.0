@@ -191,3 +191,12 @@ def test_async_chunk_mesh_rejects_stale_neighbour_halo_revisions():
     assert "liveRevision != completed.neighbourhoodRevisions[neighbour]" in world
     assert "snapshotStillCurrent" in world
     assert "Any source or halo neighbour edit invalidates face visibility" in world
+
+
+def test_world_save_loader_bounds_file_size_and_chunk_coordinates():
+    world = (ROOT / "app/src/main/cpp/world/VoxelWorld.cpp").read_text(encoding="utf-8")
+    assert "kMaxSavedChunkCoordinate = 1000000" in world
+    assert "savedBytes > maxSaveBytes" in world
+    assert "chunk.x < -kMaxSavedChunkCoordinate" in world
+    assert "chunk.z > kMaxSavedChunkCoordinate" in world
+    assert "for (const auto& entry : chunks_)" in world
