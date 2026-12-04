@@ -48,6 +48,12 @@ class ModProjectAssistantTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ID inválido"):
             init_project(self.root / "bad", "Bad Namespace", "Mi mod")
 
+    def test_init_rejects_multiline_or_injected_name(self):
+        with self.assertRaisesRegex(ValueError, "nombre inválido"):
+            init_project(self.root / "bad_name", "safe_mod", "Nombre\\n enabled=true")
+        with self.assertRaisesRegex(ValueError, "nombre inválido"):
+            init_project(self.root / "bad_equals", "safe_mod", "Nombre=enabled=true")
+
     def test_build_rejects_missing_gameplay_entry(self):
         project = self.root / "empty"
         project.mkdir()
