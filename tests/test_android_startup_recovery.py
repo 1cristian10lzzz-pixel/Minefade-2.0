@@ -69,10 +69,14 @@ if __name__ == "__main__":
     print("Minefade Android startup recovery and phase-2 UI checks passed.")
 
 
-def test_emulator_smoke_captures_logcat_before_process_alive_assertion():
+def test_emulator_smoke_captures_diagnostics_and_allows_slow_startup():
     workflow = (ROOT / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
-    assert "adb logcat -d -t 8000 > dist/emulator-logcat.txt" in workflow
-    assert workflow.index("adb logcat -d -t 8000 > dist/emulator-logcat.txt") < workflow.index('test -n "$PID"')
-    assert 'if [ -z "$PID" ]; then' not in workflow
+    assert "for attempt in $(seq 1 20)" in workflow
+    assert "sleep 3" in workflow
+    assert "adb logcat -d -t 12000 > dist/emulator-logcat.txt" in workflow
+    assert "adb shell dumpsys activity activities > dist/emulator-activities.txt" in workflow
+    assert "adb shell dumpsys meminfo com.minefade.nativeengine > dist/emulator-meminfo.txt" in workflow
+    assert 'if [ -z "$PID" ]; then' in workflow
+    assert "PID_AFTER=" in workflow
     assert "Upload emulator startup diagnostics" in workflow
     assert "if: always()" in workflow
