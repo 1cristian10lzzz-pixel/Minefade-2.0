@@ -120,6 +120,7 @@ private:
     bool HasNearbyAnvil() const;
     bool CraftRecipe(const std::string& recipe);
     void UpdateMining(float deltaSeconds);
+    bool TryAttackTarget(bool showMiss);
     bool TryEatSelectedFood();
     void SetTargetBlock(const std::string& name, float progress);
     Vec3 ViewPosition() const;
