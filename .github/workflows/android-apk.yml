@@ -168,14 +168,14 @@ jobs:
           fi
           sed -n "1,8p" dist/apk-badging.txt
           echo "$BUILD_KIND" > dist/build-type.txt
-          cp "$APK" "dist/Minefade-1.0.0-$BUILD_KIND-${GITHUB_RUN_NUMBER}.apk"
+          cp "$APK" "dist/Minefade-1.0.1-$BUILD_KIND-${GITHUB_RUN_NUMBER}.apk"
           sha256sum dist/*.apk > dist/SHA256SUMS.txt
           ls -lh dist
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Minefade-1.0.0-APK-${{ github.run_number }}
+          name: Minefade-1.0.1-APK-${{ github.run_number }}
           path: dist/*
           if-no-files-found: error
           retention-days: 90
@@ -198,12 +198,30 @@ jobs:
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am force-stop com.minefade.nativeengine || true
             timeout 30s adb shell am start -n com.minefade.nativeengine/.MainActivity
-            sleep 20
-            # Collect diagnostics before asserting that the process survived.
-            # The previous order lost the only useful crash evidence on failure.
-            adb logcat -d -t 8000 > dist/emulator-logcat.txt
-            PID="$(adb shell pidof -s com.minefade.nativeengine | tr -d '\\r' || true)"
-            test -n "$PID" || { echo "::error::Minefade process exited after launch; recent Android logcat follows."; tail -n 250 dist/emulator-logcat.txt || true; exit 1; }
+            # Allow slow first-run initialization on software-rendered CI emulators.
+            # Poll process state rather than assuming a fixed 20-second startup time.
+            PID=""
+            for attempt in $(seq 1 20); do
+              PID="$(adb shell pidof -s com.minefade.nativeengine | tr -d '\\r' || true)"
+              [ -n "$PID" ] && break
+              sleep 3
+            done
+            adb logcat -d -t 12000 > dist/emulator-logcat.txt
+            adb shell dumpsys activity activities > dist/emulator-activities.txt || true
+            adb shell dumpsys meminfo com.minefade.nativeengine > dist/emulator-meminfo.txt || true
+            if [ -z "$PID" ]; then
+              echo "::error::Minefade did not remain alive within 60 seconds. Inspect logcat, activities and memory diagnostics."
+              grep -E -i "minefade|FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError|ANR|am_crash|am_kill" dist/emulator-logcat.txt | tail -n 250 || true
+              exit 1
+            fi
+            sleep 15
+            adb logcat -d -t 12000 > dist/emulator-logcat.txt
+            PID_AFTER="$(adb shell pidof -s com.minefade.nativeengine | tr -d '\\r' || true)"
+            if [ -z "$PID_AFTER" ] || [ "$PID_AFTER" != "$PID" ]; then
+              echo "::error::Minefade process exited or restarted during the 15-second stability window."
+              grep -E -i "minefade|FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError|ANR|am_crash|am_kill" dist/emulator-logcat.txt | tail -n 250 || true
+              exit 1
+            fi
             ! grep -A8 -B2 -E "FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError" dist/emulator-logcat.txt | grep -q "com.minefade.nativeengine" || { echo "::error::Minefade crashed during emulator startup."; exit 1; }
             ! grep -q "ANR in com.minefade.nativeengine" dist/emulator-logcat.txt || { echo "::error::Minefade became unresponsive during emulator startup."; exit 1; }
             echo "Minefade remained running in Android emulator (PID $PID)."
@@ -229,13 +247,13 @@ jobs:
       - name: Download validated APK artifact
         uses: actions/download-artifact@v7
         with:
-          name: Minefade-1.0.0-APK-${{ github.run_number }}
+          name: Minefade-1.0.1-APK-${{ github.run_number }}
           path: dist
 
       - name: Create draft prerelease
         uses: softprops/action-gh-release@v3
         with:
-          name: Minefade 1.0.0 (${{ github.ref_name }})
+          name: Minefade 1.0.1 (${{ github.ref_name }})
           tag_name: ${{ github.ref_name }}
           draft: true
           prerelease: true
@@ -247,6 +265,6 @@ jobs:
 
             **Tipo de paquete:** release de producción, firmado con la clave PKCS#12 persistente del proyecto.
             **ABI incluidas:** arm64-v8a y armeabi-v7a.
-            **Versionado Android:** versionCode 38 / versionName 1.0.0.
+            **Versionado Android:** versionCode 39 / versionName 1.0.1.
 
             Los tags solo se compilan si los cuatro secretos de firma están configurados. Conserva siempre el mismo almacén privado para que las versiones siguientes puedan actualizar esta instalación. Prueba la actualización y los mundos guardados en Android físico antes de declarar estable.
