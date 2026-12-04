@@ -258,6 +258,32 @@ int main() {
     std::array<std::uint32_t, 36> modLoadedInventory{};
     assert(modBlockLoaded.Load(modBlockSave, modBlockLoadedPlayer, modLoadedInventory));
     assert(modBlockLoaded.GetBlock(8, 80, 8) == modBlockId);
+
+    // Corrupt a saved chunk coordinate: the loader must reject it before
+    // publishing partially loaded world state or allowing world-coordinate overflow.
+    const std::string badCoordinateSave = modBlockSave + ".bad-coordinate";
+    std::filesystem::copy_file(modBlockSave, badCoordinateSave,
+                               std::filesystem::copy_options::overwrite_existing);
+    {
+        std::fstream corrupt(badCoordinateSave, std::ios::binary | std::ios::in | std::ios::out);
+        assert(corrupt.good());
+        const std::streamoff chunkHeaderOffset = static_cast<std::streamoff>(
+            8u + sizeof(std::uint32_t) * 2u + sizeof(Vec3) +
+            sizeof(std::uint32_t) * 36u + sizeof(std::uint32_t));
+        const std::int32_t invalidChunkCoordinate = 0x7fffffff;
+        corrupt.seekp(chunkHeaderOffset);
+        corrupt.write(reinterpret_cast<const char*>(&invalidChunkCoordinate),
+                      sizeof(invalidChunkCoordinate));
+        assert(corrupt.good());
+    }
+    VoxelWorld untouchedWorld(0x554e544fu);
+    untouchedWorld.GenerateAround(8, 8, 0);
+    const std::size_t untouchedBlockCount = untouchedWorld.CountNonAirBlocks();
+    Vec3 untouchedPlayer{8.0f, 82.0f, 8.0f};
+    std::array<std::uint32_t, 36> untouchedInventory{};
+    assert(!untouchedWorld.Load(badCoordinateSave, untouchedPlayer, untouchedInventory));
+    assert(untouchedWorld.CountNonAirBlocks() == untouchedBlockCount);
+    std::filesystem::remove(badCoordinateSave);
     std::filesystem::remove(modBlockSave);
     ClearModBlockDefinitions();
 
