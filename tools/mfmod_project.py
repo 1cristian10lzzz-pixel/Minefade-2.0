@@ -37,8 +37,8 @@ def _sample_rgba() -> bytes:
 def init_project(project: Path, mod_id: str, name: str, description: str = "") -> Path:
     if not ID_RE.fullmatch(mod_id):
         raise ValueError("ID inválido: usa minúsculas, números, punto, guion o guion bajo (2–64 caracteres)")
-    if not name.strip() or len(name) > 96:
-        raise ValueError("el nombre debe tener entre 1 y 96 caracteres")
+    if not name.strip() or len(name) > 96 or "\n" in name or "\r" in name or "=" in name:
+        raise ValueError("nombre inválido: 1–96 caracteres, sin saltos de línea ni signo =")
     if len(description) > 512:
         raise ValueError("la descripción no puede superar 512 caracteres")
     project = project.resolve()
