@@ -524,7 +524,7 @@ public final class MainActivity extends Activity {
         final int slotWidthDp = Math.max(12, Math.min(36,
                 (screenWidthDp - 96 - 8 * 3 - 8) / 9));
         for (int i = 0; i < 9; ++i) {
-            TextView item = statusButton(Integer.toString(i + 1), false);
+            TextView item = statusButton("", false);
             item.setTextSize(7);
             item.setGravity(Gravity.CENTER);
             item.setMaxLines(2);
@@ -837,11 +837,10 @@ public final class MainActivity extends Activity {
                 drawable.setBounds(0, 0, iconSize, iconSize);
                 slot.setCompoundDrawables(null, drawable, null, null);
                 slot.setCompoundDrawablePadding(0);
-                slot.setText((i + 1) + "\n" + (("0".equals(amount) || "1".equals(amount)) ? "" : amount));
+                slot.setText(("0".equals(amount) || "1".equals(amount)) ? "" : amount);
             } else {
                 slot.setCompoundDrawables(null, null, null, null);
-                slot.setText((i + 1) + "\n" + ("0".equals(amount) ? "—" : fallbackItemGlyph(label))
-                        + "\n" + ("0".equals(amount) ? "" : amount));
+                slot.setText("0".equals(amount) ? "" : fallbackItemGlyph(label) + "\n" + amount);
             }
             slot.setContentDescription("Espacio " + (i + 1) + ": " +
                     ("0".equals(amount) ? "vacío" : label + ", " + amount));
