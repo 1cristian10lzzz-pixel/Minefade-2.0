@@ -72,6 +72,7 @@ if __name__ == "__main__":
 def test_emulator_smoke_captures_logcat_before_process_alive_assertion():
     workflow = (ROOT / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
     assert "adb logcat -d -t 8000 > dist/emulator-logcat.txt" in workflow
-    assert workflow.index("adb logcat -d -t 8000 > dist/emulator-logcat.txt") < workflow.index('if [ -z "$PID" ]')
+    assert workflow.index("adb logcat -d -t 8000 > dist/emulator-logcat.txt") < workflow.index('test -n "$PID"')
+    assert 'if [ -z "$PID" ]; then' not in workflow
     assert "Upload emulator startup diagnostics" in workflow
     assert "if: always()" in workflow
