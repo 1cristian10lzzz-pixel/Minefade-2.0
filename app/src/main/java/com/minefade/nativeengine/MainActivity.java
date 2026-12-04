@@ -52,7 +52,6 @@ public final class MainActivity extends Activity {
     private final java.util.HashMap<Integer, FallbackPointerState> fallbackPointers = new java.util.HashMap<>();
     private View fallbackCrouchView;
     private View fallbackJumpView;
-    private View fallbackAttackView;
     private View fallbackInventoryView;
     private View fallbackPerspectiveView;
     private View fallbackPauseView;
@@ -508,18 +507,6 @@ public final class MainActivity extends Activity {
         if (leftHanded) jumpParams.leftMargin = dp(18); else jumpParams.rightMargin = dp(18);
         jumpParams.bottomMargin = dp(62);
         overlay.addView(jump, jumpParams);
-
-        TextView attack = statusButton("⚔", false);
-        attack.setTextSize(17);
-        attack.setTag(10);
-        attack.setClickable(false);
-        attack.setContentDescription("Atacar");
-        fallbackAttackView = attack;
-        FrameLayout.LayoutParams attackParams = new FrameLayout.LayoutParams(dp(48), dp(48),
-                Gravity.BOTTOM | (leftHanded ? Gravity.LEFT : Gravity.RIGHT));
-        if (leftHanded) attackParams.leftMargin = dp(82); else attackParams.rightMargin = dp(82);
-        attackParams.bottomMargin = dp(126);
-        overlay.addView(attack, attackParams);
 
         LinearLayout quickbar = new LinearLayout(this);
         quickbar.setOrientation(LinearLayout.HORIZONTAL);
