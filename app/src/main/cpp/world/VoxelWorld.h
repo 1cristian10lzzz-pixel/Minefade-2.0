@@ -170,6 +170,8 @@ private:
     struct AsyncMeshBuildResult {
         std::pair<int, int> key;
         std::uint64_t sourceRevision{0};
+        // target, west, east, north, south; zero means the neighbour was absent.
+        std::array<std::uint64_t, 5> neighbourhoodRevisions{};
         ChunkMeshCache mesh;
     };
 
