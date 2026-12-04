@@ -199,4 +199,6 @@ def test_world_save_loader_bounds_file_size_and_chunk_coordinates():
     assert "savedBytes > maxSaveBytes" in world
     assert "chunk.x < -kMaxSavedChunkCoordinate" in world
     assert "chunk.z > kMaxSavedChunkCoordinate" in world
+    assert "maxPlayerXZ" in world
+    assert "loadedPlayer.y < -maxPlayerY" in world
     assert "for (const auto& entry : chunks_)" in world
