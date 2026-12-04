@@ -477,9 +477,9 @@ button:active { background: #a77b48; }
 <div id="hint"></div>
 <div id="vitals"><div id="vitals-health" class="vital-bar"><span class="vital-symbol heart-on">♥</span><div class="vital-track"><div id="vitals-health-fill" class="vital-fill"></div></div></div><div id="vitals-hunger" class="vital-bar"><span class="vital-symbol food-on">◆</span><div class="vital-track"><div id="vitals-hunger-fill" class="vital-fill"></div></div></div><div class="vital-group" id="vitals-armor"></div><div id="vitals-level">NV 1</div><div id="vitals-xp"><div id="vitals-xp-fill"></div></div></div>
 <div id="quickbar">
-  <button class="slot" id="slot-0">1</button><button class="slot" id="slot-1">2</button><button class="slot" id="slot-2">3</button>
-  <button class="slot" id="slot-3">4</button><button class="slot" id="slot-4">5</button><button class="slot" id="slot-5">6</button>
-  <button class="slot" id="slot-6">7</button><button class="slot" id="slot-7">8</button><button class="slot" id="slot-8">9</button>
+  <button class="slot" id="slot-0" aria-label="Espacio rápido 1"></button><button class="slot" id="slot-1" aria-label="Espacio rápido 2"></button><button class="slot" id="slot-2" aria-label="Espacio rápido 3"></button>
+  <button class="slot" id="slot-3" aria-label="Espacio rápido 4"></button><button class="slot" id="slot-4" aria-label="Espacio rápido 5"></button><button class="slot" id="slot-5" aria-label="Espacio rápido 6"></button>
+  <button class="slot" id="slot-6" aria-label="Espacio rápido 7"></button><button class="slot" id="slot-7" aria-label="Espacio rápido 8"></button><button class="slot" id="slot-8" aria-label="Espacio rápido 9"></button>
 </div>
 <button id="jump">↑</button><button id="attack">⚔</button>
 <div id="target"><div id="target-name"></div><div id="target-progress"><div id="target-progress-fill"></div></div></div>

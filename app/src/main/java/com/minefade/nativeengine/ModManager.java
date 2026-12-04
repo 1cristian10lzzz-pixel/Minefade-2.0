@@ -69,6 +69,7 @@ public final class ModManager {
 
     private final Context context;
     private final File modsDirectory;
+    private String lastImportError = "";
 
     public ModManager(Context context) {
         this.context = context.getApplicationContext();
@@ -83,6 +84,9 @@ public final class ModManager {
     }
 
     public File getDirectory() { return modsDirectory; }
+
+    /** Returns the actionable reason why the most recent import failed. */
+    public synchronized String getLastImportError() { return lastImportError; }
 
     public synchronized List<ModInfo> listMods() {
         ArrayList<ModInfo> result = new ArrayList<>();
@@ -105,11 +109,27 @@ public final class ModManager {
     }
 
     public synchronized ModInfo importMod(Uri uri) {
-        if (uri == null) return null;
+        lastImportError = "";
+        if (uri == null) {
+            lastImportError = "No se seleccionó ningún archivo.";
+            recordDiagnostic(lastImportError);
+            return null;
+        }
         String raw = new File(uri.getLastPathSegment() == null ? "paquete.mfmod"
                 : uri.getLastPathSegment()).getName();
-        if (raw.toLowerCase(Locale.ROOT).endsWith(".mfmod3")) return importMod3(uri);
-        if (raw.toLowerCase(Locale.ROOT).endsWith(".mfmod2")) return importMod2(uri);
+        String lowerRaw = raw.toLowerCase(Locale.ROOT);
+        if (lowerRaw.endsWith(".mfmod3")) {
+            ModInfo imported = importMod3(uri);
+            if (imported == null && lastImportError.isEmpty())
+                lastImportError = "MFMod3 rechazado: revisa el manifiesto, versión de Minefade, rutas, límites, referencias y hashes. Ejecuta tools/mfmod_project.py validate para ver el campo exacto.";
+            return imported;
+        }
+        if (lowerRaw.endsWith(".mfmod2")) {
+            ModInfo imported = importMod2(uri);
+            if (imported == null && lastImportError.isEmpty())
+                lastImportError = "MFMod2 rechazado: comprueba el manifiesto, la versión del motor y el SHA-256.";
+            return imported;
+        }
         String safe = raw.replaceAll("[^a-zA-Z0-9._-]", "_");
         String lowerName = safe.toLowerCase(Locale.ROOT);
         if (!lowerName.endsWith(".mfmod")) safe += ".mfmod";
@@ -484,7 +504,9 @@ public final class ModManager {
             Os.rename(checkRoot.getAbsolutePath(), destination.getAbsolutePath());
             temporaryRoot = null;
             return read(new File(new File(destination, "data"), "gameplay.mfmod"));
-        } catch (Exception ignored) {
+        } catch (Exception error) {
+            lastImportError = "MFMod3: " + (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage());
+            recordDiagnostic("Error de importación: " + lastImportError);
             return null;
         } finally {
             if (temporaryRoot != null) deleteTree(temporaryRoot);
