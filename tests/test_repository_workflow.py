@@ -37,12 +37,12 @@ def test_release_uses_persistent_signing_key_and_tags_build_production():
 
 
 def test_android_version_and_release_documentation_match():
-    assert "versionCode = 38" in GRADLE
-    assert 'versionName = "1.0.0"' in GRADLE
-    assert "versionCode = 38" in BUILD_DOC
-    assert "versionName = 1.0.0" in BUILD_DOC
-    assert "versionCode 38" in WORKFLOW
-    assert "versionName 1.0.0" in WORKFLOW
+    assert "versionCode = 39" in GRADLE
+    assert 'versionName = "1.0.1"' in GRADLE
+    assert "versionCode = 39" in BUILD_DOC
+    assert "versionName = 1.0.1" in BUILD_DOC
+    assert "versionCode 39" in WORKFLOW
+    assert "versionName 1.0.1" in WORKFLOW
 
 
 if __name__ == "__main__":
