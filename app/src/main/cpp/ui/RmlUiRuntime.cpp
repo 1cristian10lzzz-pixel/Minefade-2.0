@@ -172,7 +172,7 @@ button:active { background: #47789b; }
 #move-left { left: 2dp; top: 45dp; }
 #move-right { right: 2dp; top: 45dp; }
 #jump { position: absolute; z-index: 7; right: 22dp; bottom: 60dp; width: 56dp; height: 56dp; padding: 2dp; text-align: center; border-radius: 18dp; background: #2f6479f2; border: 2dp #d9e9a4ee; color: #ffffff; font-size: 20dp; }
-#attack { position: absolute; z-index: 7; right: 24dp; bottom: 126dp; width: 50dp; height: 50dp; padding: 1dp; text-align: center; border-radius: 16dp; background: #7d3d36ee; border: 2dp #f0c1a1cc; color: #fff7f0; font-size: 17dp; }
+
 #movement-pad #crouch { position: absolute; z-index: 8; left: 45dp; top: 45dp; right: auto; bottom: auto; width: 42dp; height: 42dp; padding: 0dp; text-align: center; border-radius: 11dp; background: #20394cf0; border: 1dp #c3d8e8aa; color: #f5fbff; font-size: 15dp; pointer-events: auto; }
 #inventory-panel { z-index: 9; left: 50%; top: 50%; width: 94%; height: 88%; margin-left: -47%; margin-top: -44%; padding: 7dp; background: #20344aef; border: 2dp #a9c1d4aa; border-radius: 13dp; overflow: hidden; }
 .inventory-layout { width: 100%; height: 100%; display: flex; flex-direction: row; gap: 8dp; }
@@ -454,6 +454,39 @@ button:active { background: #a77b48; }
 #world-map-grid { width: 180dp; height: 180dp; display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 1dp; overflow: hidden; background: #c4b08e; border: 1dp #92744f; border-radius: 7dp; }
 #world-map-grid .map-tile { width: 22dp; height: 22dp; }
 #world-map-coords { color: #4b3827; font-size: 10dp; margin: 8dp 0dp; }
+
+/* Mobile inventory refresh: parchment-and-wood pixel panel, not a black overlay. */
+#inventory-panel, #crafting-panel {
+  background: #c9b18a;
+  border: 3dp #60442c;
+  border-radius: 3dp;
+  padding: 7dp;
+}
+.inventory-layout { flex-direction: column; gap: 5dp; }
+.inventory-left, .inventory-right {
+  width: 100%; height: auto; overflow: visible;
+  background: #e0cba5; border: 2dp #806044; border-radius: 2dp; padding: 5dp;
+}
+.inventory-left { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.inventory-heading { color: #49321f; border-bottom: 1dp #8b6b49; font-weight: bold; }
+.inventory-hint { color: #61472d; }
+.inventory-equipment { gap: 3dp; padding: 3dp; }
+.equipment-slot { background: #b99a6d; border: 2dp #765334; color: #382719; border-radius: 2dp; }
+.inventory-grid { width: 100%; gap: 2dp; justify-content: space-between; }
+.inventory-row {
+  width: 28dp; min-width: 28dp; height: 30dp; padding: 2dp;
+  background: #b99a6d; border: 2dp #765334; border-radius: 1dp;
+}
+.inventory-icon { width: 20dp; height: 20dp; }
+.inventory-row span { color: #382719; font-size: 6dp; }
+#crafting-panel { background: #c9b18a; }
+#crafting-panel .recipe-title, #crafting-panel .workbench-title { color: #49321f; font-weight: bold; }
+#crafting-panel button { background: #b99a6d; border: 2dp #765334; border-radius: 2dp; color: #382719; }
+#crafting-panel button:active { background: #e7d2a8; }
+#pause-panel { background: #c9b18a; border: 3dp #60442c; border-radius: 3dp; }
+#pause-panel button { background: #b99a6d; border: 2dp #765334; border-radius: 2dp; color: #382719; min-height: 42dp; }
+#quickbar .slot { background: #2c241bdc; border: 2dp #bfa77a; border-radius: 2dp; }
+#quickbar .slot img { width: 27dp; height: 27dp; image-rendering: pixelated; }
 </style>
 </head>
 <body>
@@ -477,11 +510,11 @@ button:active { background: #a77b48; }
 <div id="hint"></div>
 <div id="vitals"><div id="vitals-health" class="vital-bar"><span class="vital-symbol heart-on">♥</span><div class="vital-track"><div id="vitals-health-fill" class="vital-fill"></div></div></div><div id="vitals-hunger" class="vital-bar"><span class="vital-symbol food-on">◆</span><div class="vital-track"><div id="vitals-hunger-fill" class="vital-fill"></div></div></div><div class="vital-group" id="vitals-armor"></div><div id="vitals-level">NV 1</div><div id="vitals-xp"><div id="vitals-xp-fill"></div></div></div>
 <div id="quickbar">
-  <button class="slot" id="slot-0">1</button><button class="slot" id="slot-1">2</button><button class="slot" id="slot-2">3</button>
-  <button class="slot" id="slot-3">4</button><button class="slot" id="slot-4">5</button><button class="slot" id="slot-5">6</button>
-  <button class="slot" id="slot-6">7</button><button class="slot" id="slot-7">8</button><button class="slot" id="slot-8">9</button>
+  <button class="slot" id="slot-0"></button><button class="slot" id="slot-1"></button><button class="slot" id="slot-2"></button>
+  <button class="slot" id="slot-3"></button><button class="slot" id="slot-4"></button><button class="slot" id="slot-5"></button>
+  <button class="slot" id="slot-6"></button><button class="slot" id="slot-7"></button><button class="slot" id="slot-8"></button>
 </div>
-<button id="jump">↑</button><button id="attack">⚔</button>
+<button id="jump">↑</button>
 <div id="target"><div id="target-name"></div><div id="target-progress"><div id="target-progress-fill"></div></div></div>
 <div id="selected-item"></div>
 <div id="pickup"></div>
