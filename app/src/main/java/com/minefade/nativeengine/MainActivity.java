@@ -113,7 +113,9 @@ public final class MainActivity extends Activity {
             if (surfaceView == null || isFinishing()) return;
             try {
                 if (NativeBridge.nativeConsumeExitRequest()) {
-                    finish();
+                    // Save & Exit returns to the in-app world selector. Do not
+                    // finish the Activity: that would close Minefade completely.
+                    showHome();
                     return;
                 }
             } catch (LinkageError | RuntimeException error) {
