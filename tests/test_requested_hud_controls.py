@@ -44,3 +44,10 @@ def test_health_bar_uses_heart_red_and_inventory_has_pixel_edges():
     assert "#vitals-health-fill { background: #e34b55; }" in HUD
     assert "border-radius: 0dp" in HUD
     assert "crafting_table" in ENGINE
+
+
+def test_save_and_exit_returns_to_the_in_app_home_screen():
+    exit_branch = FALLBACK[FALLBACK.index("if (NativeBridge.nativeConsumeExitRequest())"):]
+    exit_branch = exit_branch[:exit_branch.index("} catch")]
+    assert "showHome();" in exit_branch
+    assert "finish();" not in exit_branch
