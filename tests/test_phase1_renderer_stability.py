@@ -181,3 +181,13 @@ def test_frame_loop_chunk_requests_do_not_invalidate_the_same_streaming_window()
     native_tests = (ROOT / "tests/WorldSmokeTests.cpp").read_text(encoding="utf-8")
     assert "pendingForWindow = asyncWorld.PendingChunkCount()" in native_tests
     assert "asyncWorld.PendingChunkCount() == pendingForWindow" in native_tests
+
+
+def test_async_chunk_mesh_rejects_stale_neighbour_halo_revisions():
+    header = (ROOT / "app/src/main/cpp/world/VoxelWorld.h").read_text(encoding="utf-8")
+    world = (ROOT / "app/src/main/cpp/world/VoxelWorld.cpp").read_text(encoding="utf-8")
+    assert "neighbourhoodRevisions" in header
+    assert "completedNeighbourhood" in world
+    assert "liveRevision != completed.neighbourhoodRevisions[neighbour]" in world
+    assert "snapshotStillCurrent" in world
+    assert "Any source or halo neighbour edit invalidates face visibility" in world
