@@ -1082,7 +1082,7 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
 <div id="selected-item"></div><div id="pickup"></div>
 <div id="inventory-panel" class="panel">
 <button id="inventory-close">Cerrar</button><div id="equipment-items"></div><div id="inventory-items"></div>
-<div id="inventory-catalog"></div><button id="crafting-open">Fabricar</button>
+<div id="inventory-catalog"></div>
 </div>
 <div id="crafting-panel" class="panel"><div id="crafting-recipes"></div><button id="crafting-close">Volver</button></div>
 <div id="pause-panel" class="panel"><div class="actions"><button id="resume">Continuar</button><button id="save-exit">Guardar y salir</button></div></div>
@@ -1133,7 +1133,6 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
     AttachAction("craft-wooden-sword", "craft-wooden-sword");
     AttachAction("jump", "jump");
     AttachAction("crouch", "crouch");
-    AttachAction("attack", "attack");
     AttachHoldAction("eat", "eat-hold-start", "eat-hold-end");
     AttachAction("eat", "eat");
     AttachAction("starter-chest-open", "starter-chest-open");
