@@ -21,6 +21,8 @@ constexpr float kEpsilon = 0.0001f;
 constexpr std::uint32_t kMaxSavedChunks = 4096u;
 // Keep chunk-to-world coordinate arithmetic safely inside signed 32-bit range.
 constexpr int kMaxSavedChunkCoordinate = 1000000;
+constexpr float kMaxSavedPlayerXZ = static_cast<float>(kMaxSavedChunkCoordinate * VoxelWorld::kChunkSize);
+constexpr float kMaxSavedPlayerY = 4096.0f;
 
 Vec3 Subtract(const Vec3& a, const Vec3& b) {
     return {a.x - b.x, a.y - b.y, a.z - b.z};
@@ -1921,11 +1923,9 @@ std::vector<UsedModBlockId> VoxelWorld::UsedModBlocks() const {
 
 bool VoxelWorld::Save(const std::string& filePath,const Vec3& playerPosition,
                       const std::array<std::uint32_t,36>& inventory) const {
-    constexpr float maxPlayerXZ = static_cast<float>(kMaxSavedChunkCoordinate * kChunkSize);
-    constexpr float maxPlayerY = 4096.0f;
     if(chunks_.size()>kMaxSavedChunks||!std::isfinite(playerPosition.x)||!std::isfinite(playerPosition.y)||!std::isfinite(playerPosition.z)||
-       std::abs(playerPosition.x)>maxPlayerXZ||std::abs(playerPosition.z)>maxPlayerXZ||
-       playerPosition.y < -maxPlayerY||playerPosition.y > maxPlayerY)return false;
+       std::abs(playerPosition.x)>kMaxSavedPlayerXZ||std::abs(playerPosition.z)>kMaxSavedPlayerXZ||
+       playerPosition.y < -kMaxSavedPlayerY||playerPosition.y > kMaxSavedPlayerY)return false;
     for (const auto& entry : chunks_) {
         if (entry.first.first < -kMaxSavedChunkCoordinate ||
             entry.first.first > kMaxSavedChunkCoordinate ||
@@ -2020,8 +2020,8 @@ bool VoxelWorld::Load(const std::string& filePath,Vec3& playerPosition,
     file.read(reinterpret_cast<char*>(&count),sizeof(count));
     if(!file||count>kMaxSavedChunks||loadedGenerationVersion==0u||loadedGenerationVersion>kCurrentGenerationVersion||
        !std::isfinite(loadedPlayer.x)||!std::isfinite(loadedPlayer.y)||!std::isfinite(loadedPlayer.z)||
-       std::abs(loadedPlayer.x)>maxPlayerXZ||std::abs(loadedPlayer.z)>maxPlayerXZ||
-       loadedPlayer.y < -maxPlayerY||loadedPlayer.y > maxPlayerY)return false;
+       std::abs(loadedPlayer.x)>kMaxSavedPlayerXZ||std::abs(loadedPlayer.z)>kMaxSavedPlayerXZ||
+       loadedPlayer.y < -kMaxSavedPlayerY||loadedPlayer.y > kMaxSavedPlayerY)return false;
     std::map<std::pair<int,int>,Chunk> loadedChunks;
     for(std::uint32_t i=0;i<count;++i) {
         Chunk chunk;file.read(reinterpret_cast<char*>(&chunk.x),sizeof(chunk.x));file.read(reinterpret_cast<char*>(&chunk.z),sizeof(chunk.z));if(!file)return false;
