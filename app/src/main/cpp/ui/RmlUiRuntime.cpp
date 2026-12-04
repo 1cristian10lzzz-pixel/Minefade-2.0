@@ -597,7 +597,7 @@ button:active { background: #a77b48; }
       <div class="inventory-equipment" id="equipment-items"></div>
       <div class="inventory-heading">ACCIONES</div>
       <div class="inventory-actions"><button id="eat">Comer</button></div>
-      <div class="inventory-actions"><button id="crafting-open">Fabricar</button><button id="inventory-close">Cerrar</button></div>
+      <div class="inventory-actions"><button id="inventory-close">Cerrar</button></div>
     </div>
     <div class="inventory-right" id="inventory-right">
       <div class="inventory-heading">INVENTARIO · 36 ESPACIOS</div>
@@ -630,7 +630,7 @@ button:active { background: #a77b48; }
     <button id="craft-filter-mods">Mods</button>
   </div>
   <div id="crafting-recipes"></div>
-  <div class="inventory-actions"><button id="crafting-close">Volver al inventario</button></div>
+  <div class="inventory-actions"><button id="crafting-close">Cerrar fabricación</button></div>
 </div>
 <div id="pause-panel" class="panel">
   <div class="pause-dim"></div>
@@ -1054,9 +1054,9 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
 <div id="selected-item"></div><div id="pickup"></div>
 <div id="inventory-panel" class="panel">
 <button id="inventory-close">Cerrar</button><div id="equipment-items"></div><div id="inventory-items"></div>
-<div id="inventory-catalog"></div><button id="crafting-open">Fabricar</button>
+<div id="inventory-catalog"></div>
 </div>
-<div id="crafting-panel" class="panel"><div id="crafting-recipes"></div><button id="crafting-close">Volver</button></div>
+<div id="crafting-panel" class="panel"><div id="crafting-recipes"></div><button id="crafting-close">Cerrar fabricación</button></div>
 <div id="pause-panel" class="panel"><div class="actions"><button id="resume">Continuar</button><button id="save-exit">Guardar y salir</button></div></div>
 <div id="starter-chest-panel" class="panel"><div class="container-title">COFRE · 27 ESPACIOS</div>
 <div id="starter-chest-items" class="container-grid"></div>
@@ -1094,7 +1094,6 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
     AttachAction("inventory-close", "inventory-close");
     AttachAction("inventory-split", "inventory-split");
     AttachAction("inventory-drop", "inventory-drop");
-    AttachAction("crafting-open", "crafting-open");
     AttachAction("crafting-close", "crafting-close");
     AttachAction("craft-planks", "craft-planks");
     AttachAction("craft-sticks", "craft-sticks");
