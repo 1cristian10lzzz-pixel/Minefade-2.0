@@ -7,6 +7,8 @@
 - Ejecución CI: 782 (4 dic 2026)
 - Artefacto: Minefade-1.0.0-APK-782
 - APK CI: debug, ABI arm64-v8a + armeabi-v7a
+- APK extraído: 23.879.349 bytes (23,88 MB decimales / 22,77 MiB)
+- SHA-256 del APK: 592504226536f6dbdcba5be2213eea572408b4949b5020118b234231c84e97ee
 - Verificación apksigner y generación de checksum: correctas en CI.
 - Compilación ARM64/ARMv7: correcta.
 - Pruebas Python, Rust y C++: correctas.
