@@ -2341,7 +2341,48 @@ void Engine::Touch(int action, int pointerId, float x, float y) {
             const bool lookedAtBlock = world_.GetRayTargetBlock(ViewPosition(),ViewDirection(),6.0f,
                                                                   &lookedBlock,&lookedType);
             const BlockDefinition* lookedDefinition = lookedAtBlock ? GetBlockDefinition(lookedType) : nullptr;
-            if (lookedDefinition != nullptr && std::string_view(lookedDefinition->key) == "crafting_table") {
+            bool hitEntity = false;
+            if (gameMode_ != 1) {
+                float damage = 2.0f;
+                const BlockDefinition* held = GetBlockDefinition(
+                    static_cast<BlockId>(inventory_.SelectedItemId()));
+                if (held != nullptr) {
+                    const std::string_view key(held->key);
+                    if (key.find("_sword") != std::string_view::npos) damage = 6.0f;
+                    else if (key.find("_axe") != std::string_view::npos) damage = 4.0f;
+                    else if (key.find("_pickaxe") != std::string_view::npos) damage = 3.0f;
+                    if (held->attackDamage > 0.0f)
+                        damage = std::clamp(held->attackDamage, 0.0f, 100.0f);
+                }
+                bool defeated = false;
+                int defeatedKind = -1;
+                Vec3 defeatedPosition{};
+                if (entities_.DamageNearest(player_.CameraPosition(), player_.Forward(),
+                                            3.25f, damage, &defeated, &defeatedKind,
+                                            &defeatedPosition)) {
+                    hitEntity = true;
+                    firstPersonActionStarted_ = ElapsedSeconds();
+                    firstPersonActionKind_ = 1; // Tap-to-attack: only on a confirmed hit.
+                    if (inventory_.DamageSelectedItem(1u)) RefreshInventoryUi();
+                    if (defeated) {
+                        if (gameMode_ != 1) AddProgressionXp(20u);
+                        const char* loot = defeatedKind == 5 ? "minefade_iron_ingot" : "minefade_stick";
+                        if (const BlockDefinition* drop = FindBlockDefinition(loot))
+                            droppedItems_.Spawn(defeatedPosition, static_cast<std::uint16_t>(drop->id), 1u);
+                        ui_.SetChatMessage(defeatedKind == 5
+                            ? "Has derrotado a un esqueleto."
+                            : "Has derrotado a un zombi.");
+                    } else {
+                        ui_.SetChatMessage("Impacto · daño " + std::to_string(static_cast<int>(damage)));
+                    }
+                    RebuildEntityMesh();
+                    UploadEntityMesh();
+                }
+            }
+            if (hitEntity) {
+                // A successful hit consumes the tap; do not place or mine a block.
+            } else if (lookedDefinition != nullptr &&
+                       std::string_view(lookedDefinition->key) == "crafting_table") {
                 HandleUiAction("crafting-open");
             } else {
             const std::uint16_t selected = inventory_.SelectedItemId();
