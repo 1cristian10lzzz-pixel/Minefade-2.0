@@ -489,6 +489,30 @@ mod tests {
         assert!(verify_installed_package(&root).unwrap_err().contains("SHA-256"));
         let _ = std::fs::remove_dir_all(&root);
     }
+
+    #[cfg(unix)]
+    #[test]
+    fn installed_package_verifier_rejects_symlinked_enabled_marker() {
+        use std::os::unix::fs::symlink;
+        use std::time::{SystemTime, UNIX_EPOCH};
+        let root = std::env::temp_dir().join(format!(
+            "minefade-mfmod-symlink-{}-{}",
+            std::process::id(),
+            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        std::fs::create_dir_all(root.join("data")).unwrap();
+        let payload = b"[]";
+        std::fs::write(root.join("data/items.json"), payload).unwrap();
+        let hash = format!("{:x}", Sha256::digest(payload));
+        let manifest = format!(
+            r#"{{"format":"MFMod","format_version":1,"id":"symlink_test","name":"Symlink Test","version":"1.0.0","engine":{{"min":"1.0.0","max":"1.9.99"}},"api":{{"min":1,"max":1}},"scope":"world","capabilities":["items"],"files":{{"data/items.json":{{"size":2,"sha256":"{}"}}}}}}"#,
+            hash
+        );
+        std::fs::write(root.join("manifest.json"), manifest).unwrap();
+        symlink("data/items.json", root.join(".enabled")).unwrap();
+        assert!(verify_installed_package(&root).unwrap_err().contains("marcador .enabled"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
 
 
