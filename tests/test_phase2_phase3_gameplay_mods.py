@@ -59,8 +59,8 @@ def test_melee_combat_is_forward_limited_and_targets_hostiles_only():
     assert "target.health = std::max(0.0f, target.health - damage);" in PLAYER
     assert "bool DamageNearest(" in PLAYER_H
     assert 'action == "attack"' in ENGINE
-    assert 'AttachAction("attack", "attack")' in RML
-    assert 'id="attack"' in RML
+    assert 'id="attack"' not in RML
+    assert "TryAttackTarget(false)" in ENGINE
 
 
 def test_mfmod2_is_a_bounded_data_only_container():

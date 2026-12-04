@@ -325,7 +325,7 @@ button:active { background: #765332; }
   width: 58dp; height: 8dp; background: #171412cc;
   border: 1dp #b69a75aa; border-radius: 3dp;
 }
-#vitals-health-fill { background: #e9a83e; }
+#vitals-health-fill { background: #e34b55; }
 #vitals-hunger-fill { background: #c98536; }
 #vitals-armor { display: flex; flex-direction: row; justify-content: center; gap: 2dp; }
 #vitals-level { width: 72dp; min-width: 72dp; color: #ffd18a; text-align: center; }
@@ -430,6 +430,25 @@ button:active { background: #a77b48; }
 #movement-pad #crouch { background: #795a39; border-color: #d6b27e; color: #fff4e3; }
 
 
+
+/* Pixel-art inventory and crafting panels: crisp corners and clear slot states. */
+#inventory-panel, #crafting-panel {
+  background: #d8c29d; border: 3dp #6f5032; border-radius: 0dp;
+  padding: 8dp; box-shadow: none;
+}
+.inventory-left, .inventory-right {
+  background: #b99a70; border: 2dp #765638; border-radius: 0dp;
+}
+.inventory-row, .equipment-slot {
+  background: #dfc69d; border: 2dp #80603c; border-radius: 0dp;
+  color: #382719;
+}
+.inventory-row.inventory-cursor { background: #f6d58f; border: 2dp #9d5c20; }
+#crafting-panel button {
+  background: #795a39; border: 2dp #c9a36f; border-radius: 0dp; color: #fff4e3;
+}
+#quickbar .slot { border-radius: 0dp; }
+#quickbar .slot-count { font-weight: bold; }
 
 /* Expanded map: same live terrain sample as the minimap, with readable tile scale. */
 #world-map-panel {
@@ -562,11 +581,11 @@ button:active { background: #a77b48; }
 <div id="hint"></div>
 <div id="vitals"><div id="vitals-health" class="vital-bar"><span class="vital-symbol heart-on">♥</span><div class="vital-track"><div id="vitals-health-fill" class="vital-fill"></div></div></div><div id="vitals-hunger" class="vital-bar"><span class="vital-symbol food-on">◆</span><div class="vital-track"><div id="vitals-hunger-fill" class="vital-fill"></div></div></div><div class="vital-group" id="vitals-armor"></div><div id="vitals-level">NV 1</div><div id="vitals-xp"><div id="vitals-xp-fill"></div></div></div>
 <div id="quickbar">
-  <button class="slot" id="slot-0">1</button><button class="slot" id="slot-1">2</button><button class="slot" id="slot-2">3</button>
-  <button class="slot" id="slot-3">4</button><button class="slot" id="slot-4">5</button><button class="slot" id="slot-5">6</button>
-  <button class="slot" id="slot-6">7</button><button class="slot" id="slot-7">8</button><button class="slot" id="slot-8">9</button>
+  <button class="slot" id="slot-0"></button><button class="slot" id="slot-1"></button><button class="slot" id="slot-2"></button>
+  <button class="slot" id="slot-3"></button><button class="slot" id="slot-4"></button><button class="slot" id="slot-5"></button>
+  <button class="slot" id="slot-6"></button><button class="slot" id="slot-7"></button><button class="slot" id="slot-8"></button>
 </div>
-<button id="jump">↑</button><button id="attack">⚔</button>
+<button id="jump">↑</button>
 <div id="target"><div id="target-name"></div><div id="target-progress"><div id="target-progress-fill"></div></div></div>
 <div id="selected-item"></div>
 <div id="pickup"></div>
@@ -578,7 +597,7 @@ button:active { background: #a77b48; }
       <div class="inventory-equipment" id="equipment-items"></div>
       <div class="inventory-heading">ACCIONES</div>
       <div class="inventory-actions"><button id="eat">Comer</button></div>
-      <div class="inventory-actions"><button id="crafting-open">Fabricar</button><button id="inventory-close">Cerrar</button></div>
+      <div class="inventory-actions"><button id="inventory-close">Cerrar</button></div>
     </div>
     <div class="inventory-right" id="inventory-right">
       <div class="inventory-heading">INVENTARIO · 36 ESPACIOS</div>
@@ -611,7 +630,7 @@ button:active { background: #a77b48; }
     <button id="craft-filter-mods">Mods</button>
   </div>
   <div id="crafting-recipes"></div>
-  <div class="inventory-actions"><button id="crafting-close">Volver al inventario</button></div>
+  <div class="inventory-actions"><button id="crafting-close">Cerrar fabricación</button></div>
 </div>
 <div id="pause-panel" class="panel">
   <div class="pause-dim"></div>
@@ -1026,18 +1045,18 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
 <div id="vitals"><div id="vitals-health" class="vital-bar"><span class="heart-on">♥</span><div class="vital-track"><div id="vitals-health-fill" class="vital-fill"></div></div></div><div id="vitals-hunger" class="vital-bar"><span class="food-on">◆</span><div class="vital-track"><div id="vitals-hunger-fill" class="vital-fill"></div></div></div><div id="vitals-armor" class="vital-group"></div><div id="vitals-level">NV 1</div><div id="vitals-xp"><div id="vitals-xp-fill"></div></div></div>
 <div id="movement-pad"><div id="move-up" class="pad-arrow">↑</div><div id="move-down" class="pad-arrow">↓</div><div id="move-left" class="pad-arrow">←</div><div id="move-right" class="pad-arrow">→</div><button id="crouch">▣</button></div>
 <div id="quickbar">
-<button class="slot" id="slot-0">1</button><button class="slot" id="slot-1">2</button><button class="slot" id="slot-2">3</button>
-<button class="slot" id="slot-3">4</button><button class="slot" id="slot-4">5</button><button class="slot" id="slot-5">6</button>
-<button class="slot" id="slot-6">7</button><button class="slot" id="slot-7">8</button><button class="slot" id="slot-8">9</button>
+<button class="slot" id="slot-0"></button><button class="slot" id="slot-1"></button><button class="slot" id="slot-2"></button>
+<button class="slot" id="slot-3"></button><button class="slot" id="slot-4"></button><button class="slot" id="slot-5"></button>
+<button class="slot" id="slot-6"></button><button class="slot" id="slot-7"></button><button class="slot" id="slot-8"></button>
 </div>
-<button id="jump">↑</button><button id="attack">⚔</button>
+<button id="jump">↑</button>
 <div id="target"><div id="target-name"></div><div id="target-progress"><div id="target-progress-fill"></div></div></div>
 <div id="selected-item"></div><div id="pickup"></div>
 <div id="inventory-panel" class="panel">
 <button id="inventory-close">Cerrar</button><div id="equipment-items"></div><div id="inventory-items"></div>
-<div id="inventory-catalog"></div><button id="crafting-open">Fabricar</button>
+<div id="inventory-catalog"></div>
 </div>
-<div id="crafting-panel" class="panel"><div id="crafting-recipes"></div><button id="crafting-close">Volver</button></div>
+<div id="crafting-panel" class="panel"><div id="crafting-recipes"></div><button id="crafting-close">Cerrar fabricación</button></div>
 <div id="pause-panel" class="panel"><div class="actions"><button id="resume">Continuar</button><button id="save-exit">Guardar y salir</button></div></div>
 <div id="starter-chest-panel" class="panel"><div class="container-title">COFRE · 27 ESPACIOS</div>
 <div id="starter-chest-items" class="container-grid"></div>
@@ -1075,7 +1094,6 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
     AttachAction("inventory-close", "inventory-close");
     AttachAction("inventory-split", "inventory-split");
     AttachAction("inventory-drop", "inventory-drop");
-    AttachAction("crafting-open", "crafting-open");
     AttachAction("crafting-close", "crafting-close");
     AttachAction("craft-planks", "craft-planks");
     AttachAction("craft-sticks", "craft-sticks");

@@ -2336,6 +2336,8 @@ void Engine::Touch(int action, int pointerId, float x, float y) {
     } else if (action == kUp || action == kCancel) {
         if (action == kUp && !state.moved &&
             ElapsedSeconds() - state.startedAt < 0.22) {
+            const bool tappedEntity = gameMode_ != 1 && TryAttackTarget(false);
+            if (!tappedEntity) {
             Vec3 lookedBlock{};
             BlockId lookedType = BlockId::Air;
             const bool lookedAtBlock = world_.GetRayTargetBlock(ViewPosition(),ViewDirection(),6.0f,
@@ -2384,6 +2386,7 @@ void Engine::Touch(int action, int pointerId, float x, float y) {
                 UploadTransparentWorldMesh();
             }
             }
+            }
         }
         if (miningPointerId_ == pointerId) {
             miningPointerId_ = -1;
@@ -2408,6 +2411,46 @@ void Engine::CyclePerspective() {
     ui_.SetPerspectiveEnabled(thirdPerson_);
     RebuildEntityMesh();
     UploadEntityMesh();
+}
+
+bool Engine::TryAttackTarget(bool showMiss) {
+    if (gameMode_ == 1) return false;
+    float damage = 2.0f;
+    const BlockDefinition* held = GetBlockDefinition(
+        static_cast<BlockId>(inventory_.SelectedItemId()));
+    if (held != nullptr) {
+        const std::string_view key(held->key);
+        if (key.find("_sword") != std::string_view::npos) damage = 6.0f;
+        else if (key.find("_axe") != std::string_view::npos) damage = 4.0f;
+        else if (key.find("_pickaxe") != std::string_view::npos) damage = 3.0f;
+        if (held->attackDamage > 0.0f)
+            damage = std::clamp(held->attackDamage, 0.0f, 100.0f);
+    }
+    bool defeated = false;
+    int defeatedKind = -1;
+    Vec3 defeatedPosition{};
+    if (!entities_.DamageNearest(player_.CameraPosition(), player_.Forward(),
+                                 3.25f, damage, &defeated, &defeatedKind, &defeatedPosition)) {
+        if (showMiss) ui_.SetChatMessage("No hay ninguna entidad hostil frente a ti.");
+        return false;
+    }
+    firstPersonActionStarted_ = ElapsedSeconds();
+    firstPersonActionKind_ = 1;
+    if (inventory_.DamageSelectedItem(1u)) RefreshInventoryUi();
+    if (defeated) {
+        AddProgressionXp(20u);
+        const char* loot = defeatedKind == 5 ? "minefade_iron_ingot" : "minefade_stick";
+        if (const BlockDefinition* drop = FindBlockDefinition(loot))
+            droppedItems_.Spawn(defeatedPosition, static_cast<std::uint16_t>(drop->id), 1u);
+        ui_.SetChatMessage(defeatedKind == 5
+            ? "Has derrotado a un esqueleto."
+            : "Has derrotado a un zombi.");
+    } else {
+        ui_.SetChatMessage("Impacto · daño " + std::to_string(static_cast<int>(damage)));
+    }
+    RebuildEntityMesh();
+    UploadEntityMesh();
+    return true;
 }
 
 bool Engine::TryEatSelectedFood() {
@@ -2524,53 +2567,14 @@ void Engine::HandleUiAction(const std::string& action) {
         craftingVisible_ = false;
         inventoryCursorSlot_ = -1;
         ui_.SetPanelVisible("crafting-panel", false);
-        inventoryVisible_ = true;
-        paused_ = true;
-        RefreshInventoryUi();
-        ui_.SetPanelVisible("inventory-panel", true);
+        inventoryVisible_ = false;
+        paused_ = pauseVisible_;
     } else if (action == "eat") {
         if (ignoreEatClick_) ignoreEatClick_ = false;
         else TryEatSelectedFood();
     } else if (action == "attack") {
-        if (gameMode_ == 1) {
-            ui_.SetChatMessage("El combate no está disponible en este modo.");
-        } else {
-            float damage = 2.0f;
-            const BlockDefinition* held = GetBlockDefinition(
-                static_cast<BlockId>(inventory_.SelectedItemId()));
-            if (held != nullptr) {
-                const std::string_view key(held->key);
-                if (key.find("_sword") != std::string_view::npos) damage = 6.0f;
-                else if (key.find("_axe") != std::string_view::npos) damage = 4.0f;
-                else if (key.find("_pickaxe") != std::string_view::npos) damage = 3.0f;
-                if (held->attackDamage > 0.0f)
-                    damage = std::clamp(held->attackDamage, 0.0f, 100.0f);
-            }
-            bool defeated = false;
-            int defeatedKind = -1;
-            Vec3 defeatedPosition{};
-            if (entities_.DamageNearest(player_.CameraPosition(), player_.Forward(),
-                                        3.25f, damage, &defeated, &defeatedKind, &defeatedPosition)) {
-                firstPersonActionStarted_ = ElapsedSeconds();
-                firstPersonActionKind_ = 1; // ATTACK: an enemy was actually hit.
-                if (inventory_.DamageSelectedItem(1u)) RefreshInventoryUi();
-                if (defeated) {
-                    if (gameMode_ != 1) AddProgressionXp(20u);
-                    const char* loot = defeatedKind == 5 ? "minefade_iron_ingot" : "minefade_stick";
-                    if (const BlockDefinition* drop = FindBlockDefinition(loot))
-                        droppedItems_.Spawn(defeatedPosition, static_cast<std::uint16_t>(drop->id), 1u);
-                    ui_.SetChatMessage(defeatedKind == 5
-                        ? "Has derrotado a un esqueleto."
-                        : "Has derrotado a un zombi.");
-                } else {
-                    ui_.SetChatMessage("Impacto · daño " + std::to_string(static_cast<int>(damage)));
-                }
-                RebuildEntityMesh();
-                UploadEntityMesh();
-            } else {
-                ui_.SetChatMessage("No hay ningún enemigo frente a ti.");
-            }
-        }
+        if (gameMode_ == 1) ui_.SetChatMessage("El combate no está disponible en este modo.");
+        else TryAttackTarget(true);
     } else if (action == "craft-planks") {
         CraftRecipe("planks");
     } else if (action == "craft-sticks") {

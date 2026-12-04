@@ -75,7 +75,8 @@ def test_fallback_controls_route_multiple_pointers_through_one_parent_dispatcher
     for direction, action in (("up", 6), ("down", 7), ("left", 8), ("right", 9)):
         assert f"{direction}.setTag({action})" in ACTIVITY
     assert "crouch.setTag(1)" in ACTIVITY
-    assert "jump.setTag(0)" in ACTIVITY and "attack.setTag(10)" in ACTIVITY
+    assert "jump.setTag(0)" in ACTIVITY
+    assert "attack.setTag(10)" not in ACTIVITY
     assert "setFallbackChildrenPassive(overlay)" in ACTIVITY
     assert "if (view.getParent() != null)" in ACTIVITY
 

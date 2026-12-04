@@ -52,7 +52,6 @@ public final class MainActivity extends Activity {
     private final java.util.HashMap<Integer, FallbackPointerState> fallbackPointers = new java.util.HashMap<>();
     private View fallbackCrouchView;
     private View fallbackJumpView;
-    private View fallbackAttackView;
     private View fallbackInventoryView;
     private View fallbackPerspectiveView;
     private View fallbackPauseView;
@@ -114,7 +113,9 @@ public final class MainActivity extends Activity {
             if (surfaceView == null || isFinishing()) return;
             try {
                 if (NativeBridge.nativeConsumeExitRequest()) {
-                    finish();
+                    // Save & Exit returns to the in-app world selector. Do not
+                    // finish the Activity: that would close Minefade completely.
+                    showHome();
                     return;
                 }
             } catch (LinkageError | RuntimeException error) {
@@ -509,18 +510,6 @@ public final class MainActivity extends Activity {
         jumpParams.bottomMargin = dp(62);
         overlay.addView(jump, jumpParams);
 
-        TextView attack = statusButton("⚔", false);
-        attack.setTextSize(17);
-        attack.setTag(10);
-        attack.setClickable(false);
-        attack.setContentDescription("Atacar");
-        fallbackAttackView = attack;
-        FrameLayout.LayoutParams attackParams = new FrameLayout.LayoutParams(dp(48), dp(48),
-                Gravity.BOTTOM | (leftHanded ? Gravity.LEFT : Gravity.RIGHT));
-        if (leftHanded) attackParams.leftMargin = dp(82); else attackParams.rightMargin = dp(82);
-        attackParams.bottomMargin = dp(126);
-        overlay.addView(attack, attackParams);
-
         LinearLayout quickbar = new LinearLayout(this);
         quickbar.setOrientation(LinearLayout.HORIZONTAL);
         quickbar.setGravity(Gravity.CENTER);
@@ -537,7 +526,7 @@ public final class MainActivity extends Activity {
         final int slotWidthDp = Math.max(12, Math.min(36,
                 (screenWidthDp - 96 - 8 * 3 - 8) / 9));
         for (int i = 0; i < 9; ++i) {
-            TextView item = statusButton(Integer.toString(i + 1), false);
+            TextView item = statusButton("", false);
             item.setTextSize(7);
             item.setGravity(Gravity.CENTER);
             item.setMaxLines(2);
@@ -850,11 +839,10 @@ public final class MainActivity extends Activity {
                 drawable.setBounds(0, 0, iconSize, iconSize);
                 slot.setCompoundDrawables(null, drawable, null, null);
                 slot.setCompoundDrawablePadding(0);
-                slot.setText((i + 1) + "\n" + (("0".equals(amount) || "1".equals(amount)) ? "" : amount));
+                slot.setText(("0".equals(amount) || "1".equals(amount)) ? "" : amount);
             } else {
                 slot.setCompoundDrawables(null, null, null, null);
-                slot.setText((i + 1) + "\n" + ("0".equals(amount) ? "—" : fallbackItemGlyph(label))
-                        + "\n" + ("0".equals(amount) ? "" : amount));
+                slot.setText("0".equals(amount) ? "" : fallbackItemGlyph(label) + "\n" + amount);
             }
             slot.setContentDescription("Espacio " + (i + 1) + ": " +
                     ("0".equals(amount) ? "vacío" : label + ", " + amount));
@@ -882,10 +870,6 @@ public final class MainActivity extends Activity {
         scroll.setFillViewport(false);
         scroll.addView(grid, new ScrollView.LayoutParams(-1, -2));
         panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
-        Button craft = new Button(this);
-        craft.setText("FABRICACIÓN");
-        craft.setAllCaps(false);
-        panel.addView(craft, new LinearLayout.LayoutParams(-1, dp(42)));
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Inventario")
                 .setView(panel)
@@ -893,10 +877,6 @@ public final class MainActivity extends Activity {
                 .create();
         dialog.setOnDismissListener(shown -> {
             if (surfaceView != null && engineReady) surfaceView.dispatchFallbackAction(4, true);
-        });
-        craft.setOnClickListener(v -> {
-            dialog.dismiss();
-            showFallbackCraftingDialog();
         });
         dialog.show();
         surfaceView.dispatchFallbackAction(3, true);
