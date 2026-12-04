@@ -65,7 +65,26 @@ struct FileRecord { size: u64, sha256: String }
 /// Revalidates an installed MFMod v1 directory before the native runtime
 /// consumes it. The only unindexed runtime metadata permitted is .enabled.
 pub fn verify_installed_package(root: &std::path::Path) -> Result<(), String> {
+    let root_metadata = std::fs::symlink_metadata(root)
+        .map_err(|_| "No se pudo inspeccionar la carpeta del mod instalado.".to_string())?;
+    if !root_metadata.is_dir() || root_metadata.file_type().is_symlink() {
+        return Err("La raíz del mod instalado no es un directorio seguro.".into());
+    }
     let manifest_path = root.join("manifest.json");
+    let manifest_metadata = std::fs::symlink_metadata(&manifest_path)
+        .map_err(|_| "No se pudo inspeccionar manifest.json instalado.".to_string())?;
+    if !manifest_metadata.is_file() || manifest_metadata.file_type().is_symlink()
+        || manifest_metadata.len() == 0 || manifest_metadata.len() > MAX_MANIFEST {
+        return Err("manifest.json instalado no es un archivo regular válido.".into());
+    }
+    let enabled_path = root.join(".enabled");
+    match std::fs::symlink_metadata(&enabled_path) {
+        Ok(metadata) if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() > 16 =>
+            return Err("El marcador .enabled no es un archivo regular válido.".into()),
+        Ok(_) => {},
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {},
+        Err(_) => return Err("No se pudo inspeccionar el marcador .enabled.".into()),
+    }
     let manifest_bytes = std::fs::read(&manifest_path)
         .map_err(|_| "No se pudo leer manifest.json instalado.".to_string())?;
     if manifest_bytes.is_empty() || manifest_bytes.len() as u64 > MAX_MANIFEST {
