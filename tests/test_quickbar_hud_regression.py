@@ -9,7 +9,11 @@ def test_quickbar_has_no_visible_slot_numbers():
     for slot in range(9):
         assert f'id="slot-{slot}"' in quickbar
         assert f'id="slot-{slot}">{slot + 1}</button>' not in quickbar
-    assert 'class="slot-count"' in source
+
+    # Quantity is injected dynamically by the inventory renderer; verify its
+    # styling hook and the native slot update path rather than static markup.
+    assert ".slot .slot-count" in source
+    assert 'element->SetInnerRML(label)' in source
 
 
 def test_hud_keeps_fps_and_minimap_elements():
