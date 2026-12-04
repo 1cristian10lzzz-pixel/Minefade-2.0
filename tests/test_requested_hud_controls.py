@@ -25,7 +25,7 @@ def test_fps_and_minimap_are_present_in_the_live_hud():
 
 def test_inventory_does_not_offer_crafting_without_a_workbench():
     assert 'id="crafting-open"' not in HUD
-    assert 'id="crafting_table"' in ENGINE
+    assert 'std::string_view(lookedDefinition->key) == "crafting_table"' in ENGINE
     assert 'HandleUiAction("crafting-open")' in ENGINE
     close = ENGINE[ENGINE.index('action == "crafting-close"'):]
     close = close[:close.index('} else if (action == "eat")')]
