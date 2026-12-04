@@ -868,10 +868,6 @@ public final class MainActivity extends Activity {
         scroll.setFillViewport(false);
         scroll.addView(grid, new ScrollView.LayoutParams(-1, -2));
         panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
-        Button craft = new Button(this);
-        craft.setText("FABRICACIÓN");
-        craft.setAllCaps(false);
-        panel.addView(craft, new LinearLayout.LayoutParams(-1, dp(42)));
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Inventario")
                 .setView(panel)
@@ -879,10 +875,6 @@ public final class MainActivity extends Activity {
                 .create();
         dialog.setOnDismissListener(shown -> {
             if (surfaceView != null && engineReady) surfaceView.dispatchFallbackAction(4, true);
-        });
-        craft.setOnClickListener(v -> {
-            dialog.dismiss();
-            showFallbackCraftingDialog();
         });
         dialog.show();
         surfaceView.dispatchFallbackAction(3, true);
