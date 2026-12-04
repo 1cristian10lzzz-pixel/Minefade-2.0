@@ -442,6 +442,35 @@ int main() {
     seamWorld.BuildMesh(seamMesh, 8, 8, 1, nullptr, &seamRanges);
     assert(hasVerticalFaceAt(seamMesh, 16.0f, 80.0f, 81.0f, 1.0f));
 
+    // Repeat the seam visibility test on the Z axis. This catches face winding
+    // and halo-index mistakes that an X-only test cannot detect.
+    const auto hasDepthFaceAt = [](const std::vector<WorldVertex>& vertices,
+                                   float z, float minY, float maxY, float normalZ) {
+        for (std::size_t i = 0; i + 2u < vertices.size(); i += 3u) {
+            const WorldVertex& a = vertices[i];
+            const WorldVertex& b = vertices[i + 1u];
+            const WorldVertex& d = vertices[i + 2u];
+            if (std::abs(a.z - z) < 0.001f && std::abs(b.z - z) < 0.001f &&
+                std::abs(d.z - z) < 0.001f && a.nz * normalZ > 0.9f &&
+                b.nz * normalZ > 0.9f && d.nz * normalZ > 0.9f &&
+                a.y >= minY && a.y <= maxY && b.y >= minY && b.y <= maxY &&
+                d.y >= minY && d.y <= maxY &&
+                a.x >= 8.0f && a.x <= 9.0f && b.x >= 8.0f && b.x <= 9.0f &&
+                d.x >= 8.0f && d.x <= 9.0f) return true;
+        }
+        return false;
+    };
+    assert(seamWorld.SetBlock(8, 80, 15, BlockId::Air));
+    assert(seamWorld.SetBlock(8, 80, 16, BlockId::Air));
+    assert(seamWorld.SetBlock(8, 80, 15, BlockId::Stone));
+    assert(seamWorld.SetBlock(8, 80, 16, BlockId::Stone));
+    seamWorld.BuildMesh(seamMesh, 8, 8, 1, nullptr, &seamRanges);
+    assert(!hasDepthFaceAt(seamMesh, 16.0f, 80.0f, 81.0f, 1.0f));
+    assert(!hasDepthFaceAt(seamMesh, 16.0f, 80.0f, 81.0f, -1.0f));
+    assert(seamWorld.SetBlock(8, 80, 16, BlockId::Air));
+    seamWorld.BuildMesh(seamMesh, 8, 8, 1, nullptr, &seamRanges);
+    assert(hasDepthFaceAt(seamMesh, 16.0f, 80.0f, 81.0f, 1.0f));
+
     // A second mesh collection without world edits must reuse every cached
     // chunk revision, including the visible outer border (the old renderer
     // rebuilt that ring unconditionally and stalled exploration).
