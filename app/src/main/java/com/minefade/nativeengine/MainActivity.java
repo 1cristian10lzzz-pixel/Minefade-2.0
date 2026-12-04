@@ -1221,7 +1221,8 @@ public final class MainActivity extends Activity {
             ModManager manager = new ModManager(this);
             ModManager.ModInfo imported = manager.importMod(data.getData());
             if (imported == null) {
-                Toast.makeText(this, "No se pudo importar. Usa un paquete .mfmod válido.", Toast.LENGTH_LONG).show();
+                String reason = manager.getLastImportError();
+                Toast.makeText(this, reason.isEmpty() ? "No se pudo importar. Comprueba el formato del paquete." : "No se pudo importar: " + reason, Toast.LENGTH_LONG).show();
             } else {
                 Toast.makeText(this, "Mod importado: " + imported.name, Toast.LENGTH_LONG).show();
                 if (homeScreen != null) homeScreen.refreshMods();
