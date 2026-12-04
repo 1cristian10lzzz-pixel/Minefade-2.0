@@ -172,7 +172,6 @@ button:active { background: #47789b; }
 #move-left { left: 2dp; top: 45dp; }
 #move-right { right: 2dp; top: 45dp; }
 #jump { position: absolute; z-index: 7; right: 22dp; bottom: 60dp; width: 56dp; height: 56dp; padding: 2dp; text-align: center; border-radius: 18dp; background: #2f6479f2; border: 2dp #d9e9a4ee; color: #ffffff; font-size: 20dp; }
-#attack { position: absolute; z-index: 7; right: 24dp; bottom: 126dp; width: 50dp; height: 50dp; padding: 1dp; text-align: center; border-radius: 16dp; background: #7d3d36ee; border: 2dp #f0c1a1cc; color: #fff7f0; font-size: 17dp; }
 #movement-pad #crouch { position: absolute; z-index: 8; left: 45dp; top: 45dp; right: auto; bottom: auto; width: 42dp; height: 42dp; padding: 0dp; text-align: center; border-radius: 11dp; background: #20394cf0; border: 1dp #c3d8e8aa; color: #f5fbff; font-size: 15dp; pointer-events: auto; }
 #inventory-panel { z-index: 9; left: 50%; top: 50%; width: 94%; height: 88%; margin-left: -47%; margin-top: -44%; padding: 7dp; background: #20344aef; border: 2dp #a9c1d4aa; border-radius: 13dp; overflow: hidden; }
 .inventory-layout { width: 100%; height: 100%; display: flex; flex-direction: row; gap: 8dp; }
@@ -426,7 +425,6 @@ button:active { background: #a77b48; }
   text-shadow: none;
 }
 #jump { background: #a8783d; border-color: #f2d59a; color: #fff8e9; }
-#attack { background: #a45e48; border-color: #e6b59a; color: #fff4e8; }
 #movement-pad #crouch { background: #795a39; border-color: #d6b27e; color: #fff4e3; }
 
 
@@ -539,6 +537,32 @@ button:active { background: #a77b48; }
   color: #93a7b6; font-size: 7dp; margin-top: auto; padding-top: 8dp;
 }
 
+
+/* Minefade 1.0: tactile pixel-art inventory, parchment and carved-wood palette. */
+#inventory-panel { width:96%; height:90%; margin-left:-48%; margin-top:-45%; padding:7dp; background:#c8a477; border:3dp #5b3a22; border-radius:0dp; }
+.inventory-layout { gap:6dp; }
+.inventory-left,.inventory-right { background:#ead4ad; border:2dp #81552f; border-radius:0dp; padding:5dp; gap:4dp; }
+.inventory-left { width:28%; min-width:76dp; }
+.inventory-right { width:70%; }
+.inventory-heading { color:#503018; font-size:10dp; font-weight:bold; border-bottom:2dp #a8753e; padding:4dp 3dp; }
+.inventory-hint { color:#75512e; font-size:7dp; }
+.inventory-equipment { gap:3dp; }
+.equipment-slot { background:#c9a477; color:#4b301b; border:2dp #8b6036; border-radius:0dp; width:46%; height:38dp; padding:2dp; }
+.inventory-grid { display:flex; flex-direction:row; flex-wrap:wrap; align-content:flex-start; gap:2dp; padding-top:3dp; }
+.inventory-row { width:30dp; min-width:30dp; height:34dp; padding:1dp; gap:0dp; background:#d6b88c; color:#432b19; border:2dp #8a6038; border-radius:0dp; }
+.inventory-row.inventory-cursor { background:#f4dfaa; border:2dp #d48a25; }
+.inventory-icon { width:20dp; height:20dp; }
+.inventory-row span { max-width:28dp; font-size:6dp; color:#432b19; }
+.inventory-durability { width:22dp; margin:0dp; }
+.material-row { color:#51351e; border-bottom:1dp #b88b58; }
+#inventory-panel button { color:#fff4df; background:#704827; border:2dp #4d301b; border-radius:0dp; min-height:32dp; }
+#inventory-panel button:active { background:#956334; }
+#vitals-health-fill { background:#ef3340; }
+.heart-on { color:#ef3340; }
+#quickbar .slot { font-size:0dp; }
+#quickbar .slot img { width:29dp; height:29dp; }
+#quickbar .slot .slot-count { color:#fff8e8; font-size:10dp; }
+
 </style>
 </head>
 <body>
@@ -562,11 +586,11 @@ button:active { background: #a77b48; }
 <div id="hint"></div>
 <div id="vitals"><div id="vitals-health" class="vital-bar"><span class="vital-symbol heart-on">♥</span><div class="vital-track"><div id="vitals-health-fill" class="vital-fill"></div></div></div><div id="vitals-hunger" class="vital-bar"><span class="vital-symbol food-on">◆</span><div class="vital-track"><div id="vitals-hunger-fill" class="vital-fill"></div></div></div><div class="vital-group" id="vitals-armor"></div><div id="vitals-level">NV 1</div><div id="vitals-xp"><div id="vitals-xp-fill"></div></div></div>
 <div id="quickbar">
-  <button class="slot" id="slot-0">1</button><button class="slot" id="slot-1">2</button><button class="slot" id="slot-2">3</button>
-  <button class="slot" id="slot-3">4</button><button class="slot" id="slot-4">5</button><button class="slot" id="slot-5">6</button>
-  <button class="slot" id="slot-6">7</button><button class="slot" id="slot-7">8</button><button class="slot" id="slot-8">9</button>
+  <button class="slot" id="slot-0"></button><button class="slot" id="slot-1"></button><button class="slot" id="slot-2"></button>
+  <button class="slot" id="slot-3"></button><button class="slot" id="slot-4"></button><button class="slot" id="slot-5"></button>
+  <button class="slot" id="slot-6"></button><button class="slot" id="slot-7"></button><button class="slot" id="slot-8"></button>
 </div>
-<button id="jump">↑</button><button id="attack">⚔</button>
+<button id="jump">↑</button>
 <div id="target"><div id="target-name"></div><div id="target-progress"><div id="target-progress-fill"></div></div></div>
 <div id="selected-item"></div>
 <div id="pickup"></div>
@@ -578,7 +602,7 @@ button:active { background: #a77b48; }
       <div class="inventory-equipment" id="equipment-items"></div>
       <div class="inventory-heading">ACCIONES</div>
       <div class="inventory-actions"><button id="eat">Comer</button></div>
-      <div class="inventory-actions"><button id="crafting-open">Fabricar</button><button id="inventory-close">Cerrar</button></div>
+      <div class="inventory-actions"><button id="inventory-close">Cerrar</button></div>
     </div>
     <div class="inventory-right" id="inventory-right">
       <div class="inventory-heading">INVENTARIO · 36 ESPACIOS</div>
@@ -933,7 +957,6 @@ bool RmlUiRuntime::Initialise(int width, int height, float displayDensity, Actio
         replaceStyle("left: 14dp; bottom: 54dp;", "right: 14dp; left: auto; bottom: 54dp;");
         replaceStyle("right: 22dp; bottom: 60dp;", "left: 22dp; right: auto; bottom: 60dp;");
         replaceStyle("right: 82dp; bottom: 65dp;", "left: 82dp; right: auto; bottom: 65dp;");
-        replaceStyle("right: 24dp; bottom: 126dp;", "left: 24dp; right: auto; bottom: 126dp;");
     }
     document_ = context_->LoadDocumentFromMemory(hudMarkup, "minefade://hud.rml");
     if (document_ == nullptr) {
@@ -960,7 +983,6 @@ button { background-color: rgba(52, 83, 105, 0.88); border: 1dp solid rgba(220, 
 .slot { width: 34dp; min-width: 34dp; height: 36dp; margin-right: 0dp; padding: 0dp; background: #30363dcc; border: 1dp #7e878fbb; border-radius: 2dp; }
 .slot img { width: 26dp; height: 26dp; }
 #jump { position: absolute; right: 22dp; bottom: 60dp; width: 56dp; height: 56dp; font-size: 20dp; }
-#attack { position: absolute; right: 24dp; bottom: 126dp; width: 50dp; height: 50dp; font-size: 17dp; }
 #movement-pad #crouch { position: absolute; left: 45dp; top: 45dp; right: auto; bottom: auto; width: 42dp; height: 42dp; font-size: 15dp; pointer-events: auto; }
 #minimap { position: absolute; z-index: 9; top: 54dp; left: 10dp; width: 98dp; padding: 5dp; display: flex; flex-direction: column; opacity: 1; visibility: visible; border: 1dp solid #d7e8efcc; border-radius: 8dp; background-color: #10243aee; }
 #minimap-title { color: #dcebf5; font-size: 8dp; font-weight: bold; text-align: center; margin-bottom: 3dp; }
@@ -1010,7 +1032,32 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
 .vital-track, #vitals-xp { background: #d4c1a2; border-color: #9f8057; }
 .pad-arrow { background: #795a39dd; border-color: #d6b27e; color: #fff4e3; }
 #jump { background: #a8783d; border-color: #f2d59a; }
-#attack { background: #a45e48; border-color: #e6b59a; }
+
+/* Minefade 1.0: tactile pixel-art inventory, parchment and carved-wood palette. */
+#inventory-panel { width:96%; height:90%; margin-left:-48%; margin-top:-45%; padding:7dp; background:#c8a477; border:3dp #5b3a22; border-radius:0dp; }
+.inventory-layout { gap:6dp; }
+.inventory-left,.inventory-right { background:#ead4ad; border:2dp #81552f; border-radius:0dp; padding:5dp; gap:4dp; }
+.inventory-left { width:28%; min-width:76dp; }
+.inventory-right { width:70%; }
+.inventory-heading { color:#503018; font-size:10dp; font-weight:bold; border-bottom:2dp #a8753e; padding:4dp 3dp; }
+.inventory-hint { color:#75512e; font-size:7dp; }
+.inventory-equipment { gap:3dp; }
+.equipment-slot { background:#c9a477; color:#4b301b; border:2dp #8b6036; border-radius:0dp; width:46%; height:38dp; padding:2dp; }
+.inventory-grid { display:flex; flex-direction:row; flex-wrap:wrap; align-content:flex-start; gap:2dp; padding-top:3dp; }
+.inventory-row { width:30dp; min-width:30dp; height:34dp; padding:1dp; gap:0dp; background:#d6b88c; color:#432b19; border:2dp #8a6038; border-radius:0dp; }
+.inventory-row.inventory-cursor { background:#f4dfaa; border:2dp #d48a25; }
+.inventory-icon { width:20dp; height:20dp; }
+.inventory-row span { max-width:28dp; font-size:6dp; color:#432b19; }
+.inventory-durability { width:22dp; margin:0dp; }
+.material-row { color:#51351e; border-bottom:1dp #b88b58; }
+#inventory-panel button { color:#fff4df; background:#704827; border:2dp #4d301b; border-radius:0dp; min-height:32dp; }
+#inventory-panel button:active { background:#956334; }
+#vitals-health-fill { background:#ef3340; }
+.heart-on { color:#ef3340; }
+#quickbar .slot { font-size:0dp; }
+#quickbar .slot img { width:29dp; height:29dp; }
+#quickbar .slot .slot-count { color:#fff8e8; font-size:10dp; }
+
 </style>
 </head>
 <body>
@@ -1030,12 +1077,12 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
 <button class="slot" id="slot-3">4</button><button class="slot" id="slot-4">5</button><button class="slot" id="slot-5">6</button>
 <button class="slot" id="slot-6">7</button><button class="slot" id="slot-7">8</button><button class="slot" id="slot-8">9</button>
 </div>
-<button id="jump">↑</button><button id="attack">⚔</button>
+<button id="jump">↑</button>
 <div id="target"><div id="target-name"></div><div id="target-progress"><div id="target-progress-fill"></div></div></div>
 <div id="selected-item"></div><div id="pickup"></div>
 <div id="inventory-panel" class="panel">
 <button id="inventory-close">Cerrar</button><div id="equipment-items"></div><div id="inventory-items"></div>
-<div id="inventory-catalog"></div><button id="crafting-open">Fabricar</button>
+<div id="inventory-catalog"></div>
 </div>
 <div id="crafting-panel" class="panel"><div id="crafting-recipes"></div><button id="crafting-close">Volver</button></div>
 <div id="pause-panel" class="panel"><div class="actions"><button id="resume">Continuar</button><button id="save-exit">Guardar y salir</button></div></div>
@@ -1086,7 +1133,6 @@ button, #topbar button { background: #795a39; border-color: #c9a36f; color: #fff
     AttachAction("craft-wooden-sword", "craft-wooden-sword");
     AttachAction("jump", "jump");
     AttachAction("crouch", "crouch");
-    AttachAction("attack", "attack");
     AttachHoldAction("eat", "eat-hold-start", "eat-hold-end");
     AttachAction("eat", "eat");
     AttachAction("starter-chest-open", "starter-chest-open");

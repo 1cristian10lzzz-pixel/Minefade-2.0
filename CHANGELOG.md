@@ -1,3 +1,11 @@
+## Minefade 1.0.0 — interfaz táctil e inventario (en validación)
+- Se retiran los números visibles de la barra rápida; cada espacio conserva icono, cantidad y durabilidad.
+- Se retira el botón de ataque: los toques cortos sobre entidades enfocadas aplican daño y feedback de impacto.
+- Se inicia el rediseño pixel-art del inventario con madera/pergamino y se reserva la fabricación para interactuar con la mesa de trabajo.
+- Se añaden pruebas de regresión para barra rápida, combate táctil, inventario y apertura de fabricación.
+- Se añade `docs/MINEFADE_1_0_100_REAL_IMPROVEMENTS.md` como backlog verificable de 100 mejoras.
+- Estado: cambios en revisión; pendientes pruebas CI, APK y validación física.
+
 ## Minefade 2.4.6 — LOD configurable y geometría voxel
 - Se recupera el LOD como opción gráfica activable/desactivable desde Ajustes → Vídeo.
 - LOD 0 mantiene detalle completo; LOD 1 reduce solo plantas cruzadas en chunks intermedios; LOD 2 reduce además detalles delgados en chunks lejanos.
