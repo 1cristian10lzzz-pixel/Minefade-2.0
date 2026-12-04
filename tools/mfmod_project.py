@@ -34,8 +34,7 @@ def _sample_rgba() -> bytes:
     return bytes(pixels)
 
 
-def init_project(project: Path, mod_id: str, name: str, description: str = "",
-                 force: bool = False) -> Path:
+def init_project(project: Path, mod_id: str, name: str, description: str = "") -> Path:
     if not ID_RE.fullmatch(mod_id):
         raise ValueError("ID inválido: usa minúsculas, números, punto, guion o guion bajo (2–64 caracteres)")
     if not name.strip() or len(name) > 96:
@@ -46,8 +45,8 @@ def init_project(project: Path, mod_id: str, name: str, description: str = "",
     if project.exists():
         if not project.is_dir():
             raise ValueError("la ruta de proyecto ya existe y no es una carpeta")
-        if any(project.iterdir()) and not force:
-            raise ValueError("la carpeta no está vacía; usa otra ruta o --force para añadir la plantilla sin sobrescribir archivos existentes")
+        if any(project.iterdir()):
+            raise ValueError("la carpeta no está vacía; elige una carpeta nueva para no sobrescribir tu trabajo")
     project.mkdir(parents=True, exist_ok=True)
 
     gameplay = (
@@ -132,7 +131,6 @@ def main() -> int:
     init.add_argument("--id", required=True, dest="mod_id")
     init.add_argument("--name", required=True)
     init.add_argument("--description", default="")
-    init.add_argument("--force", action="store_true")
 
     build = sub.add_parser("build", help="validar y generar el archivo .mfmod3")
     build.add_argument("project", type=Path)
@@ -149,7 +147,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.command == "init":
-            project = init_project(args.project, args.mod_id, args.name, args.description, args.force)
+            project = init_project(args.project, args.mod_id, args.name, args.description)
             print(f"Proyecto creado: {project}")
             print("Siguiente paso: python3 tools/mfmod_project.py build <carpeta> <mod.mfmod3>")
             return 0
