@@ -1,3 +1,12 @@
+# Minefade 1.0.1 — reconstrucción controlada sobre baseline 1.0.0
+
+- Se conserva como baseline el commit 782 (1.0.0, versionCode 38).
+- Se crea la rama de continuidad minefade-1.0.0-next sin reescribir la versión original.
+- Se incorpora el registro maestro de errores, con MF-001 (arranque de CI no confirmado) abierto y su diagnóstico conservado.
+- Se reorganiza README para reflejar el estado real de la línea 1.x.
+- Se amplía el smoke test: espera de arranque de hasta 60 s, ventana de estabilidad, PID y diagnósticos de actividad/memoria/logcat.
+- Android versionCode 39 / versionName 1.0.1. Esta revisión de infraestructura no declara resuelto el fallo de arranque; requiere CI y validación física.
+
 ## Minefade 2.4.6 — LOD configurable y geometría voxel
 - Se recupera el LOD como opción gráfica activable/desactivable desde Ajustes → Vídeo.
 - LOD 0 mantiene detalle completo; LOD 1 reduce solo plantas cruzadas en chunks intermedios; LOD 2 reduce además detalles delgados en chunks lejanos.
