@@ -19,6 +19,8 @@ namespace minefade {
 namespace {
 constexpr float kEpsilon = 0.0001f;
 constexpr std::uint32_t kMaxSavedChunks = 4096u;
+// Keep chunk-to-world coordinate arithmetic safely inside signed 32-bit range.
+constexpr int kMaxSavedChunkCoordinate = 1000000;
 
 Vec3 Subtract(const Vec3& a, const Vec3& b) {
     return {a.x - b.x, a.y - b.y, a.z - b.z};
@@ -1920,6 +1922,12 @@ std::vector<UsedModBlockId> VoxelWorld::UsedModBlocks() const {
 bool VoxelWorld::Save(const std::string& filePath,const Vec3& playerPosition,
                       const std::array<std::uint32_t,36>& inventory) const {
     if(chunks_.size()>kMaxSavedChunks||!std::isfinite(playerPosition.x)||!std::isfinite(playerPosition.y)||!std::isfinite(playerPosition.z))return false;
+    for (const auto& entry : chunks_) {
+        if (entry.first.first < -kMaxSavedChunkCoordinate ||
+            entry.first.first > kMaxSavedChunkCoordinate ||
+            entry.first.second < -kMaxSavedChunkCoordinate ||
+            entry.first.second > kMaxSavedChunkCoordinate) return false;
+    }
     try {
         const std::filesystem::path path(filePath);if(path.has_parent_path())std::filesystem::create_directories(path.parent_path());
         const std::filesystem::path temp=path.string()+".tmp";
@@ -1976,6 +1984,15 @@ bool VoxelWorld::Load(const std::string& filePath,Vec3& playerPosition,
     generationQueue_.clear();
     queuedChunks_.clear();
     generationWindowValid_ = false;
+    std::error_code sizeError;
+    const std::uintmax_t savedBytes = std::filesystem::file_size(filePath, sizeError);
+    constexpr std::uintmax_t maxSaveBytes =
+        8u + sizeof(std::uint32_t) * 2u + sizeof(Vec3) +
+        sizeof(std::uint32_t) * 36u + sizeof(std::uint32_t) +
+        static_cast<std::uintmax_t>(kMaxSavedChunks) *
+            (sizeof(int) * 2u + kChunkVolume * sizeof(BlockId));
+    if (sizeError || savedBytes < 8u + sizeof(std::uint32_t) ||
+        savedBytes > maxSaveBytes) return false;
     std::ifstream file(filePath,std::ios::binary);if(!file)return false;
     char magic[8]{};file.read(magic,sizeof(magic));if(!file)return false;
     const bool legacy=std::memcmp(magic,"MFVOX001",8)==0;
@@ -2001,6 +2018,8 @@ bool VoxelWorld::Load(const std::string& filePath,Vec3& playerPosition,
     std::map<std::pair<int,int>,Chunk> loadedChunks;
     for(std::uint32_t i=0;i<count;++i) {
         Chunk chunk;file.read(reinterpret_cast<char*>(&chunk.x),sizeof(chunk.x));file.read(reinterpret_cast<char*>(&chunk.z),sizeof(chunk.z));if(!file)return false;
+        if (chunk.x < -kMaxSavedChunkCoordinate || chunk.x > kMaxSavedChunkCoordinate ||
+            chunk.z < -kMaxSavedChunkCoordinate || chunk.z > kMaxSavedChunkCoordinate) return false;
         if(legacy) {
             std::array<std::uint8_t,kChunkVolume> oldBlocks{};file.read(reinterpret_cast<char*>(oldBlocks.data()),static_cast<std::streamsize>(oldBlocks.size()));if(!file)return false;
             for(std::size_t n=0;n<oldBlocks.size();++n)chunk.blocks[n]=static_cast<BlockId>(RemapLegacyBlock(oldBlocks[n]));
