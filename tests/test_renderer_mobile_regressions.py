@@ -177,7 +177,8 @@ def test_reference_hud_inventory_and_crafting_visuals_keep_real_actions():
     assert 'id="vitals-hunger"' in rml and 'id="vitals-xp-fill"' in rml
     assert "void RmlUiRuntime::SetVitals" in rml and "SetVitals(" in header
     assert "crafting-input-grid" in rml and "craft-output" in rml
-    assert 'AttachAction("crafting-open", "crafting-open")' in rml
+    assert 'id="crafting-open"' not in rml
+    assert 'HandleUiAction("crafting-open")' in engine
     assert "CraftRecipe(" in engine
     assert 'SetProperty("height", "42dp")' in rml
     assert 'wideLandscape ? "row" : "column"' in rml
