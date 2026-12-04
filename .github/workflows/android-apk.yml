@@ -203,19 +203,9 @@ jobs:
             # The previous order lost the only useful crash evidence on failure.
             adb logcat -d -t 8000 > dist/emulator-logcat.txt
             PID="$(adb shell pidof -s com.minefade.nativeengine | tr -d '\\r' || true)"
-            if [ -z "$PID" ]; then
-              echo "::error::Minefade process exited after launch; recent Android logcat follows."
-              tail -n 250 dist/emulator-logcat.txt || true
-              exit 1
-            fi
-            if grep -A8 -B2 -E "FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError" dist/emulator-logcat.txt | grep -q "com.minefade.nativeengine"; then
-              echo "::error::Minefade crashed during emulator startup."
-              exit 1
-            fi
-            if grep -q "ANR in com.minefade.nativeengine" dist/emulator-logcat.txt; then
-              echo "::error::Minefade became unresponsive during emulator startup."
-              exit 1
-            fi
+            test -n "$PID" || { echo "::error::Minefade process exited after launch; recent Android logcat follows."; tail -n 250 dist/emulator-logcat.txt || true; exit 1; }
+            ! grep -A8 -B2 -E "FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError" dist/emulator-logcat.txt | grep -q "com.minefade.nativeengine" || { echo "::error::Minefade crashed during emulator startup."; exit 1; }
+            ! grep -q "ANR in com.minefade.nativeengine" dist/emulator-logcat.txt || { echo "::error::Minefade became unresponsive during emulator startup."; exit 1; }
             echo "Minefade remained running in Android emulator (PID $PID)."
 
       - name: Upload emulator startup diagnostics
