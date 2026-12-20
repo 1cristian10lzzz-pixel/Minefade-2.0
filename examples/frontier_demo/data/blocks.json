@@ -1,0 +1,17 @@
+[
+  {
+    "id": "frontier_demo:crystal_ore",
+    "name": "Mena de cristal",
+    "shape": "cube",
+    "tool": "pickaxe",
+    "sound": "stone",
+    "hardness": 3,
+    "stack_limit": 64,
+    "drop": "minecraft:stone",
+    "textures": {
+      "top": "assets/textures/frontier_crystal.rgba",
+      "side": "assets/textures/frontier_crystal.rgba",
+      "bottom": "assets/textures/frontier_crystal.rgba"
+    }
+  }
+]

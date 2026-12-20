@@ -1,0 +1,16 @@
+[
+  {
+    "id": "frontier_demo:crystal_shard",
+    "name": "Fragmento de cristal",
+    "type": "item",
+    "stack_limit": 64,
+    "icon": "assets/textures/frontier_crystal.rgba"
+  },
+  {
+    "id": "frontier_demo:polished_crystal",
+    "name": "Cristal pulido",
+    "type": "item",
+    "stack_limit": 32,
+    "icon": "assets/textures/frontier_crystal.rgba"
+  }
+]

@@ -1,0 +1,15 @@
+[
+  {
+    "id": "frontier_demo:crystal_ore_break",
+    "event": "block.break",
+    "block": "frontier_demo:crystal_ore",
+    "actions": [
+      {
+        "type": "drop_item",
+        "item": "frontier_demo:crystal_shard",
+        "count": 1,
+        "chance": 0.75
+      }
+    ]
+  }
+]

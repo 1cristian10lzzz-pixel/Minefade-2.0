@@ -1,0 +1,25 @@
+[package]
+name = "minefade-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "minefade_core"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+semver = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+zip = { version = "0.6", default-features = false, features = ["deflate"] }
+
+[profile.release]
+panic = "abort"
+lto = true
+codegen-units = 1
+strip = "symbols"
+
+[profile.dev]
+panic = "abort"

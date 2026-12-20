@@ -1,0 +1,379 @@
+name: Minefade 1.x Android validation and signed release
+
+on:
+  push:
+    branches: [main, "release/**", "work/**", "chore/minefade-dev-tools-1.1.5"]
+  pull_request:
+    branches: [main, "release/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: minefade-1x-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-test:
+    name: Tests, APK signature and Android startup
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - name: Checkout Minefade 1.0
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android platform, Build Tools, NDK and CMake
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          test -d "$ANDROID_SDK_ROOT/ndk/28.2.13676358"
+
+      - name: Set up Rust stable and Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.6.0"
+          cache-provider: basic
+
+      - name: Install Python test runner
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install pytest
+
+      - name: Regenerate and verify deterministic assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/generate_audio.py
+          python3 tools/generate_block_catalog.py
+          generated_files=(
+            app/src/main/assets/data/minefade_block_catalog.json
+            app/src/main/assets/textures/block_atlas.rgba
+            app/src/main/cpp/blocks/BlockRegistry.h
+            app/src/main/cpp/blocks/BlockRegistry.cpp
+            app/src/main/cpp/blocks/BlockAtlasManifest.h
+            docs/block_atlas_preview.png
+            docs/BLOCK_CATALOG_1_8.md
+          )
+          sha256sum "${generated_files[@]}" > "$RUNNER_TEMP/generated-assets-first.sha256"
+          git add -- app/src/main/assets/audio "${generated_files[@]}"
+          if ! git diff --cached --quiet; then
+            echo "::notice::Generated assets were refreshed from committed source catalog and user-provided icon sprites. The APK will use these regenerated files."
+            git diff --cached --stat | tee dist-generated-assets.txt
+          fi
+          python3 tools/generate_block_catalog.py
+          sha256sum "${generated_files[@]}" > "$RUNNER_TEMP/generated-assets-second.sha256"
+          diff -u "$RUNNER_TEMP/generated-assets-first.sha256" "$RUNNER_TEMP/generated-assets-second.sha256"
+
+      - name: Compile MAES external sheep model and texture
+        run: python3 tools/mfmodelc.py
+
+      - name: Run Python regression tests
+        run: python3 -m pytest -q tests
+
+      - name: Run Rust and native C++ tests
+        run: bash tests/run-world-tests.sh
+
+      - name: Prepare persistent production signing key
+        if: startsWith(github.ref, 'refs/heads/release/')
+        shell: bash
+        env:
+          MINEFADE_RELEASE_KEYSTORE_BASE64: ${{ secrets.MINEFADE_RELEASE_KEYSTORE_BASE64 }}
+          MINEFADE_RELEASE_STORE_PASSWORD: ${{ secrets.MINEFADE_RELEASE_STORE_PASSWORD }}
+          MINEFADE_RELEASE_KEY_ALIAS: ${{ secrets.MINEFADE_RELEASE_KEY_ALIAS }}
+          MINEFADE_RELEASE_KEY_PASSWORD: ${{ secrets.MINEFADE_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for secret_name in MINEFADE_RELEASE_KEYSTORE_BASE64 MINEFADE_RELEASE_STORE_PASSWORD MINEFADE_RELEASE_KEY_ALIAS MINEFADE_RELEASE_KEY_PASSWORD; do
+            if [[ -z "${!secret_name:-}" ]]; then
+              echo "::error::Missing \${secret_name}. Add the persistent production signing secret in Minefade-1.0 > Settings > Secrets and variables > Actions."
+              exit 1
+            fi
+          done
+          KEYSTORE="$RUNNER_TEMP/minefade-release.jks"
+          export MINEFADE_RELEASE_KEYSTORE_PATH="$KEYSTORE"
+          python3 - <<'PY'
+          import base64
+          import hashlib
+          import os
+          import sys
+
+          value = os.environ["MINEFADE_RELEASE_KEYSTORE_BASE64"].strip().lstrip("\\ufeff")
+          prefix = "MINEFADE_RELEASE_KEYSTORE_BASE64="
+          if value.startswith(prefix):
+              value = value[len(prefix):]
+          if value.startswith("data:") and "," in value:
+              value = value.split(",", 1)[1]
+          value = value.strip().strip('"').strip("'")
+          value = "".join(value.split())
+          expected_digest = "52bf386ded9f243c02a19abea78d350dbb94d2d7c6610d1cdeea4e94d5ab4bb6"
+
+          def verified(candidate):
+              try:
+                  decoded = base64.b64decode(candidate, validate=True)
+              except Exception:
+                  return None
+              if len(decoded) == 3096 and hashlib.sha256(decoded).hexdigest() == expected_digest:
+                  return decoded
+              return None
+
+          keystore = verified(value)
+          if keystore is None and len(value) == 4129:
+              # Find and remove a single stray character, accepting only the exact original JKS hash.
+              for index in range(len(value)):
+                  keystore = verified(value[:index] + value[index + 1:])
+                  if keystore is not None:
+                      print("::notice::Recovered the original Minefade JKS after removing one stray Base64 character.")
+                      break
+          if keystore is None:
+              print("::error::The release Base64 secret does not decode to the original Minefade JKS. Replace it with the complete contents of MINEFADE_RELEASE_KEYSTORE_BASE64.txt.")
+              print(f"::error::Received {len(value)} non-whitespace characters; expected 4128.")
+              sys.exit(1)
+          with open(os.environ["MINEFADE_RELEASE_KEYSTORE_PATH"], "wb") as output:
+              output.write(keystore)
+          PY
+          test -s "$KEYSTORE"
+          # Remove accidental CR/LF added when the passwords were pasted into GitHub Secrets.
+          MINEFADE_RELEASE_STORE_PASSWORD="$(printf '%s' "$MINEFADE_RELEASE_STORE_PASSWORD" | tr -d '\\r\\n')"
+          MINEFADE_RELEASE_KEY_PASSWORD="$(printf '%s' "$MINEFADE_RELEASE_KEY_PASSWORD" | tr -d '\\r\\n')"
+          export MINEFADE_RELEASE_STORE_PASSWORD MINEFADE_RELEASE_KEY_PASSWORD
+          echo "Verified release JKS file:"
+          wc -c "$KEYSTORE"
+          sha256sum "$KEYSTORE"
+          if ! keytool -list -storetype JKS -keystore "$KEYSTORE" -storepass "$MINEFADE_RELEASE_STORE_PASSWORD" -alias "$MINEFADE_RELEASE_KEY_ALIAS" > "$RUNNER_TEMP/minefade-keytool-check.txt" 2>&1; then
+            echo "::error::The JKS decoded, but keytool could not verify it. Check MINEFADE_RELEASE_STORE_PASSWORD and MINEFADE_RELEASE_KEY_ALIAS."
+            cat "$RUNNER_TEMP/minefade-keytool-check.txt"
+            exit 1
+          fi
+          chmod 600 "$KEYSTORE"
+          {
+            echo "MINEFADE_RELEASE_KEYSTORE_PATH=$KEYSTORE"
+            echo "MINEFADE_RELEASE_STORE_PASSWORD=$MINEFADE_RELEASE_STORE_PASSWORD"
+            echo "MINEFADE_RELEASE_KEY_ALIAS=$MINEFADE_RELEASE_KEY_ALIAS"
+            echo "MINEFADE_RELEASE_KEY_PASSWORD=$MINEFADE_RELEASE_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Build signed production APK
+        if: startsWith(github.ref, 'refs/heads/release/')
+        run: gradle --no-daemon --stacktrace :app:assembleRelease
+
+      - name: Build non-distributable CI validation APK
+        if: ${{ !startsWith(github.ref, 'refs/heads/release/') }}
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Verify package, version and signing certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
+            APK="app/build/outputs/apk/release/app-release.apk"
+            BUILD_KIND="release"
+          else
+            APK="app/build/outputs/apk/debug/app-debug.apk"
+            BUILD_KIND="debug-validation-only"
+          fi
+          test -s "$APK"
+          "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee dist/signature-verification.txt
+          "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$APK" > dist/apk-badging.txt
+          grep -q "package: name='com.minefade.nativeengine'" dist/apk-badging.txt
+          grep -q "versionCode='54'" dist/apk-badging.txt
+          grep -q "versionName='1.1.5'" dist/apk-badging.txt
+          if [[ "$BUILD_KIND" == "release" ]] && grep -q "application-debuggable" dist/apk-badging.txt; then
+            echo "::error::Release APK is marked debuggable."
+            exit 1
+          fi
+          echo "$BUILD_KIND" > dist/build-type.txt
+          if [[ "$BUILD_KIND" == "release" ]]; then
+            cp "$APK" dist/Minefade-1.1.5-release.apk
+            sha256sum dist/Minefade-1.1.5-release.apk > dist/SHA256SUMS.txt
+          else
+            cp "$APK" dist/Minefade-1.1.5-validation.apk
+            sha256sum dist/Minefade-1.1.5-validation.apk > dist/SHA256SUMS.txt
+          fi
+
+      - name: Package APK and verification evidence into ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
+            APK_NAME="Minefade-1.1.5-release.apk"
+            PACKAGE_NAME="Minefade-1.1.5-RELEASE-APK.zip"
+            printf '%s\n' "Signed Release candidate. Emulator and physical-device validation must still pass before stable publication." > dist/BUILD-STATUS.txt
+          else
+            APK_NAME="Minefade-1.1.5-validation.apk"
+            PACKAGE_NAME="Minefade-1.1.5-VALIDATION-APK.zip"
+            printf '%s\n' "Debug validation APK. Installable for testing, but not a production update and not signed with the persistent Release key." > dist/BUILD-STATUS.txt
+          fi
+          test -s "dist/$APK_NAME"
+          (cd dist && zip -q "$PACKAGE_NAME" "$APK_NAME" SHA256SUMS.txt signature-verification.txt apk-badging.txt build-type.txt BUILD-STATUS.txt)
+          unzip -t "dist/$PACKAGE_NAME"
+          sha256sum "dist/$PACKAGE_NAME" > dist/PACKAGE-SHA256.txt
+
+      - name: Upload APK ZIP candidate before emulator validation
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Minefade-1.1.5-APK-ZIP-CANDIDATE
+          path: |
+            dist/Minefade-1.1.5-*-APK.zip
+            dist/PACKAGE-SHA256.txt
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Build x86_64 emulator smoke APK
+        run: gradle --no-daemon --stacktrace :app:assembleDebug -PminefadeEmulator=true
+
+      - name: Enable KVM acceleration for Android emulator
+        run: |
+          if [[ -e /dev/kvm ]]; then
+            sudo chmod 666 /dev/kvm
+            ls -l /dev/kvm
+            if [[ -r /dev/kvm && -w /dev/kvm ]]; then
+              echo "KVM is accessible to the GitHub runner."
+            else
+              echo "::warning::KVM permissions could not be changed; emulator may fall back to software acceleration."
+            fi
+          else
+            echo "::warning::/dev/kvm is unavailable on this runner."
+          fi
+
+      - name: Install and launch Minefade in Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 31
+          arch: x86_64
+          target: google_apis
+          profile: pixel_2
+          emulator-boot-timeout: 900
+          disable-linux-hw-accel: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -memory 2048 -cores 2
+          disable-animations: true
+          script: |
+            mkdir -p dist
+            adb start-server
+            adb wait-for-device
+            # The emulator action already waits for sys.boot_completed; keep this script line-oriented.
+            # Disable the emulator package verifier; it timed out before the prior smoke test reached app launch.
+            adb shell settings put global package_verifier_enable 0 || true
+            adb shell settings put global verifier_verify_adb_installs 0 || true
+            adb install --no-streaming -r app/build/outputs/apk/debug/app-debug.apk
+            adb shell am force-stop com.minefade.nativeengine || true
+            adb shell am start -n com.minefade.nativeengine/.MainActivity
+            sleep 60
+            adb logcat -d -t 12000 > dist/emulator-logcat.txt
+            adb shell dumpsys activity activities > dist/emulator-activities.txt
+            adb shell dumpsys meminfo com.minefade.nativeengine > dist/emulator-meminfo.txt
+            mkdir -p dist
+            adb shell pidof com.minefade.nativeengine > dist/emulator-pid.txt
+            python3 tests/emulator_startup_smoke.py startup
+            python3 tests/emulator_world_entry_smoke.py
+            sleep 15
+            adb logcat -d -t 12000 > dist/emulator-logcat.txt
+            adb shell dumpsys activity activities > dist/emulator-activities.txt
+            adb shell pidof com.minefade.nativeengine > dist/emulator-pid.txt
+            python3 tests/emulator_startup_smoke.py stability
+
+      - name: Upload signed Release APK artifact only
+        if: success() && startsWith(github.ref, 'refs/heads/release/')
+        uses: actions/upload-artifact@v7
+        with:
+          name: Minefade-1.1.5-SIGNED-RELEASE
+          path: |
+            dist/Minefade-1.1.5-release.apk
+            dist/Minefade-1.1.5-RELEASE-APK.zip
+            dist/PACKAGE-SHA256.txt
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload native debug symbols separately
+        if: always() && startsWith(github.ref, 'refs/heads/release/')
+        uses: actions/upload-artifact@v7
+        with:
+          name: Minefade-1.1.5-NATIVE-SYMBOLS
+          path: app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Upload validated installable APK
+        if: success() && !startsWith(github.ref, 'refs/heads/release/')
+        uses: actions/upload-artifact@v7
+        with:
+          name: Minefade-1.1.5-VALIDATED-APK
+          path: |
+            dist/Minefade-1.1.5-validation.apk
+            dist/Minefade-1.1.5-VALIDATION-APK.zip
+            dist/PACKAGE-SHA256.txt
+            dist/SHA256SUMS.txt
+            dist/signature-verification.txt
+            dist/apk-badging.txt
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Minefade-1.1.5-emulator-diagnostics
+          path: dist/emulator-*
+          if-no-files-found: warn
+          retention-days: 14
+
+  draft-release:
+    name: Create draft signed release
+    if: startsWith(github.ref, 'refs/heads/release/')
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download signed APK
+        uses: actions/download-artifact@v7
+        with:
+          name: Minefade-1.1.5-SIGNED-RELEASE
+          path: dist
+
+      - name: Create draft release
+        uses: softprops/action-gh-release@v3
+        with:
+          name: Minefade 1.1.5
+          tag_name: v1.1.5
+          target_commitish: ${{ github.sha }}
+          draft: true
+          prerelease: true
+          files: |
+            dist/Minefade-1.1.5-release.apk
+            dist/Minefade-1.1.5-RELEASE-APK.zip
+            dist/PACKAGE-SHA256.txt
+          body: |
+            Minefade 1.1.5 — terreno V2 versionado, carga diferida de chunks, memoria GPU limitada y shader GLES validado.
+
+            Application ID: com.minefade.nativeengine
+            versionCode: 54
+            versionName: 1.1.5
+            ABI: arm64-v8a + armeabi-v7a
+            Nuevas mejoras: terreno V2 versionado, lectura diferida de MFVOX, presupuestos de memoria CPU/GPU, niebla adaptativa y brillos de agua/emisión de lava.
+            El generador V2 (generation version 5) se aplica a mundos nuevos. Los guardados V1–V4 conservan su algoritmo original.
+
+            APK Release verificada por apksigner. Mantén la misma clave privada para las próximas actualizaciones. La publicación permanece como borrador hasta completar la validación física de instalación, arranque y guardado.

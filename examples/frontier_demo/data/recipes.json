@@ -1,0 +1,17 @@
+[
+  {
+    "id": "frontier_demo:polished_crystal_recipe",
+    "name": "Cristal pulido",
+    "station": "crafting_table",
+    "output": {
+      "id": "frontier_demo:polished_crystal",
+      "count": 1
+    },
+    "ingredients": [
+      {
+        "id": "frontier_demo:crystal_shard",
+        "count": 2
+      }
+    ]
+  }
+]
