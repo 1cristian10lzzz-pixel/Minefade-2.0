@@ -21,12 +21,12 @@ jobs:
     timeout-minutes: 100
     steps:
       - name: Checkout Minefade 1.0
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -333,7 +333,7 @@ jobs:
 
       - name: Upload emulator diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Minefade-1.1.5-emulator-diagnostics
           path: dist/emulator-*
@@ -349,7 +349,7 @@ jobs:
       contents: write
     steps:
       - name: Download signed APK
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: Minefade-1.1.5-SIGNED-RELEASE
           path: dist
